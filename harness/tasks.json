@@ -603,7 +603,8 @@
         "[FLOW-2c 재리뷰 APPROVED 2026-11-27] RED 기록 불완전: MAJOR-1 화면 시험 RED에 시험 데이터 결함 혼입(HEAD 상태 로그로 대체), lib 시험·ADMIN 실행 RED 없음 — 기대값 완화 없음. 다음 배치로: 화면 시험 (a) 성공 뒤 CONTRACT_CHANGED 미표시 단정 (b) 결과 불명 잠금 중 재조회 변경 시 닫히지 않음. Coordinator 결정: 해지 안내 n = 직전 섹션 조회 값, uk_bce_terminate 위반 = 503 결함. 화면 검토 대기 목록 추가: FLOW-2c 정지·정지 해제·해지 대화상자(사업자 상세 '계약 진행')",
         "[FLOW-3 재리뷰 APPROVED·FULL PASS 2026-11-27] D-GOV-023. 근거 INSERT rollback 시험은 RED 없음(기존 동작 고정). seed 키 길이 ≤64 확인(최대 약 50). 화면 검토 대기 추가: 가맹점 상세 '등록 근거'·가맹점 등록 거절 안내. 남은 단계: FLOW-2d(접수 항목 수정·담당자 목록·사업자 선택 단계 사전 안내)",
         "[FLOW-2d 리뷰 2026-11-28] MAJOR-1 동명이인 담당자 기본값 → 서버 current 표시로 수정 중(Coordinator 결정, 가역). 미룬 결정(질문 대기 아님, 작업 착수 시): 활성 OPERATOR 표시명 동명이인 구분 — 권장 '표시명 유일성은 계정 관리 관례'(계정 관리 작업 때 질문). [구현 관례] 담당자 참조 대응표 세션당 하나(다른 탭 재발급 시 앞 참조 무효, fail-closed), 30분·101개, 목록 조회 감사 없음. MINOR-2(Repository 방어 분기)·MINOR-1(SQL 포획) RED 없음 기록",
-        "[FLOW-2·3 완료 2026-11-28] 2a b31ae8c·2b ebab14e·2c d62fc38·3 ae12dbb·2d(이 커밋). 사업자 계약·관문 범위 끝. 남은 MERCHANT-FLOW-001 범위는 명세 §6 FLOW-4 이후(담보·영업대행사·등급·메모·원문 조회 등) — 사용자 순서상 다음은 BIZ-CRIT-APPROVAL-001. 화면 검토 대기 추가: 가맹점 등록 1단계 사전 안내, 접수 항목 수정 대화상자·담당자 선택"
+        "[FLOW-2·3 완료 2026-11-28] 2a b31ae8c·2b ebab14e·2c d62fc38·3 ae12dbb·2d(이 커밋). 사업자 계약·관문 범위 끝. 남은 MERCHANT-FLOW-001 범위는 명세 §6 FLOW-4 이후(담보·영업대행사·등급·메모·원문 조회 등) — 사용자 순서상 다음은 BIZ-CRIT-APPROVAL-001. 화면 검토 대기 추가: 가맹점 등록 1단계 사전 안내, 접수 항목 수정 대화상자·담당자 선택",
+        "[화면 검토 목록 추가 2026-11-29 — BIZ-CRIT-APPROVAL-001] 사업자 수정 '저장'/'승인 요청' 전환·근거 참조·정정 경고·차단 안내·대기 중 잠금, 사업자 상세 대기 배지·이력 '근거 있음'/근거 보기, 승인함 사업자 중요정보 변경 상세(전→후·변경 후 원문·근거 보기·대조 체크 승인 대화상자), Coordinator 구현 관례 BIZ-CRIT 명세 §8 ①~⑦"
       ],
       "nextResumeAction": "사용자 순서 ② BIZ-CRIT-APPROVAL-001(사업자 중요정보 2인 승인·대표자 재검증, D-GOV-016 ③) 명세 착수. MERCHANT-FLOW-001 FLOW-4 이후는 그 뒤 사용자 확인",
       "detail": null
@@ -922,7 +923,7 @@
     {
       "id": "BIZ-CRIT-APPROVAL-001",
       "title": "사업자 중요정보 변경 2인 승인·대표자 재검증(BR-BIZ-018, TBD-07 확정)",
-      "status": "IN_PROGRESS",
+      "status": "DONE",
       "phase": "SPEC",
       "owner": "Coordinator",
       "dependsOn": [
@@ -956,7 +957,8 @@
         "[S2 커밋 2026-11-29] 리뷰 2회 APPROVED. Coordinator 승인: §7.1 표 밖 Fixture 4곳·JpaBusinessRepositorySpec DRAFT 경로(기대값 불변·의도 보존 — 리뷰 확인). RED: 1차 35/182, 보완분 MAJOR-1·MINOR-1·3·4는 RED 없음(기존 동작 고정, 변이 검사 안 함) — MINOR-2만 RED. **main은 S4 전까지 등록 완료 사업자 중요정보 1인 수정 거절 — Demo 미배포(Demo는 FLOW-2d jar)**. S3 할 일: N-6 proposals.find를 integrityGuarded 안으로, NIT-5 requestedBy 대조, advisory 필드(criticalChangeMode·subjectCorrection), 원문 조회 속도 제한·미해결 상태 검사(ADMIN)",
         "[S3 커밋 2026-11-29] 리뷰 2회 APPROVED. Coordinator 결정: ArchUnit MASTER 승인 client 허용에 BusinessChangeApprovalService(§3.1), 1인 경로 MASTER 거절 2종 409(§5.2), 대기 중 1인 수정 감사 REJECTED+rejection=BUSINESS_CHANGE_PENDING, original() 판정 순서 선례 맞춤. RED 1차 부분적(일부 구현 선행), 보완분 RED 4 + 변이 15종 검출. S4 착수 전: NIT-A(비활성 세션 원문 조회 시험), NIT-B(거부 경로 감사 실패 → 503 AUDIT_UNAVAILABLE)",
         "[S4 커밋 2026-11-29] 리뷰 3회(CHANGES_REQUESTED 2회 → APPROVED). 반영: 승인 근거 보기(M-1), 전→후 마스킹 조회 ADMIN 프록시(OPERATOR·APPROVER만 — D-BIZ-006 ①, R-1), 원문 잔존 제거, 결과 불명 잠금 App 수준, 재전송 409 안내, 철회 안내, 골든 evidence 변형. Coordinator 구현 관례 명세 §8 ①~⑦(가역 — 화면 검토 목록). S3 NIT-A·B 반영. RED: 일부 구현 선행(새 분기를 끄고 RED 생성), 변이 검사로 보완; N-1 busy 단독 변이는 인증 코드 비우기와 겹쳐 미검출. 후속: ADMIN-TECH-INFO-FOLD-001(접힌 기술 정보·apr_/adm_ 표시), R-6 역할 집합 동일성 시험 — S5 반영(BusinessChangeViewRolesSpec, 변이 2종 검출)",
-        "[S5 대장 2026-11-29] BIZ.md §14 BR-BIZ-373~400(확정 17·제안 11), BR-BIZ-018 대체됨, BR-BIZ-017 참조는 적용 명세 열(규칙 문장 불변), BR-BIZ-004 근거, 진단 (a)10·(f)-8 해소, BUSINESS-PROFILE-001 TBD-07, BASELINE-INDEX BI-BIZ-10. 다음 ID 401. 남은 일: Demo 배포(ADMIN 먼저 또는 동시) 후 DONE"
+        "[S5 대장 2026-11-29] BIZ.md §14 BR-BIZ-373~400(확정 17·제안 11), BR-BIZ-018 대체됨, BR-BIZ-017 참조는 적용 명세 열(규칙 문장 불변), BR-BIZ-004 근거, 진단 (a)10·(f)-8 해소, BUSINESS-PROFILE-001 TBD-07, BASELINE-INDEX BI-BIZ-10. 다음 ID 401. 남은 일: Demo 배포(ADMIN 먼저 또는 동시) 후 DONE",
+        "[DONE 2026-11-29] Demo 배포 ADMIN v18 → MASTER v27, Demo HTTP 시나리오 6/6 통과(/Users/sykim/gate-logs/bca-s5-demo.log — 2인 요청·대기·원문/근거/전후 조회·대조 체크 없이 400·승인 EXECUTED·반려·DRAFT 1인·2인 정정·이력 있음 차단). 화면 확인은 사용자 일괄 검토 목록(MERCHANT-FLOW-001 openItems). Demo fixture 사업자 4건(이름 'DEMO … 11290445') 남음"
       ],
       "nextResumeAction": "S4 화면(사업자 수정 → 승인 요청 전환·대기 표시·승인자 대조 화면·1인 근거 칸) + NIT-A·B TDD → 리뷰 → FULL → S5 대장·Demo(MASTER·ADMIN 동시)",
       "detail": null
@@ -1068,6 +1070,28 @@
       "lastGate": null,
       "openItems": [],
       "nextResumeAction": "정정 절차 명세(대상 식별·승인 수준·감사·하류 영향) → 사용자 확인",
+      "detail": null
+    },
+    {
+      "id": "ADMIN-TECH-INFO-FOLD-001",
+      "title": "관리자 승인 상세 '접힌 기술 정보'와 화면의 apr_·adm_ 내부 키 표시 정리",
+      "status": "BACKLOG",
+      "phase": "SPEC",
+      "owner": "Coordinator",
+      "dependsOn": [
+        "BIZ-CRIT-APPROVAL-001"
+      ],
+      "spec": "D-GOV-003 ③, BIZ-CRIT-APPROVAL-001 §8 구현 관례 ④",
+      "allowedWritePaths": [
+        "docs/repository/**",
+        "harness/tasks.json"
+      ],
+      "maxRepairAttempts": 3,
+      "lastGate": null,
+      "openItems": [
+        "출처: BIZ-CRIT-APPROVAL-001 S4 리뷰 N-5 — 승인 상세 제목 apr_(모든 종류), 이력 행위자 열 admin:adm_…"
+      ],
+      "nextResumeAction": "현재 내부 키 노출 화면 조사 → 접힌 기술 정보 명세 → 리뷰",
       "detail": null
     }
   ]
