@@ -145,7 +145,7 @@ F-001 목록/검색, F-002 신규등록/임시저장, F-003 등록 완료, F-004
 | TBD-04 | 사업자등록번호 정정·변경 | **변경 불가**(API에 번호 수정 필드 없음, Entity `updatable = false`, 화면 읽기 전용 + "정책 미정" 안내). DRAFT 오입력도 같다(**D-BIZ-005** — 등록 화면 사전 안내) |
 | TBD-05 | DRAFT 최소·만료·삭제 | 최소 = D-BIZ-002(해소). 만료·삭제 없음(물리 삭제 경로 없음, D-BIZ-005) |
 | TBD-06 | 진위·상태조회 API | 연동 없음, `NOT_CHECKED`만(DB CHECK), 성공 위조 없음 |
-| TBD-07 | 중요정보 변경 승인·재검증 | 2인 승인·재검증 없음 — OPERATOR 1인 + 사유 필수 + 전후 이력(Coordinator 기본값) |
+| TBD-07 | 중요정보 변경 승인·재검증 | ~~2인 승인·재검증 없음 — OPERATOR 1인 + 사유 필수 + 전후 이력(Coordinator 기본값)~~ → **확정 — D-GOV-016 ③·D-GOV-025·D-GOV-026, BIZ-CRIT-APPROVAL-001**(대장 BR-BIZ-373~400, BR-BIZ-018 대체됨) |
 | TBD-08 | INACTIVE 재활성화·권한 | INACTIVE 전이·명령 없음(enum·CHECK 값만 존재 — Lifecycle TERMINATED 선례) |
 | TBD-09 | 첨부 크기·형식·보관·파기 | 업로드 기능·표 없음 |
 | TBD-10 | 국외·비영리 확장 | `country_code = 'KR'` CHECK, 구분 INDIVIDUAL·CORPORATION만 |
@@ -608,7 +608,7 @@ BIZ-1의 Application Use Case는 web 없이 Use Case 시험(실제 MySQL)으로 
 ## 14. 시험·수용 기준(배치별 — Verifier 확인 항목)
 공통: exit code·시험 개수·0건/skip 실패·보고서·source fingerprint·명세 hash·시각, 대조군 단언, **RED 먼저**(RED 실패 이유 기록). Fixture(Test Fixture Policy): `BusinessFixtures.individualRegistered()`·`corporationRegistered()`·`draftMinimal()`·`legacyDraft()`(구분 NULL — migration 행)·`withoutMerchants(number)`·`withMerchant(...)` — 업무 조건이 이름에 드러나는 Named Fixture, 정상 Fixture는 §4 불변식 만족(독립 random은 사업자등록번호·ID뿐 — 저장소 관례대로 `SecureRandom`(MasterFixture와 같음), Fixture 코드는 `src/test`에만 — rev 0.2.3 n-3). 실제 DB 시험은 Testcontainers MySQL(기존 초기화 사본 방식).
 
-**지침서 TC 매핑**: TC-01 → BIZ-1-1·BIZ-2-2(개인), TC-02 → 같음(법인), TC-03 → BIZ-1-1·**BIZ-2-3**(법인번호 누락 REGISTERED 실패 — API fieldErrors, m-9), TC-04 → BIZ-1-1·BIZ-2-2(DRAFT 최소만 저장 성공), TC-05 → BIZ-1-1·BIZ-2-3(필드 오류 목록), TC-06 → BIZ-2-2·BIZ-3-1(중복 → existing·생성 0), TC-07 → BIZ-1-8, TC-08 → BIZ-1-3(JOINT 2명 저장·재조회), TC-09 → BIZ-1-1·**BIZ-2-3**(대표자 0명), TC-10 → BIZ-1-3, TC-11 → BIZ-1-1·**BIZ-2-3**(등록 담당자 누락), TC-12 → BIZ-1-13(일반정보 수정 이력·사유 선택), TC-13 → BIZ-1-6·BIZ-1-13·BIZ-2-3(중요정보 사유 필수·기록, 번호 변경 필드 없음 — 2인 승인은 TBD-07이라 범위 밖), TC-14 → BIZ-1-9, TC-15 → BIZ-3-2·BIZ-2-1(서버 인가 — 화면 숨김 무관), TC-16 → BIZ-1-12·BIZ-2-6, TC-17 → BIZ-1-7, TC-18 → BIZ-1-2, TC-19 → BIZ-1-14, TC-20 → BIZ-2-10, TC-21 → BIZ-1-10·BIZ-4-5, TC-22 → **범위 밖(P1, TBD-09)** — 시험 없음, 파일 endpoint 부재 단언만(BIZ-3-8).
+**지침서 TC 매핑**: TC-01 → BIZ-1-1·BIZ-2-2(개인), TC-02 → 같음(법인), TC-03 → BIZ-1-1·**BIZ-2-3**(법인번호 누락 REGISTERED 실패 — API fieldErrors, m-9), TC-04 → BIZ-1-1·BIZ-2-2(DRAFT 최소만 저장 성공), TC-05 → BIZ-1-1·BIZ-2-3(필드 오류 목록), TC-06 → BIZ-2-2·BIZ-3-1(중복 → existing·생성 0), TC-07 → BIZ-1-8, TC-08 → BIZ-1-3(JOINT 2명 저장·재조회), TC-09 → BIZ-1-1·**BIZ-2-3**(대표자 0명), TC-10 → BIZ-1-3, TC-11 → BIZ-1-1·**BIZ-2-3**(등록 담당자 누락), TC-12 → BIZ-1-13(일반정보 수정 이력·사유 선택), TC-13 → BIZ-1-6·BIZ-1-13·BIZ-2-3(중요정보 사유 필수·기록, 번호 변경 필드 없음) **→ 변경(BIZ-CRIT-APPROVAL-001 §7.1 — TBD-07 확정)**: 등록 완료 사업자의 중요 변경은 1인 경로에서 `BUSINESS_CRITICAL_CHANGE_APPROVAL_REQUIRED`, 사유·마스킹 기록 단언은 근거 실행 시험(BusinessCriticalChangeServiceSpec moved TC-13)으로 이동, TC-14 → BIZ-1-9, TC-15 → BIZ-3-2·BIZ-2-1(서버 인가 — 화면 숨김 무관), TC-16 → BIZ-1-12·BIZ-2-6, TC-17 → BIZ-1-7, TC-18 → BIZ-1-2, TC-19 → BIZ-1-14, TC-20 → BIZ-2-10, TC-21 → BIZ-1-10·BIZ-4-5, TC-22 → **범위 밖(P1, TBD-09)** — 시험 없음, 파일 endpoint 부재 단언만(BIZ-3-8).
 
 **BIZ-1 MASTER Domain·DB·Application**
 1. `BusinessProfileRulesSpec`(Kotest BehaviorSpec — 표 시험): §4.2 값 경계(길이·문자·형식 각 경계 ±1), §4.3 행 단위·Aggregate 단위·DRAFT/REGISTERED 필수 표 전부(TC-01~05·09·11), **같은 이름·유형 대표자 두 행 허용**(m-5 — 대조: 같은 유형·같은 이름 업태는 `DUPLICATE`), 필드 오류 path·code 결정적 순서·값 미포함·최대 50.

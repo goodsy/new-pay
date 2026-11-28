@@ -3,6 +3,7 @@
 - 작성: 2026-11-25, RULE-GOV-001 2단계 추출(문서만 — 코드·DECISIONS·questions·명세 변경 없음). 사용자 확인 전 초안이며, `확정` 표시는 "근거 결정이 사용자 답(또는 baseline 확정 문서)"이라는 뜻이다.
 - 형식: `docs/rules/README.md`. 원천: `docs/DECISIONS.md`(D-MD·MS·MS2·MOPS·MCODE·BIZ·BIZLOOKUP·FLOW·ADMIN-UI 업무 의미 부분·PII-001), `harness/questions.json`, baseline(도메인구조-Seed-MID-Site 확정본 = "구조", 초기-확정사항 = "초기", 사업자관리 정책서 PC-BIZ-POL-001 = "POL", 개발지침서 PC-BIZ-DEV-001 = "DEV"), 명세, `apps/master-api`·`apps/internal-admin`·`apps/payment-api` 시험.
 - 검증 열: `시험파일::시험 요약`. 파일 위치는 각 앱 `src/test`(화면 시험은 `apps/internal-admin/frontend/src`). (M)=master-api, (A)=internal-admin, (P)=payment-api, (F)=frontend. 같은 이름 파일이 두 앱에 있으면 표시.
+- 번호(BIZ-CRIT-APPROVAL-001 S5 반영, 2026-11-29): 최대 사용 BR-BIZ-400(373~400 = BIZ-CRIT-APPROVAL-001 §14). **348~372는 SITE-CHANNEL-POL-001 예약**(대장 미반영 — 다른 작업이 쓰지 않음). **다음 사용 ID: BR-BIZ-401.**
 - 결제 허용 판정(§9)은 PAYMENT가 판정하지만 입력 조건이 D-MD/D-MS 결정이라 여기에 둔다. PAY 대장과 중복 정리는 진단 (b)-7 참고.
 
 ## 0. 용어 (사업자)
@@ -46,7 +47,7 @@
 | BR-BIZ-001 | 하나의 Business는 여러 Merchant를 가질 수 있고, 같은 사업자의 모든 브랜드를 한 Merchant로 강제하지 않는다 | 확정 | 기준 | 초기 §가맹점·계약·MID | docs/repository/MASTER-DOMAIN-001-MASTER-DOMAIN.md §2.2 Business | MerchantOperationsApiSpec(M)::B1 등록 단계별 SUCCEEDED(같은 사업자에 가맹점 추가) — 직접 단언 없음 |
 | BR-BIZ-002 | 사업자등록번호는 ASCII 숫자 10자리만 받고 하이픈·전각 등 다른 표기는 정규화 없이 거절한다 | 확정 | 사용자 | D-MD-008, POL §5 | MASTER-DOMAIN-001 §2.2, BUSINESS-PROFILE-001 §4.2 | MasterValuesSpec(M)::10자리 숫자만, 하이픈·전각 거절 |
 | BR-BIZ-003 | 사업자등록번호당 Business는 하나이며(UNIQUE), 동시 요청에서도 DB 제약으로 하나만 커밋되고 나머지는 중복 거절(기존 Business 참조)이 된다 | 확정 | 사용자 | D-MD-008, POL POL-001, DEV §6 | BUSINESS-PROFILE-001 §5, §6.7 | BusinessProfileConcurrencySpec(M)::n 연결 중 1건 SUCCEEDED 나머지 DUPLICATE; MerchantOperationsConcurrencySpec(M)::같은 번호 다른 키 1건만 |
-| BR-BIZ-004 | 사업자등록번호는 저장 후 변경할 수 없다(DRAFT 오입력 포함, 정정·해제 정책은 TBD-04·05 결정 전까지 기능 없음) | 확정 | 사용자 | D-BIZ-005, POL POL-004·TBD-04 | BUSINESS-PROFILE-001 §3.3, §4.5 | BusinessHttpSpec(A)::수정 본문의 registrationNumber는 400 |
+| BR-BIZ-004 | 사업자등록번호는 저장 후 변경할 수 없다(DRAFT 오입력 포함, 정정·해제 정책은 TBD-04·05 결정 전까지 기능 없음) | 확정 | 사용자 | D-BIZ-005, POL POL-004·TBD-04, D-GOV-016 ③ | BUSINESS-PROFILE-001 §3.3, §4.5 | BusinessHttpSpec(A)::수정 본문의 registrationNumber는 400 |
 | BR-BIZ-005 | Business 식별자와 사업자등록번호를 같은 것으로 취급하지 않으며, 1차는 Business 1건에 등록정보 1건만 만든다 | 확정 | 기준 | POL §1-3·§3 | BUSINESS-PROFILE-001 §3.3 TBD-03 | BusinessSchemaSpec(M)::registration 표 사업자당 1행 |
 | BR-BIZ-006 | 법인등록번호 일치만으로 사업자를 자동 연결·병합하지 않는다(본점·지점 판정은 후속) | 확정 | 기준 | POL §1-4, TBD-01 | BUSINESS-PROFILE-001 §3.3 | 없음 |
 | BR-BIZ-007 | 사업자 생명주기(ACTIVE/TERMINATED, 종료 비가역)와 등록 상태(DRAFT/REGISTERED/INACTIVE)는 별도 축이다 | 확정 | 사용자 | D-BIZ-001, D-MD-006 | BUSINESS-PROFILE-001 §4.4 | BusinessProfileChangeSpec(M)::생성 시 두 상태 축·version 0 |
@@ -58,9 +59,9 @@
 | BR-BIZ-013 | 진위확인 결과는 등록 상태와 별도 속성이며, 연동 전에는 NOT_CHECKED만 가능하고 외부기관 통신 실패를 검증 성공으로 보지 않는다 | 확정 | 기준 | POL POL-002·POL-005, TBD-06 | BUSINESS-PROFILE-001 §3.3 | BusinessProfileChangeSpec(M)::TC-21 NOT_CHECKED only; BusinessSchemaSpec(M)::NOT_CHECKED 외 3819 |
 | BR-BIZ-014 | 상태 전이는 생성→DRAFT/REGISTERED, DRAFT→DRAFT, DRAFT→REGISTERED, REGISTERED→REGISTERED만 허용하고, 등록 완료는 DRAFT에서만 된다(REGISTERED 재요청은 BUSINESS_NOT_DRAFT) | 확정 | 기준 | DEV §4, POL §4 | BUSINESS-PROFILE-001 §4.4 | BusinessProfileChangeSpec(M)::M-1 REGISTERED는 다시 완료 불가; BusinessProfileApiSpec(M)::다른 키 BUSINESS_NOT_DRAFT |
 | BR-BIZ-015 | INACTIVE 전이·재활성화는 정책(TBD-08) 결정 전까지 만들지 않으며, INACTIVE가 생겨도 결제·정산 정지로 연결하지 않는다 | 확정 | 기준 | POL §4·POL-006, DEV §4, TBD-08 | BUSINESS-PROFILE-001 §3.3·§4.4 | 없음 |
-| BR-BIZ-016 | 상호·대표자·개업일·법인등록번호 등 중요정보 변경에는 사유가 필수이고 변경 전후 이력을 남긴다(일반정보 변경은 사유 선택, 첫 입력 예외는 BR-BIZ-310) | 확정 | 기준 | POL POL-004 | BUSINESS-PROFILE-001 §4.5 | BusinessProfileServiceSpec(M)::TC-12 일반 변경 사유 없이 성공, TC-13 중요 변경 사유 없으면 거절 |
-| BR-BIZ-017 | 사업체 구분 변경과 REGISTERED 사업자의 대표자 추가만 하는 변경도 중요정보 변경으로 본다 | 확정 | 사용자 | BUSINESS-PROFILE-001 C-12·M-2(Coordinator·리뷰), D-GOV-010 ① | BUSINESS-PROFILE-001 §4.5 | BusinessProfileChangeSpec(M)::TC-13 구분 변경 중요, M-2 대표자 추가만도 중요 |
-| BR-BIZ-018 | 중요정보 변경은 2인 승인·재검증 없이 OPERATOR 1인 + 사유 + 전후 이력으로 처리한다(TBD-07 결정 전 기본값) | 제안 | 적용 | POL TBD-07, BUSINESS-PROFILE-001 §3.3 | BUSINESS-PROFILE-001 §3.3 | BusinessProfileServiceSpec(A)::CREATE=UPDATE=COMPLETE={OPERATOR} |
+| BR-BIZ-016 | 상호·대표자·개업일·법인등록번호 등 중요정보 변경에는 사유가 필수이고 변경 전후 이력을 남긴다(일반정보 변경은 사유 선택, 첫 입력 예외는 BR-BIZ-310) | 확정 | 기준 | POL POL-004 | BUSINESS-PROFILE-001 §4.5 | BusinessProfileServiceSpec(M)::TC-12 일반 변경 사유 없이 성공, TC-13 중요 변경 사유 없으면 거절 — **TC-13 변경(BIZ-CRIT-APPROVAL-001 §7.1)**: 등록 완료 사업자의 상호 변경·대표자 추가는 사유 없이도 `BUSINESS_CRITICAL_CHANGE_APPROVAL_REQUIRED`(1인 경로 거절, 이력 1·version 불변), 사유·마스킹 대표자 기록은 BusinessCriticalChangeServiceSpec(M)::moved TC-13 근거 실행 이력 |
+| BR-BIZ-017 | 사업체 구분 변경과 REGISTERED 사업자의 대표자 추가만 하는 변경도 중요정보 변경으로 본다 | 확정 | 사용자 | BUSINESS-PROFILE-001 C-12·M-2(Coordinator·리뷰), D-GOV-010 ① | BUSINESS-PROFILE-001 §4.5, BIZ-CRIT-APPROVAL-001 §9.3(기존 값 구분 변경의 처리는 BR-BIZ-374·384·385) | BusinessProfileChangeSpec(M)::TC-13 구분 변경 중요, M-2 대표자 추가만도 중요 |
+| BR-BIZ-018 | 중요정보 변경은 2인 승인·재검증 없이 OPERATOR 1인 + 사유 + 전후 이력으로 처리한다(TBD-07 결정 전 기본값) | 대체됨→BR-BIZ-373, BR-BIZ-374, BR-BIZ-375 | 적용 | POL TBD-07, BUSINESS-PROFILE-001 §3.3 → D-GOV-016 ③, D-GOV-025 ④, D-GOV-026 ① | — | — |
 | BR-BIZ-019 | 사업자 수정은 version 비교로 동시 수정 덮어쓰기를 거절한다(BUSINESS_VERSION_CONFLICT) | 확정 | 기준 | POL POL-004, DEV §8 | BUSINESS-PROFILE-001 §4.5 | BusinessProfileConcurrencySpec(M)::1건 성공 1건 VERSION_CONFLICT; BusinessProfileChangeSpec(M)::version 불일치 거절 |
 | BR-BIZ-020 | 등록 완료 사업자는 물리 삭제하지 않는다 | 확정 | 기준 | POL POL-006 | BUSINESS-PROFILE-001 §5.4 | BusinessSchemaSpec(M)::BIZ-1-6 runtime 계정 DELETE 불가 |
 | BR-BIZ-021 | 사업자 등록·수정은 계약·Merchant·MID·권리·정산 데이터를 만들거나 바꾸지 않는다 | 확정 | 기준 | POL §1-2·§9-7 | BUSINESS-PROFILE-001 §10 | BusinessProfileServiceSpec(M)::BIZ-1-14 TC-19 merchant·contract·MID·entitlement 불변 |
@@ -343,6 +344,41 @@ FLOW-1(접수 건 읽기 전용 섹션·V19/V20)은 병합 완료(FLOW1-gate2 PA
 | BR-BIZ-346 | 새 버전 시작일은 직전 버전 종료일(있으면) 이전 또는 같은 날이어야 한다(공백 금지 — 종료일 당일 포함 여부, 즉 종료 경계의 포함·제외는 구현 명세에서 정함) | 확정 | 사용자 | D-GOV-021, [해석 I15] ← D-GOV-018 ①ⓑⓒⓓ | GOV-MER-ELIG-001 §2.3, MERCHANT-FLOW-001 §4B.3 | 없음 |
 | BR-BIZ-347 | 사업자 계약은 결제수단을 정하지 않는다 — 결제수단은 지금처럼 가맹점 MID의 결제수단 개통(2인)에서 정한다 | 확정 | 사용자 | D-GOV-021, [해석] ← D-GOV-014 ①('결제수단 등 운영 조건과 구분'), BR-BIZ-160·168 (리뷰 E-1) | MERCHANT-FLOW-001 §4A.6 | 없음 |
 
+## 14. 사업자 중요정보 변경 승인(BIZ-CRIT-APPROVAL-001)
+
+BIZ-CRIT-APPROVAL-001 §9.1(확정 행 — 사용자 결정 원문)·§9.2(제안 행 — Coordinator 해석·구현 관례, D-GOV-005 ④ 일괄 확인 대상)을 옮겼다. 규칙·상태·출처·근거 열은 명세 표 원문 그대로다. BR-BIZ-018(§1)은 대체됨→BR-BIZ-373·374·375. 사업자등록번호 불변은 새 행 없이 BR-BIZ-004 근거 열(D-GOV-016 ③). 중요정보 범위는 BR-BIZ-016·017·310 그대로.
+
+| ID | 규칙 | 상태 | 출처 | 근거 | 적용 명세 | 검증 |
+|---|---|---|---|---|---|---|
+| BR-BIZ-373 | 등록 완료 사업자의 중요정보(범위 BR-BIZ-016·017·310) 변경은 OPERATOR 요청 + APPROVER 승인(직전 TOTP)의 2인이고 요청자 ≠ 승인자이며 MASTER도 근거를 재판정한다 | 확정 | 사용자 | D-GOV-016 ③, D-GOV-025 ④, D-ADMIN-003, D-MOPS-007 ① | BIZ-CRIT-APPROVAL-001 §3.1·§3.3·§4.1(§9.1) | BusinessCriticalChangeSpec(M)::§1.1 1인 수정은 사유가 있어도 2인 칸을 대신하지 못함; BusinessCriticalChangeServiceSpec(M)::등록 완료 상호 변경 + 사유 → APPROVAL_REQUIRED; BusinessCriticalChangeApiSpec(M)::APPROVAL_SAME_ACTOR 저장 거절; BusinessChangeApprovalServiceSpec(A)::요청 OPERATOR만, 요청자=승인자 SELF_APPROVAL, 잘못된 TOTP StepUpFailed |
+| BR-BIZ-374 | 임시저장 사업자의 수정은 정정이 아니라 등록 정보 수정이며, 계약·가맹점 이력이 없으면 사업체 구분·법인등록번호를 포함해 OPERATOR 1인 + 사유·이력으로 수정한다. 정정·승인 정책은 등록 완료 이후부터 적용한다 | 확정 | 사용자 | D-GOV-026 ①③, D-GOV-025 ④ | BIZ-CRIT-APPROVAL-001 §1.1·§3.6(§9.1) | BusinessCriticalChangeSpec(M)::① 이력 없는 임시저장 구분 변경 1인 + 사유(근거 없음); BusinessCriticalChangeServiceSpec(M)::이력 없는 임시저장 → BUSINESS_CHANGE_APPROVAL_NOT_REQUIRED; BusinessProfileFormScreen.criticalChange.test.tsx(F)::SINGLE 임시저장 1인 |
+| BR-BIZ-375 | 임시저장 사업자라도 사업자 계약이 있으면 중요정보 변경은 2인이다(범위 해석은 BR-BIZ-394) | 확정 | 사용자 | D-GOV-025 ④ **[유지: D-GOV-026 Coordinator 해석]** — 사용자 보고 — 이의 시 변경 대상(BR-BIZ-391과 함께) | BIZ-CRIT-APPROVAL-001 §1.1(§9.1) | BusinessCriticalChangeSpec(M)::§7.1 계약 이력 임시저장 상호 변경 → APPROVAL_REQUIRED; BusinessCriticalChangeServiceSpec(M)::계약 이력 임시저장 update·completeRegistration 같은 거절, 임시저장 유지 |
+| BR-BIZ-376 | 일반정보 변경은 OPERATOR 1인 + 사유 선택 + 이력이다 | 확정 | 사용자 | D-GOV-016 ③ | BIZ-CRIT-APPROVAL-001 §1.1(§9.1) | BusinessCriticalChangeSpec(M)::general = SINGLE; BusinessProfileFormScreen.criticalChange.test.tsx(F)::APPROVAL 모드에서도 일반 변경은 저장(1인) |
+| BR-BIZ-377 | 승인 실행 전까지 사업자 정보는 바뀌지 않는다 | 확정 | 사용자 | D-GOV-016 ③ | BIZ-CRIT-APPROVAL-001 §3.3(§9.1) | BusinessCriticalChangeServiceSpec(M)::제안은 사업자·하위 행·version·이력·Outbox 불변; BusinessProfileFormScreen.criticalChange.test.tsx(F)::승인 요청 성공 뒤 폼은 저장된 정보 |
+| BR-BIZ-378 | 승인 요청 뒤 사업자가 바뀌면 그 요청은 무효다 | 확정 | 사용자 | D-ADMIN-003 | BIZ-CRIT-APPROVAL-001 §3.3·§4.1(§9.1) | BusinessChangeApprovalServiceSpec(A)::A 단계 version 변경·INACTIVE → INVALIDATED(TARGET_CHANGED) MASTER 미호출; BusinessCriticalChangeSpec(M)::base version 불일치 → BUSINESS_VERSION_CONFLICT; BusinessCriticalChangeConcurrencySpec(M)::실행 vs 1인 수정 하나만 |
+| BR-BIZ-379 | 중요정보 변경의 요청·승인·반려와 변경 전후를 보존한다 | 확정 | 사용자 | D-GOV-016 ③ | BIZ-CRIT-APPROVAL-001 §3.7(§9.1) | BusinessCriticalChangeServiceSpec(M)::실행 이력 approvalId·proposalId·requester·approver·revalidation + EXECUTED 근거 행 같은 TX; BusinessChangeApprovalServiceSpec(A)::요청·EXECUTING·EXECUTED 감사(값 없음) |
+| BR-BIZ-380 | 사업자 정보 변경은 기존 거래·정산·계약 이력을 소급 변경하지 않는다 | 확정 | 사용자 | D-GOV-016 ③ | BIZ-CRIT-APPROVAL-001 §3.8(§9.1) | BusinessCriticalChangeServiceSpec(M)::실행 성공 — 번호·계약·가맹점 행 불변 |
+| BR-BIZ-381 | 사업자 중요정보 승인 정책은 Demo·TEST·LIVE가 같다 | 확정 | 사용자 | D-GOV-016 ③ | BIZ-CRIT-APPROVAL-001 §3.9(§9.1) | 없음 |
+| BR-BIZ-382 | 모든 중요정보 변경에 기존 형식 업무 근거 참조가 필수다(임시저장 1인 등록 정보 수정은 BR-BIZ-391 참조) | 확정 | 사용자 | D-GOV-025 ① | BIZ-CRIT-APPROVAL-001 §3.5(§9.1) | BusinessChangeApprovalServiceSpec(A)::① 근거 누락·형식·카드번호 모양 400(MASTER 미호출); BusinessCriticalChangeApiSpec(M)::evidenceRef 누락 400; BusinessProfileFormScreen.criticalChange.test.tsx(F)::근거 참조 필수·형식 |
+| BR-BIZ-383 | 재검증은 승인자가 근거와 변경 후 대표자·상호·사업자등록번호를 대조했다는 필수 확인이고 승인자·시각을 기록하며, 진위확인 상태는 바꾸지 않고 외부 진위확인 연동은 LIVE 전 조건이다 | 확정 | 사용자 | D-GOV-025 ① | BIZ-CRIT-APPROVAL-001 §3.5(§9.1) | BusinessChangeApprovalServiceSpec(A)::⑤ 대조 확인 없으면 TOTP 전 400, 같은 TOTP 뒤에 사용 가능; ApprovalsScreen.businessCriticalChange.test.tsx(F)::대조 체크 + 인증 코드 전 승인 비활성, revalidated=true |
+| BR-BIZ-384 | 계약·가맹점 이력이 없는 등록 완료 사업자의 기존 값 있는 사업체 구분 변경·법인등록번호 변경·삭제는 2인 승인 정정이며, 첫 입력은 허용한다 | 확정 | 사용자 | D-GOV-025 ②, D-GOV-026 ③ | BIZ-CRIT-APPROVAL-001 §3.6(§9.1) | BusinessCriticalChangeSpec(M)::④ 접수만 있는 등록 완료 법인번호 변경 = 2인 정정, 첫 입력은 일반; BusinessProfileFormScreen.criticalChange.test.tsx(F)::ALLOWED_WITH_APPROVAL 정정 경고·승인 요청 |
+| BR-BIZ-385 | 계약·가맹점 이력이 있으면 임시저장 여부와 관계없이 사업체 구분·법인등록번호를 직접 변경할 수 없다(첫 입력은 허용) | 확정 | 사용자 | D-GOV-026 ④ | BIZ-CRIT-APPROVAL-001 §3.6(§9.1) | BusinessCriticalChangeSpec(M)::② 이력 있는 임시저장 구분 변경 차단, ③ 해지 계약만 있는 등록 완료 차단; BusinessProfileFormScreen.criticalChange.test.tsx(F)::BLOCKED 구분·법인번호 잠금(첫 입력 열림) |
+| BR-BIZ-386 | '계약·가맹점 이력 있음'은 사업자 계약(해지·만료 포함)이나 가맹점(종료 포함)이 한 번이라도 있었음을 뜻하고, 계약 접수 건만 있으면 이력 없음이다. BR-BIZ-325의 '사업자 계약 있음'과 다른 기준이다 | 확정 | 사용자 | D-GOV-026 ② | BIZ-CRIT-APPROVAL-001 §3.6(§9.1) | BusinessCriticalChangeServiceSpec(M)::사업자 잠금 뒤 이력 판정 — 접수만은 이력 없음, 이관 가맹점만은 이력; BusinessCriticalChangeSpec(M)::③ 해지 계약만 있어도 이력 |
+| BR-BIZ-387 | 실제 사업자 주체 변경은 신규 사업자 등록 + 계약 절차로 처리한다 | 확정 | 사용자 | D-GOV-026 ⑥, D-GOV-016 ③ | BIZ-CRIT-APPROVAL-001 §3.6(§9.1) | BusinessProfileFormScreen.criticalChange.test.tsx(F)::BLOCKED 안내 문구(신규 등록 + 계약 절차) |
+| BR-BIZ-388 | 이관 데이터의 식별정보 오류는 사업자 수정이 아니라 별도 데이터 정정 절차로 처리한다 | 확정 | 사용자 | D-GOV-026 ⑤ — MIGRATED-ID-CORRECTION-001(이 명세 범위 밖) | BIZ-CRIT-APPROVAL-001 §3.6·§11(§9.1) | 없음 |
+| BR-BIZ-389 | 중요·일반이 섞인 한 저장은 통째로 승인 뒤 반영하고, 승인 대기 중 그 사업자의 다른 수정·등록 완료는 막으며 철회·반려·만료 뒤 허용한다 | 확정 | 사용자 | D-GOV-025 ③ | BIZ-CRIT-APPROVAL-001 §3.4(§9.1) | BusinessCriticalChangeSpec(M)::섞인 저장은 가장 강한 칸, 섞인 제안은 일반 항목까지 함께 반영; BusinessProfileServiceSpec(A)::대기 중 수정·등록 완료 409 BUSINESS_CHANGE_PENDING(MASTER 미호출); BusinessChangeApprovalHttpSpec(A)::대기 중 PUT 409 |
+| BR-BIZ-390 | '법인명'은 법인 사업자의 상호다 | 제안 | 적용 | [해석] D-GOV-016 ③ | BIZ-CRIT-APPROVAL-001 §1(§9.2) | 없음 |
+| BR-BIZ-391 | 임시저장 1인 등록 정보 수정에서는 업무 근거 참조가 선택이고(사유·이력 규칙은 BR-BIZ-016 그대로) 승인자 대조 확인은 없다 | 제안 | 적용 | [해석] D-GOV-026 ① '등록 정보 수정' 정의(D-GOV-026 원문의 Coordinator 해석, R2-M1) — 사용자 보고 — 이의 시 변경 대상(BR-BIZ-375와 함께). 선택 근거 원문 저장·조회는 2인 경로와 같음(R3-m2) | BIZ-CRIT-APPROVAL-001 §3.5(§9.2) | BusinessCriticalChangeServiceSpec(M)::BR-BIZ-391 선택 근거 원문은 business_change_evidence에만, 이력 PRESENT/ABSENT; BusinessReaderSpec(M)::이력 evidence PRESENT·ABSENT(원문 없음); BusinessProfileFormScreen.criticalChange.test.tsx(F)::SINGLE 근거 참조(선택) |
+| BR-BIZ-392 | 대조 확인은 대표자 건만이 아니라 2인 경로의 모든 사업자 중요정보 승인에 필수다 | 제안 | 적용 | [해석] D-GOV-025 ① | BIZ-CRIT-APPROVAL-001 §3.5(§9.2) | BusinessChangeApprovalServiceSpec(A)::⑤ 대조 확인 없으면 400(이 종류 모든 승인) |
+| BR-BIZ-393 | 구분·법인번호 차단 안내는 '신규 사업자 등록 + 계약 절차'와 '입력 오류는 별도 데이터 정정 절차'로 표시하고, 새 재심사 기능은 만들지 않는다(D-GOV-025 ② '계약 재심사'를 D-GOV-026 ⑥으로 구체화) | 제안 | 적용 | [해석] D-GOV-025 ②, D-GOV-026 ⑤⑥ | BIZ-CRIT-APPROVAL-001 §3.6(§9.2) | BusinessProfileFormScreen.criticalChange.test.tsx(F)::BLOCKED 안내 문구 |
+| BR-BIZ-394 | BR-BIZ-375의 '사업자 계약이 있으면'은 BR-BIZ-386의 계약·가맹점 이력 기준으로 읽어, 가맹점 이력만 있는 임시저장 사업자의 중요정보 변경도 2인이다 | 제안 | 적용 | [해석] D-GOV-025 ④ + D-GOV-026 ②(D-GOV-026 원문의 Coordinator 해석) | BIZ-CRIT-APPROVAL-001 §1.1·§3.6(§9.2) | BusinessCriticalChangeSpec(M)::⑤ 종료 가맹점만 있는 임시저장 상호 변경 = 2인; BusinessCriticalChangeServiceSpec(M)::이관 가맹점만 있는 임시저장은 이력(BR-BIZ-386·394) |
+| BR-BIZ-395 | 2인 대상 중요 변경과 등록 완료는 한 요청으로 할 수 없다 | 제안 | 적용 | [구현 관례] §3.3 | BIZ-CRIT-APPROVAL-001 §3.3(§9.2) | BusinessCriticalChangeSpec(M)::§7.1 completeRegistration에 2인 변경이 섞이면 APPROVAL_REQUIRED |
+| BR-BIZ-396 | 사업자 중요정보 승인에는 등록자 규칙이 없다(요청자 ≠ 승인자만) | 제안 | 적용 | D-ADMIN-003, 선례 Q-MC-10 | BIZ-CRIT-APPROVAL-001 §3.3(§9.2) | 없음 |
+| BR-BIZ-397 | 변경 제안 원문은 MASTER에만 두고 ADMIN 승인 기록에는 상호·개인정보 원문을 두지 않으며, 원문은 APPROVER와 그 요청 요청자만, 승인 요청이 미해결일 때만, 열람마다 감사·속도 제한으로 본다 | 제안 | 적용 | D-ADMIN-005, D-BIZ-006 ②, D-GOV-003 ④, Coordinator 결정(R2-m4) | BIZ-CRIT-APPROVAL-001 §3.2·§5.2(§9.2) | BusinessChangeApprovalServiceSpec(A)::명령 행 열에 상호·개인정보 없음, 원문 APPROVER·요청자만, 종료 6상태 409 MASTER 미호출, 열람마다 감사·속도 제한; BusinessChangeApprovalGuardSpec(A)::감사 실패 503 원문 미반환 |
+| BR-BIZ-398 | 제안을 만든 요청자와 승인 요청자가 다르면 실행을 거절한다 | 제안 | 적용 | [구현 관례] M-6 | BIZ-CRIT-APPROVAL-001 §3.3(§9.2) | BusinessCriticalChangeSpec(M)::M-6 PROPOSAL_REQUESTER_MISMATCH; BusinessCriticalChangeServiceSpec(M)::M-6 REJECTED 근거 행; BusinessChangeApprovalServiceSpec(A)::NIT-5 응답 요청자 ≠ 세션 요청자 → 무결성 |
+| BR-BIZ-399 | 승인 실행 때 인원은 다시 판정하지 않고, 대기 중 계약·가맹점 이력이 생겨 차단 대상이 된 구분·법인번호 변경만 거절한다(대기 중 계약·가맹점 등록은 막지 않음) | 제안 | 적용 | [해석] D-GOV-026 ④, R2-m1 | BIZ-CRIT-APPROVAL-001 §3.6(§9.2) | BusinessCriticalChangeSpec(M)::R2-m1 인원 재판정 없음, 대기 중 차단된 정정만 거절; BusinessCriticalChangeConcurrencySpec(M)::② 정정 vs 계약 완료 잠금 직렬화 |
+| BR-BIZ-400 | 승인 대기 표시는 사업자 조회 권한(OPERATOR·APPROVER)에게 상태·요청 시각만 보인다 | 제안 | 적용 | [구현 관례] 가맹점 선례 | BIZ-CRIT-APPROVAL-001 §5.2(§9.2) | BusinessChangeApprovalServiceSpec(A)::대기 SPI OPERATOR·APPROVER만 {status, requestedAt}; BusinessesScreen.criticalChange.test.tsx(F)::대기 배지 상태·요청 시각만 |
+
 ## 진단
 
 ### (a) 대체 사슬
@@ -356,6 +392,7 @@ FLOW-1(접수 건 읽기 전용 섹션·V19/V20)은 병합 완료(FLOW1-gate2 PA
 7. AML/KYB 수집: POL POL-003·§1-5("이번에 받지 않음") → D-FLOW-001 ④(이번에 수집) → D-FLOW-002·005·007·008·009 세부. BR-BIZ-308 → BR-BIZ-294.
 8. 사업자 상세 편집 방식: D-ADMIN-UI-010 ⑥ → D-ADMIN-UI-011 ② → D-FLOW-007 ②(새 섹션 예외). 화면 배치라 규칙 행은 BR-BIZ-306만.
 9. 미결 → 답: Q-MD-08 → D-MD-016, Q-MD-09 → D-MD-017, Q-MD-10 → D-MD-018(MASTER-DOMAIN-001 본문은 아직 "미결" — (c)-1), Q-PII-6 → D-FLOW-007 ①.
+10. 사업자 중요정보 변경 승인 수준: POL TBD-07(BUSINESS-PROFILE-001 §3.3 Coordinator 기본값 — 1인 + 사유) → D-GOV-016 ③(2인 승인) → D-GOV-025(근거 필수·대조 확인·정정·혼합 저장) → D-GOV-026(임시저장 = 등록 정보 수정, 이력 기준·차단). 대장: BR-BIZ-018 대체됨→BR-BIZ-373·374·375(§14, BIZ-CRIT-APPROVAL-001).
 
 ### (b) 결정 간 충돌·긴장
 
@@ -389,6 +426,7 @@ FLOW-1(접수 건 읽기 전용 섹션·V19/V20)은 병합 완료(FLOW1-gate2 PA
 ### (d) 시험 없는 확정 규칙
 
 - 미구현 기능이라 시험 없음: BR-BIZ-110·111·112(계약 철회·CSA 철회·갱신 — MASTER-LIFECYCLE-001), BR-BIZ-144(ADDITIONAL 공유 조건 명령), BR-BIZ-169(재개 등록자 규칙 — B3-4), BR-BIZ-178·179(기관 가맹점 참조 입력·마스킹, Route 등록자 — B3-3), BR-BIZ-196(한도·정책 배정 2인/1인 — B4·B5), BR-BIZ-072(정산서 코드), BR-BIZ-251~256(SITE-CONTRACT-CODE-001 BACKLOG), BR-BIZ-270~306 중 확정 전부(MERCHANT-FLOW-001 미병합), BR-BIZ-313~347 전부(MERCHANT-FLOW-001 FLOW-2·3 미구현).
+- BIZ-CRIT-APPROVAL-001 확정 행 중 직접 단언 시험 없음: BR-BIZ-381(Demo·TEST·LIVE 동일 — 환경 분기 코드 없음을 단언하는 시험 없음), BR-BIZ-388(이관 식별정보 정정 — MIGRATED-ID-CORRECTION-001 범위, 기능 없음).
 - 구현은 있으나 직접 단언 시험을 찾지 못함: BR-BIZ-001(사업자 1:N 가맹점), BR-BIZ-006(법인번호 자동 병합 없음), BR-BIZ-008(REGISTERED ≠ 심사 승인), BR-BIZ-015(INACTIVE 전이 없음·결제 비연결), BR-BIZ-060(Merchant 소속 불변), BR-BIZ-062(같은 이름 허용), BR-BIZ-115(GID 비상속), BR-BIZ-135(Default 비상속), BR-BIZ-149(결제 중 MID 변경 금지 — PAY 쪽 확인 필요), BR-BIZ-197.
 - 부분 검증: BR-BIZ-061(평가 매핑만, 차단 기록 생성·해제·다건 독립 없음), BR-BIZ-140(종료 명령 없음), BR-BIZ-147(교체 한 TX 명령 없음), BR-BIZ-194(LIVE Gate 차단 시험 없음), BR-BIZ-214(2키 교체·mTLS 없음), BR-BIZ-230(1인 즉시 안전 방향 명령은 Site 심사 거절만).
 
@@ -410,7 +448,7 @@ FLOW-1(접수 건 읽기 전용 섹션·V19/V20)은 병합 완료(FLOW1-gate2 PA
 5. **D-FLOW-009 적용 메모·BR-BIZ-301**(종료된 대표자 KYC 비응답): 사용자 답이 아닌 Coordinator 적용 — 개인정보 노출 범위라 다음 보고에서 확인 필요.
 6. **"첫 계약 승인" 정의(BR-BIZ-067, C-14)**: 효력 전 승인·철회된 계약도 "승인 뒤"로 보는 해석 — 가맹점 코드 불변 시점(외부 노출 키) 의미라 확인 권장. **[처리: D-GOV-011 ② 확정 — 최초 승인 이후 영구 잠금, 일관성 검증 GOV-MCODE-001]**
 7. **Site 심사 개별 전이(BR-BIZ-084)·통화 활성화 소급 금지(BR-BIZ-172)·재개 "새 근거" 정의(BR-BIZ-162)·판정 순서(BR-BIZ-213)**: 명세가 "관례/해석"으로 정한 상태·금융 판정 — 사용자 확인 전 `제안`.
-8. **사업체 구분·대표자 추가의 중요정보 취급(BR-BIZ-017)·중요정보 1인 처리(BR-BIZ-018, TBD-07 기본값)**: 감사·승인 수준 의미 — 확인 필요.
+8. **사업체 구분·대표자 추가의 중요정보 취급(BR-BIZ-017)·중요정보 1인 처리(BR-BIZ-018, TBD-07 기본값)**: 감사·승인 수준 의미 — 확인 필요. **→ 해소(BIZ-CRIT-APPROVAL-001 S5, PC-72 — RULE-CONFIRM-001 Q12): D-GOV-016 ③·D-GOV-025·D-GOV-026으로 BR-BIZ-018 대체됨→BR-BIZ-373·374·375(§14). BR-BIZ-017은 확정 유지 + 처리 참조(BR-BIZ-374·384·385)**
 9. **Q-PII-5(개인정보 보관·파기)**·**Q-PII-7(상호 마스킹)**: 미결. KYC 수집(D-FLOW-002 ④ LIVE 전 결정)과 묶어 LIVE Gate 질문으로. **→ 해소(BIZ-NORM-003 — 질문 대장 누락만): `harness/questions.json`에 Q-PII-3(남은 부분)·5·7·8·9·10 PROPOSED 등록(답 없음 — 미결 상태 그대로, NP-103·PC-47)**
 10. **업무 근거 참조 원천 대조(BR-BIZ-234)·HMAC 키 관리(L-23)**: LIVE Gate 메모 수준 — 사용자 결정 필요 여부 Coordinator 판단.
 11. **사업자 번호 조회 작업 상태**: D-BIZ-004로 MERCHANT-BIZ-LOOKUP-001을 합쳤는데 `harness/tasks.json`에는 BACKLOG — 질문이 아니라 Coordinator 정리 항목. **→ 부분(BIZ-NORM-003): 닫기 제안을 BIZ-NORM-003 openItems에 기록(근거 D-BIZ-004, BUSINESS-PROFILE-001 DONE). 카드 status 변경은 Coordinator — 남음. (c)-9 명세 본문도 그대로**
