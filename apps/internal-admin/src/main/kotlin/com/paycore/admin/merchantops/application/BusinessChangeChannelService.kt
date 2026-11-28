@@ -69,6 +69,9 @@ class BusinessChangeChannelService(private val gateway: MasterBusinessGateway, p
     override fun original(actorId: String, businessId: String, proposalId: String): BusinessChangeRead =
         if (!window.admit(actorId)) BusinessChangeRead.RateLimited else read(gateway.proposalOriginal(businessId, proposalId))
 
+    override fun proposalView(actorId: String, businessId: String, proposalId: String): BusinessChangeRead =
+        if (!window.admit(actorId)) BusinessChangeRead.RateLimited else read(gateway.proposalView(businessId, proposalId))
+
     private fun read(result: MasterCallResult): BusinessChangeRead = when (result) {
         is MasterCallResult.Found -> BusinessChangeRead.Found(result.document)
         MasterCallResult.NotFound -> BusinessChangeRead.NotFound

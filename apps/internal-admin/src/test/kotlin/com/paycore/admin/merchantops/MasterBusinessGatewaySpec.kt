@@ -19,6 +19,7 @@ import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.assertions.withClue
 import io.kotest.core.spec.style.BehaviorSpec
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.shouldNotBe
 import io.kotest.matchers.string.shouldContain
 import io.kotest.matchers.string.shouldNotContain
 import io.kotest.matchers.types.shouldBeInstanceOf
@@ -100,6 +101,36 @@ class MasterBusinessGatewaySpec : BehaviorSpec({
             gateway().history(id, 41).shouldBeInstanceOf<MasterCallResult.Found>()
             reply("$base/$id/history/after/0", 404, """{"error":"BUSINESS_NOT_FOUND"}""")
             gateway().history(id, 0) shouldBe MasterCallResult.NotFound
+        }
+        Then("BIZ-CRIT-APPROVAL-001 S4: a history item may carry evidence PRESENT|ABSENT (kept as is); another value or a raw reference is unreadable; items without it still parse") {
+            val id = businessId()
+            val withEvidence = g("history").replaceFirst("\"reason\":\"DEMO 상호 정정\",\"changes\":", "\"reason\":\"DEMO 상호 정정\",\"evidence\":\"PRESENT\",\"changes\":")
+            withEvidence shouldNotBe g("history")
+            reply("$base/$id/history/after/0", 200, withEvidence)
+            @Suppress("UNCHECKED_CAST")
+            // 기대값 변경(S4 리뷰 N-3): 골든 이력에 evidence 변형(seq 43)이 더해져 세 번째 항목도 PRESENT.
+            val items = ((gateway().history(id, 0) as MasterCallResult.Found).document["items"] as List<Map<String, Any?>>)
+            items.map { it["evidence"] } shouldBe listOf(null, "PRESENT", "PRESENT")
+            items.map { it.containsKey("evidence") } shouldBe listOf(false, true, true)
+            reply("$base/$id/history/after/0", 200, withEvidence.replace("\"evidence\":\"PRESENT\"", "\"evidence\":\"REG-DOC/9\""))
+            gateway().history(id, 0) shouldBe MasterCallResult.Unavailable("RESPONSE_UNREADABLE")
+        }
+        Then("BIZ-CRIT-APPROVAL-001 S4 review m-1: the proposal view parses with its 12 keys; an extra key (e.g. raw content) or an unknown important field name is unreadable; 404 CHANGE_PROPOSAL_NOT_FOUND → NotFound") {
+            val id = businessId()
+            val bcp = "bcp_01JC0000000000000000000001"
+            val view = """{"proposalId":"$bcp","businessId":"$id","baseVersion":0,"contentDigest":"h1:${"ab".repeat(32)}","displayName":"새 상호","changedFields":["displayName"],""" +
+                """"importantFields":["displayName"],"representativeChanged":false,"subjectCorrection":false,"changes":[{"field":"displayName","before":"옛 상호","after":"새 상호"}],""" +
+                """"requestedBy":"admin:adm_01JC00000000000000000000V1","requestedAt":"2026-11-28T01:00:00.000Z"}"""
+            val path = "$base/$id/critical-change-proposals/$bcp"
+            reply(path, 200, view)
+            gateway().proposalView(id, bcp).shouldBeInstanceOf<MasterCallResult.Found>()
+            StubMasterOpsServer.requestsForPath(path).last().let { listOf(it.method, it.signatureValid, it.body.size) shouldBe listOf("GET", true, 0) }
+            reply(path, 200, view.replaceFirst("\"subjectCorrection\":false,", "\"subjectCorrection\":false,\"content\":{},"))
+            gateway().proposalView(id, bcp) shouldBe MasterCallResult.Unavailable("RESPONSE_UNREADABLE")
+            reply(path, 200, view.replace("\"importantFields\":[\"displayName\"]", "\"importantFields\":[\"registrationNumber\"]"))
+            gateway().proposalView(id, bcp) shouldBe MasterCallResult.Unavailable("RESPONSE_UNREADABLE")
+            reply(path, 404, """{"error":"CHANGE_PROPOSAL_NOT_FOUND"}""")
+            gateway().proposalView(id, bcp) shouldBe MasterCallResult.NotFound
         }
         // 기대값 변경(FLOW-2b — golden v1 → v2, §4B.15 ADMIN 행): 골든 파일 이름과 로그 비노출 대상 근거 참조 값(옛 v1 해지 근거 DEMO-TERM-0001 → v2 계약 근거 DEMO-DOC-0001)만 바뀐다.
         Then("MERCHANT-FLOW-001 FLOW-1 contract intakes: signed GET /businesses/{id}/contract-intakes without body; the golden parses; 404 BUSINESS_NOT_FOUND → NotFound; unknown key → unreadable; no document ref in logs") {

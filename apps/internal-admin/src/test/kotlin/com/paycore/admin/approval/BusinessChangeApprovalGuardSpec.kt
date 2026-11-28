@@ -164,6 +164,33 @@ class BusinessChangeApprovalGuardSpec(
         }
     }
 
+    Given("S4 NIT-B the refusal audit (DENIED) of the original proxy cannot be stored") {
+        Then("Forbidden and NotOpen paths → 503 AUDIT_UNAVAILABLE (not 500), no UNMASKED row, MASTER original not called") {
+            val (id, b) = f.requested()
+            f.original(b)
+            val reads = StubMasterOpsServer.requestsForPath(BusinessChangeApprovalFixture.originalPath(b)).size
+            val other = base.operator().id.value
+            failUnmasked.set(true)
+            val forbidden = try {
+                service(recorderOf = failingRecorder).original(other, id, path.context())
+            } finally {
+                failUnmasked.set(false)
+            }
+            forbidden shouldBe BusinessChangeOriginalResult.Unavailable("AUDIT_UNAVAILABLE")
+            base.executeReplies[id] = f.succeeded(b)
+            f.approve(id) shouldBe ApprovalOutcome.Executed(id)
+            failUnmasked.set(true)
+            val notOpen = try {
+                service(recorderOf = failingRecorder).original(base.approver().account.id.value, id, path.context())
+            } finally {
+                failUnmasked.set(false)
+            }
+            notOpen shouldBe BusinessChangeOriginalResult.Unavailable("AUDIT_UNAVAILABLE")
+            root().use { (it.scalar("SELECT COUNT(*) FROM admin_audit_event WHERE approval_id = ? AND action = 'APPROVAL_PROPOSAL_UNMASKED'", id) as Number).toLong() } shouldBe 0L
+            StubMasterOpsServer.requestsForPath(BusinessChangeApprovalFixture.originalPath(b)).size shouldBe reads
+        }
+    }
+
     Given("MINOR-2 a proposal summary that breaks the command-row rules (duplicate field names past the shape check)") {
         Then("integrity violation: no approval or command row, one request-stage APPROVAL_INTEGRITY_VIOLATION audit, metric integrity_violation{check=command_snapshot} +1") {
             val b = f.newBusinessId().also { f.state(it) }

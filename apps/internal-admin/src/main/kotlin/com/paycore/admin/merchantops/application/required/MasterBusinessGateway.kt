@@ -41,6 +41,9 @@ interface MasterBusinessGateway {
     /** A 단계 조회(`GET …/{biz}/approval-state`). 404 `BUSINESS_NOT_FOUND` → NotFound. */
     fun approvalState(businessId: String): MasterCallResult
 
+    /** BIZ-CRIT-APPROVAL-001 S4 리뷰 m-1: 승인 상세용 제안(`GET …/{biz}/critical-change-proposals/{bcp}` — 마스킹 전후 항목·서버 중요 분류, 원문 없음). 404 `CHANGE_PROPOSAL_NOT_FOUND` → NotFound. */
+    fun proposalView(businessId: String, proposalId: String): MasterCallResult
+
     /** 변경 후 원문(`GET …/{biz}/critical-change-proposals/{bcp}/original`). 404 `CHANGE_PROPOSAL_NOT_FOUND` → NotFound. */
     fun proposalOriginal(businessId: String, proposalId: String): MasterCallResult
 

@@ -236,6 +236,21 @@ class ApprovalController(
         }
 
     /**
+     * BIZ-CRIT-APPROVAL-001 S4 리뷰 m-1: 사업자 중요정보 변경 승인 상세의 변경 전 → 후(마스킹 값만)·서버 중요 분류 — OPERATOR·APPROVER(D-BIZ-006 ①, 재리뷰 R-1):
+     * 200 `{approvalId, importantFields, changes}` / 403 / 404 / 429 / 503.
+     */
+    @GetMapping("/{approvalId}/business-change")
+    fun businessChange(@PathVariable approvalId: String, authentication: Authentication): ResponseEntity<out Any> =
+        when (val result = businessOriginals.changeSummary(authentication.name, approvalId)) {
+            is com.paycore.admin.approval.application.provided.BusinessChangeSummaryResult.Found ->
+                ok(linkedMapOf("approvalId" to result.approvalId, "importantFields" to result.importantFields, "changes" to result.changes))
+            com.paycore.admin.approval.application.provided.BusinessChangeSummaryResult.Forbidden -> status(HttpStatus.FORBIDDEN, "FORBIDDEN")
+            com.paycore.admin.approval.application.provided.BusinessChangeSummaryResult.NotFound -> status(HttpStatus.NOT_FOUND, "NOT_FOUND")
+            com.paycore.admin.approval.application.provided.BusinessChangeSummaryResult.RateLimited -> status(HttpStatus.TOO_MANY_REQUESTS, "RATE_LIMITED")
+            is com.paycore.admin.approval.application.provided.BusinessChangeSummaryResult.Unavailable -> status(HttpStatus.SERVICE_UNAVAILABLE, result.code)
+        }
+
+    /**
      * BIZ-CRIT-APPROVAL-001 §5.2 변경 후 원문(M-1 — APPROVER와 그 요청 요청자만, 미해결 상태만, 열람마다 감사·속도 제한): 200 `{approvalId, content}` / 403 / 404 / 409 `APPROVAL_NOT_OPEN` / 429 / 503.
      */
     @GetMapping("/{approvalId}/proposal-original")

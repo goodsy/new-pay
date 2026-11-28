@@ -101,6 +101,14 @@ class HttpMasterBusinessGateway(private val settings: MasterOpsSettings, private
         return query("business-approval-state", HttpMethod.GET, "$BASE/$businessId/approval-state", ByteArray(0), MasterResponseShape.BUSINESS_APPROVAL_STATE)
     }
 
+    override fun proposalView(businessId: String, proposalId: String): MasterCallResult {
+        require(BUSINESS_ID.matches(businessId) && PROPOSAL_ID.matches(proposalId)) { "proposal arguments" }
+        return query(
+            "business-proposal-view", HttpMethod.GET, "$BASE/$businessId/critical-change-proposals/$proposalId", ByteArray(0),
+            MasterResponseShape.BUSINESS_PROPOSAL_VIEW, notFoundCode = "CHANGE_PROPOSAL_NOT_FOUND",
+        )
+    }
+
     override fun proposalOriginal(businessId: String, proposalId: String): MasterCallResult {
         require(BUSINESS_ID.matches(businessId) && PROPOSAL_ID.matches(proposalId)) { "proposal arguments" }
         return query(

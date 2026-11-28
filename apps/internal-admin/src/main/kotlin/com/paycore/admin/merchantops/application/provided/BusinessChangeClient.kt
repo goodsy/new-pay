@@ -16,6 +16,9 @@ interface BusinessChangeClient {
     /** [actorId]의 사업자 조회 창(D-BIZ-006 ② — 상세 원문 조회와 같은 창·한도)을 1회 쓴다. 남은 횟수가 없으면 [BusinessChangeRead.RateLimited](MASTER 미호출). */
     fun original(actorId: String, businessId: String, proposalId: String): BusinessChangeRead
 
+    /** S4 리뷰 m-1: 승인 상세용 마스킹 전후 항목·서버 중요 분류(같은 조회 창 1회 — 남은 횟수가 없으면 RateLimited, MASTER 미호출). */
+    fun proposalView(actorId: String, businessId: String, proposalId: String): BusinessChangeRead
+
     /** 승인 요청 입력 값 규칙(MASTER 호출 전 — §7.2 순서 ①): null = 식별자 형식 위반(필드 오류 없는 400), 빈 목록 = 통과. */
     fun inputErrors(request: BusinessChangeProposalRequest): List<BusinessFieldError>?
 }

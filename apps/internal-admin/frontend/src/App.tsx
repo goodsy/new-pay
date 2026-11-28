@@ -104,6 +104,8 @@ export function App({ api: injected }: { api?: AdminApi } = {}) {
   const [revisionMemory, setRevisionMemory] = useState(createScreenMemory)
   // 가맹점 조회 탭 상태(MERCHANT-DETAIL-VIEW-001 — 목록 ↔ 상세 화면, 검색 조건·결과·커서·연 상세). 사업자 조회 메모리와 같은 규칙: 메모리에만(내부 키 mer_ 포함 — URL·브라우저 저장소·DOM 없음), 세션마다 새로.
   const [merchantsMemory, setMerchantsMemory] = useState(createScreenMemory)
+  // BIZ-CRIT-APPROVAL-001 S4 리뷰 m-3: 승인함의 사업자 중요정보 변경 승인 결과 불명 잠금(승인 ID만 — 인증 코드 없음). 세션 경계 검사에 포함, 세션마다 새로.
+  const [approvalsMemory, setApprovalsMemory] = useState(createScreenMemory)
   // "가맹점 조회에서 보기"로 열 가맹점 — 조회 화면이 한 번 열면 비운다(리뷰 m-3).
   const [lookupMerchantId, setLookupMerchantId] = useState<string | null>(null)
   // B2-1 리뷰 n-a: 세션이 끝날 때 결과 확인이 필요한 등록 단계·Revision 폼이 있었으면 로그인 화면에 한 번 안내한다(다음 로그인에서 지운다 — 입력·submissionId는 남기지 않는다).
@@ -119,6 +121,7 @@ export function App({ api: injected }: { api?: AdminApi } = {}) {
     setBusinessesMemory(createScreenMemory())
     setRevisionMemory(createScreenMemory())
     setMerchantsMemory(createScreenMemory())
+    setApprovalsMemory(createScreenMemory())
     setLookupMerchantId(null)
   }, [])
 
@@ -134,14 +137,15 @@ export function App({ api: injected }: { api?: AdminApi } = {}) {
     setMe(null)
     setMode('login')
     setNotice(code)
-    setUnresolvedNotice(hasUnresolvedRequest(registrationMemory, businessMemory, businessesMemory, revisionMemory))
+    setUnresolvedNotice(hasUnresolvedRequest(registrationMemory, businessMemory, businessesMemory, revisionMemory, approvalsMemory))
     setRegistrationMemory(createScreenMemory())
     setBusinessMemory(createScreenMemory())
     setBusinessesMemory(createScreenMemory())
     setRevisionMemory(createScreenMemory())
     setMerchantsMemory(createScreenMemory())
+    setApprovalsMemory(createScreenMemory())
     setLookupMerchantId(null)
-  }, [registrationMemory, businessMemory, businessesMemory, revisionMemory])
+  }, [registrationMemory, businessMemory, businessesMemory, revisionMemory, approvalsMemory])
 
   const logout = async () => {
     try {
@@ -149,12 +153,13 @@ export function App({ api: injected }: { api?: AdminApi } = {}) {
     } finally {
       setMe(null)
       setMode('login')
-      setUnresolvedNotice(hasUnresolvedRequest(registrationMemory, businessMemory, businessesMemory, revisionMemory))
+      setUnresolvedNotice(hasUnresolvedRequest(registrationMemory, businessMemory, businessesMemory, revisionMemory, approvalsMemory))
       setRegistrationMemory(createScreenMemory())
       setBusinessMemory(createScreenMemory())
       setBusinessesMemory(createScreenMemory())
       setRevisionMemory(createScreenMemory())
       setMerchantsMemory(createScreenMemory())
+      setApprovalsMemory(createScreenMemory())
       setLookupMerchantId(null)
     }
   }
@@ -272,7 +277,7 @@ export function App({ api: injected }: { api?: AdminApi } = {}) {
           />
           {/* ADMIN-UI-WORKSPACE-001: 시안 목록 구조(.filters·.tablewrap)로 옮긴 화면(1단계 가맹점 조회, 거래 조회, 결제 보정 취소, 매입·대사, 승인함·내 요청, 계정 관리, 사업자 등록·가맹점 등록)은 카드 가장자리까지 그린다. 나머지 화면은 다음 단계. */}
           <MenuCard label={menu.label} tabs={menu.tabs} subpages={menu.subpages} tabbed={menu.tabbed} active={page} onSelect={selectTab} flush={page === 'merchants' || page === 'transactions' || page === 'acquisitions' || page === 'reconciliation' || page === 'approvals' || page === 'mine' || page === 'accounts' || page === 'paymentOps' || page === 'businessRegistration' || page === 'merchantRegistration'}>
-            {page === 'approvals' && <ApprovalsScreen api={api} view="pending" canDecide viewer={me} onSessionEnded={sessionEnded} />}
+            {page === 'approvals' && <ApprovalsScreen api={api} view="pending" canDecide viewer={me} onSessionEnded={sessionEnded} memory={approvalsMemory} />}
             {page === 'mine' && <ApprovalsScreen api={api} view="mine" canDecide={false} viewer={me} onSessionEnded={sessionEnded} />}
             {page === 'merchants' && (
               <MerchantsScreen
@@ -294,6 +299,7 @@ export function App({ api: injected }: { api?: AdminApi } = {}) {
                 api={api}
                 memory={businessesMemory}
                 canEdit={me.roles.includes('OPERATOR')}
+                canViewEvidence={me.roles.includes('APPROVER')}
                 actorId={me.actorId}
                 actorName={me.displayName}
                 handoffState={() => registrationHandoffState(registrationMemory)}

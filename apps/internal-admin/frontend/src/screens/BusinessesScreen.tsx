@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
-import type { AdminApi, BusinessDetail, BusinessHistoryChange, BusinessHistoryEntry, BusinessListItem, BusinessLookupItem, BusinessSearchInput, MerchantListItem } from '../api/adminApi'
+import type { AdminApi, BusinessDetail, BusinessHistoryEntry, BusinessListItem, BusinessLookupItem, BusinessSearchInput, MerchantListItem } from '../api/adminApi'
 import { EmptyRow, KstTime, Spinner } from '../components/DataBits'
 // 상세 카드·줄은 components/DetailCard.tsx로 그대로 옮김(출력 동일 — 등록 폼 FormRow와 나란히 쓰는 공용 구성요소).
 import { DetailRow as Row, InfoCard } from '../components/DetailCard'
@@ -15,8 +15,8 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '.
 import { SESSION_ENDING, type ConsoleErrorCode } from '../errors/errorCodes'
 import { codeOf, ERROR_MESSAGES } from '../errors/messages'
 import {
-  ADDRESS_TYPE_LABELS, BRN_RATE_LIMITED, BUSINESS_READ_RATE_LIMITED, BUSINESS_TYPE_LABELS, CATEGORY_TYPE_LABELS, CHANGE_TYPE_LABELS, formatCorporateNumber, formatPhone,
-  HISTORY_FIELD_LABELS, labelIn, REGISTRATION_STATUS_LABELS, REPRESENTATIVE_TYPE_LABELS, representativeSummary, compactForm, contentOf, contentOfDetail, type BusinessForm,
+  ADDRESS_TYPE_LABELS, BRN_RATE_LIMITED, BUSINESS_READ_RATE_LIMITED, BUSINESS_TYPE_LABELS, changeText, CHANGE_TYPE_LABELS, formatCorporateNumber, formatPhone,
+  labelIn, REGISTRATION_STATUS_LABELS, REPRESENTATIVE_TYPE_LABELS, representativeSummary, compactForm, contentOf, contentOfDetail, type BusinessForm,
 } from '../lib/businessProfile'
 import { defaultSubmissionId, type BusinessRef, type HandoffState } from '../lib/registration'
 import { displayRegistrationNumber, isRegistrationNumber } from '../lib/registrationNumber'
@@ -50,6 +50,11 @@ interface Props {
   /** MERCHANT-FLOW-001 FLOW-2b: 로그인한 운영자(계약 담당자 = 본인 — 계정 키는 명령 본문에만, 화면에 그리지 않는다). 없으면 접수 명령 버튼 없음. */
   actorId?: string
   actorName?: string
+  /**
+   * BIZ-CRIT-APPROVAL-001 §3.5(S4): 변경 이력의 1인 근거 원문 [근거 보기]를 모든 '근거 있음' 행에 보인다(APPROVER — 표시만, 판정·감사는 서버).
+   * 아니면 그 저장의 요청자(이력 행위자 = 로그인한 [actorId])의 행에만.
+   */
+  canViewEvidence?: boolean
 }
 
 type View = { kind: 'list' } | { kind: 'detail'; businessId: string } | { kind: 'edit'; businessId: string }
@@ -113,6 +118,7 @@ const messageOf = (code: ConsoleErrorCode, lookup = false) =>
 
 export function BusinessesScreen({
   api, memory, canEdit, onContinue, onRegister, handoffState = () => 'empty', onSessionEnded, newSubmissionId = defaultSubmissionId, onOpenMerchant, actorId, actorName,
+  canViewEvidence = false,
 }: Props) {
   const [view, setView] = useRemembered<View>(memory, 'view', LIST)
   const [filters, setFilters] = useRemembered<Filters>(memory, 'filters', NO_FILTERS)
@@ -385,6 +391,13 @@ export function BusinessesScreen({
               {/* 리뷰 MINOR-2: 상세 화면 제목 — 버튼 전환 초점 자리(h2 tabIndex -1, 같은 초점 링). 목록 제목(h2)과 같은 단계(목록이 숨겨진 화면 — 모양 class 그대로). */}
               <h2 ref={titleRef} tabIndex={-1} className="text-base font-bold text-heading">{current.business.businessName}</h2>
               <Badge variant={current.business.registrationStatus === 'REGISTERED' ? 'success' : 'warning'}>{labelIn(REGISTRATION_STATUS_LABELS, current.business.registrationStatus)}</Badge>
+              {/* BIZ-CRIT-APPROVAL-001 §5.3: 미해결 중요정보 변경 승인 — 상태·요청 시각만(내용·요청자 없음). 요청 철회는 승인함 '내 요청'. */}
+              {current.pendingCriticalChange && (
+                <span role="status" aria-label="중요정보 변경 승인 대기" className="flex flex-wrap items-center gap-1 text-xs">
+                  <Badge variant="warning">중요정보 변경 승인 대기 중</Badge>
+                  <span className="text-muted-foreground">요청 <KstTime iso={current.pendingCriticalChange.requestedAt} /> · 철회는 승인함 &apos;내 요청&apos;에서</span>
+                </span>
+              )}
               {/* MERCHANT-IA-001 B2(D-ADMIN-UI-010 ②): "진위확인 미검증" 배지는 늘 같은 값이라 뺐다. 오해(등록 완료 = 검증됨)는 바로 아래 안내 문구가 막는다 — 그 문구는 지우지 않는다. */}
             </div>
             <p className="text-xs text-muted-foreground">등록 완료는 내부 기본정보 등록 완료를 뜻하며 진위확인·AML/KYB·계약 승인이 아닙니다.</p>
@@ -505,6 +518,9 @@ export function BusinessesScreen({
                         openDetail(current.business.businessId)
                       }}
                       onBack={() => request({ kind: 'list' })}
+                      // BIZ-CRIT-APPROVAL-001 §5.3: 대기 여부는 최신 상세 값(편집 기준은 version이 같으면 다시 고정하지 않는다), 승인 요청 뒤 상세를 다시 읽어 배지를 보인다.
+                      pendingChange={current.pendingCriticalChange ?? null}
+                      onRequested={(businessId) => refreshDetail(businessId)}
                     />
                   ) : <DetailInfo detail={current} />,
                 },
@@ -521,7 +537,19 @@ export function BusinessesScreen({
                     />
                   ),
                 },
-                { key: 'history', label: '변경 이력', panel: <HistoryTable history={history?.businessId === current.business.businessId ? history : null} onMore={() => loadHistory(current.business.businessId, true)} /> },
+                {
+                  key: 'history',
+                  label: '변경 이력',
+                  panel: (
+                    <HistoryTable
+                      history={history?.businessId === current.business.businessId ? history : null}
+                      onMore={() => loadHistory(current.business.businessId, true)}
+                      mayViewEvidence={(entry) => canViewEvidence || (actorId !== undefined && entry.actorRef === `admin:${actorId}`)}
+                      onEvidence={(entry) => api.businessChangeEvidence(current.business.businessId, entry.seq)}
+                      onSessionEnded={onSessionEnded}
+                    />
+                  ),
+                },
               ]}
             />
             {/* MERCHANT-FLOW-001 '계약 진행' 섹션 — 탭 패널 밖(하단 저장 편집 폼에 묶이지 않는 별도 섹션, D-FLOW-007 ② 섹션 원칙), 상세 문서와 같은 응답.
@@ -768,37 +796,36 @@ function DetailInfo({ detail }: { detail: BusinessDetail }) {
   )
 }
 
-/** 이력 행 하나의 표시(저장 시점 마스킹 값 그대로 — §9). */
-function rowText(field: string, row: Record<string, unknown>): string {
-  const text = (k: string) => (typeof row[k] === 'string' || typeof row[k] === 'number' ? String(row[k]) : '')
-  if (field === 'representatives') return `${text('name')}(${labelIn(REPRESENTATIVE_TYPE_LABELS, text('type'))})`
-  if (field === 'categories') return `${labelIn(CATEGORY_TYPE_LABELS, text('type'))} ${text('name')}`
-  if (field === 'addresses') return `${labelIn(ADDRESS_TYPE_LABELS, text('type'))} ${text('postalCode')} ${text('baseAddress')}${text('detailAddress') ? ` ${text('detailAddress')}` : ''}`
-  if (field === 'contacts') return `${text('name')} ${text('email')} ${text('phoneNumber')}${row.primary === true ? ' 기본' : ''}`
-  return Object.values(row).map(String).join(' ')
+type EvidenceView = { seq: number; text: string }
+
+/** 근거 원문 조회 오류 문구(§3.5 — 403 = APPROVER·저장 요청자만, 404 = 따로 보관된 근거 원문 없음(예: 승인으로 반영된 변경 — 근거는 승인 기록)). */
+function evidenceErrorText(code: ConsoleErrorCode): string {
+  if (code === 'FORBIDDEN') return '근거를 볼 권한이 없습니다(승인자 또는 그 변경을 저장한 운영자만).'
+  if (code === 'NOT_FOUND') return '이 변경에는 따로 보관된 근거 원문이 없습니다. 승인으로 반영된 변경이면 근거는 승인함의 해당 승인 기록에서 볼 수 있습니다.'
+  return ERROR_MESSAGES[code]
 }
 
-function valueText(field: string, value: unknown): string {
-  if (value === null || value === undefined) return '없음'
-  const s = String(value)
-  if (field === 'registrationStatus') return labelIn(REGISTRATION_STATUS_LABELS, s)
-  if (field === 'businessType') return labelIn(BUSINESS_TYPE_LABELS, s)
-  return s
-}
-
-export function changeText(change: BusinessHistoryChange): string {
-  const label = HISTORY_FIELD_LABELS[change.field] ?? change.field
-  if (change.ended !== undefined || change.added !== undefined) {
-    const parts: string[] = []
-    if (change.ended && change.ended.length > 0) parts.push(`종료 ${change.ended.map((r) => rowText(change.field, r)).join(', ')}`)
-    if (change.added && change.added.length > 0) parts.push(`추가 ${change.added.map((r) => rowText(change.field, r)).join(', ')}`)
-    return `${label}: ${parts.join(' / ')}`
+function HistoryTable({ history, onMore, mayViewEvidence = () => false, onEvidence, onSessionEnded }: {
+  history: HistoryState | null
+  onMore: () => void
+  mayViewEvidence?: (entry: BusinessHistoryEntry) => boolean
+  onEvidence?: (entry: BusinessHistoryEntry) => Promise<{ evidenceRef: string }>
+  onSessionEnded?: (code: ConsoleErrorCode) => void
+}) {
+  // BIZ-CRIT-APPROVAL-001 §3.5: 근거 원문은 [근거 보기]로 연 행 하나만 화면 상태에(메모리·저장소 없음 — 다시 열면 다시 조회·감사).
+  const [evidence, setEvidence] = useState<EvidenceView | null>(null)
+  const showEvidence = async (entry: BusinessHistoryEntry) => {
+    if (!onEvidence) return
+    setEvidence(null)
+    try {
+      const found = await onEvidence(entry)
+      setEvidence({ seq: entry.seq, text: `근거 참조: ${found.evidenceRef} (열람은 감사 기록에 남습니다)` })
+    } catch (e) {
+      const code = codeOf(e)
+      if (SESSION_ENDING.includes(code) && onSessionEnded) onSessionEnded(code)
+      else setEvidence({ seq: entry.seq, text: evidenceErrorText(code) })
+    }
   }
-  if (!('before' in change)) return `${label}: ${valueText(change.field, change.after)}`
-  return `${label}: ${valueText(change.field, change.before)} → ${valueText(change.field, change.after)}`
-}
-
-function HistoryTable({ history, onMore }: { history: HistoryState | null; onMore: () => void }) {
   return (
     <div className="flex flex-col gap-3">
       <Table aria-label="변경 이력">
@@ -816,7 +843,17 @@ function HistoryTable({ history, onMore }: { history: HistoryState | null; onMor
                 <TableCell><KstTime iso={entry.occurredAt} /></TableCell>
                 <TableCell><span className="font-mono text-xs break-all">{entry.actorRef}</span></TableCell>
                 <TableCell>{CHANGE_TYPE_LABELS[entry.changeType] ?? entry.changeType}</TableCell>
-                <TableCell>{entry.reason ?? <span className="text-muted-foreground">없음</span>}</TableCell>
+                <TableCell>
+                  <span className="flex flex-col items-start gap-1">
+                    <span>{entry.reason ?? <span className="text-muted-foreground">없음</span>}</span>
+                    {entry.evidence === 'PRESENT' && (
+                      <span className="flex flex-wrap items-center gap-2 text-xs">
+                        <Badge variant="outline">근거 있음</Badge>
+                        {onEvidence && mayViewEvidence(entry) && <Button type="button" variant="outline" size="sm" onClick={() => void showEvidence(entry)}>근거 보기</Button>}
+                      </span>
+                    )}
+                  </span>
+                </TableCell>
                 <TableCell>
                   <ul className="flex flex-col gap-0.5 text-xs">
                     {entry.changes.map((c, i) => <li key={i}>{changeText(c)}</li>)}
@@ -827,6 +864,7 @@ function HistoryTable({ history, onMore }: { history: HistoryState | null; onMor
           )}
         </TableBody>
       </Table>
+      {evidence && <div role="status" aria-label="근거 참조" className="text-sm">{evidence.text}</div>}
       {history?.nextAfter !== null && history?.nextAfter !== undefined && (
         <div className="flex justify-center">
           <Button type="button" variant="outline" onClick={onMore}>더 보기</Button>

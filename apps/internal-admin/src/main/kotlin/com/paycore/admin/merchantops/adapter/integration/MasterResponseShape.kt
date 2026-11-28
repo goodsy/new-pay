@@ -360,9 +360,18 @@ internal sealed interface MasterResponseShape {
         /** 이력(§6.5 — 쪽 20, `nextAfter` 순번). 옛 `BusinessRegistered` 행은 사유 null·changes 빈 목록. */
         val BUSINESS_HISTORY: MasterResponseShape = obj(
             "items" to Arr(
-                obj(
-                    "seq" to Whole(1), "changeType" to CODE, "actorRef" to ACTOR, "occurredAt" to TIME, "reason" to opt(CHANGE_REASON),
-                    "changes" to Arr(HISTORY_CHANGE, max = 16),
+                // BIZ-CRIT-APPROVAL-001 S4(R3-m2): 수정·등록 완료·근거 실행 이력은 근거 유무 `evidence`(PRESENT|ABSENT — 원문 아님)를 더 싣는다. 생성·옛 행은 키 없음. 둘 중 하나와 정확히 같아야 한다.
+                AnyOf(
+                    listOf(
+                        obj(
+                            "seq" to Whole(1), "changeType" to CODE, "actorRef" to ACTOR, "occurredAt" to TIME, "reason" to opt(CHANGE_REASON),
+                            "changes" to Arr(HISTORY_CHANGE, max = 16),
+                        ),
+                        obj(
+                            "seq" to Whole(1), "changeType" to CODE, "actorRef" to ACTOR, "occurredAt" to TIME, "reason" to opt(CHANGE_REASON),
+                            "changes" to Arr(HISTORY_CHANGE, max = 16), "evidence" to oneOf("PRESENT", "ABSENT"),
+                        ),
+                    ),
                 ),
                 max = HISTORY_PAGE,
             ),
@@ -493,6 +502,16 @@ internal sealed interface MasterResponseShape {
         /** A 단계(m-1): version·생명주기·등록 상태 3키만. */
         val BUSINESS_APPROVAL_STATE: MasterResponseShape = obj(
             "version" to COUNT, "lifecycle" to oneOf("ACTIVE", "TERMINATED"), "registrationStatus" to oneOf("DRAFT", "REGISTERED", "INACTIVE"),
+        )
+
+        /**
+         * S4 리뷰 m-1 승인 상세(MASTER `BusinessCriticalChangeQueryController.proposal` — 키 12개 정확히): 마스킹 전후 항목([HISTORY_CHANGE] — 이력과 같은 저장 마스킹 모양)·
+         * 서버 중요 분류(`importantFields` — 첫 입력·임시저장 대표자 추가는 일반, BR-BIZ-310)·변경 후 상호. 원문(대표자·연락처 원문)은 없다.
+         */
+        val BUSINESS_PROPOSAL_VIEW: MasterResponseShape = obj(
+            "proposalId" to PROPOSAL_ID, "businessId" to BUSINESS_ID, "baseVersion" to COUNT, "contentDigest" to CONTENT_DIGEST, "displayName" to DISPLAY_NAME,
+            "changedFields" to Arr(CHANGE_FIELD, max = 11, min = 1, distinct = true), "importantFields" to Arr(CHANGE_FIELD, max = 11, distinct = true),
+            "representativeChanged" to Flag, "subjectCorrection" to Flag, "changes" to Arr(HISTORY_CHANGE, max = 16, min = 1), "requestedBy" to ADMIN_ACTOR, "requestedAt" to TIME,
         )
 
         /** 변경 후 원문(M-1 — MASTER 제안 원문 JSON: 구분·상호·등록정보·하위 행. 하위 행 키는 MASTER 정규 내용 이름 `type`). */

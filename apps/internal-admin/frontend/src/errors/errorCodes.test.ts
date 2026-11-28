@@ -62,3 +62,12 @@ describe('errorCodeFrom (S7 — every fixed code of the JSON API)', () => {
     expect(errorCodeFrom(409, { error: 'INVALID_CREDENTIALS' })).toBe('REQUEST_REJECTED')
   })
 })
+
+describe('errorCodeFrom — BIZ-CRIT-APPROVAL-001 S4 사업자 중요정보 변경 409 codes', () => {
+  it('keeps each 409 business code (so the screen can explain it) and nothing else', () => {
+    for (const code of ['BUSINESS_CRITICAL_CHANGE_APPROVAL_REQUIRED', 'BUSINESS_SUBJECT_CHANGE_NOT_ALLOWED', 'BUSINESS_CHANGE_PENDING', 'BUSINESS_CHANGE_APPROVAL_NOT_REQUIRED', 'APPROVAL_NOT_OPEN', 'PROPOSAL_ALREADY_USED']) {
+      expect(errorCodeFrom(409, { error: code })).toBe(code)
+      expect(errorCodeFrom(400, { error: code })).toBe('REQUEST_REJECTED')
+    }
+  })
+})

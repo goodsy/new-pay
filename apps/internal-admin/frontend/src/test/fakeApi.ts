@@ -48,6 +48,12 @@ export function fakeApi(overrides: Partial<AdminApi> = {}): AdminApi {
     createBusiness: notStubbed('createBusiness'),
     updateBusiness: notStubbed('updateBusiness'),
     completeBusinessRegistration: notStubbed('completeBusinessRegistration'),
+    // BIZ-CRIT-APPROVAL-001 S4: 중요정보 변경 승인 요청·변경 후 원문·1인 근거 원문.
+    requestBusinessCriticalChange: notStubbed('requestBusinessCriticalChange'),
+    businessProposalOriginal: notStubbed('businessProposalOriginal'),
+    businessApprovalChange: notStubbed('businessApprovalChange'),
+    businessApprovalEvidence: notStubbed('businessApprovalEvidence'),
+    businessChangeEvidence: notStubbed('businessChangeEvidence'),
     // MERCHANT-FLOW-001 FLOW-2b: 계약 접수 건 명령.
     openContractIntake: notStubbed('openContractIntake'),
     // MERCHANT-FLOW-001 FLOW-2d: 접수 항목 수정·계약 담당자 후보(D-GOV-024).

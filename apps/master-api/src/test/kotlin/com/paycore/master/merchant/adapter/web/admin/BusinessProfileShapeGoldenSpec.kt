@@ -105,6 +105,12 @@ class BusinessProfileShapeGoldenSpec : BehaviorSpec({
                                     ),
                                 ),
                             ),
+                            // 기대값 변경(BIZ-CRIT-APPROVAL-001 S4 리뷰 N-3 — 추가형): 근거 유무 `evidence`가 있는 수정 이력 변형(값 PRESENT만 — 원문 없음). 앞 두 항목은 그대로(키 없음).
+                            BusinessHistoryEntry(
+                                43, "BusinessProfileUpdated", operator, at("2026-11-17T03:00:00Z"), "DEMO 등록 정보 수정",
+                                listOf(linkedMapOf("field" to "registration.phoneNumber", "before" to "****0000", "after" to "****0001")),
+                                evidence = "PRESENT",
+                            ),
                         ),
                         null,
                     ),

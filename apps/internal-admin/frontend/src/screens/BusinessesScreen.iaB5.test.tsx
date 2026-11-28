@@ -79,21 +79,43 @@ describe('MERCHANT-IA-001 B5 — 사업자 상세 편집 폼', () => {
     expect(screen.getByRole('button', { name: '목록으로' })).toBeInTheDocument()
   })
 
-  it('중요정보(상호)를 바꾸면 변경 사유가 필요하다 — 없으면 보내지 않고, 넣으면 사유·기준 version과 함께 보낸 뒤 다시 읽는다', async () => {
-    const updated = { ...REG, business: { ...REG.business, businessName: '새 상호', version: 4 } }
+  // 기대값 변경(BIZ-CRIT-APPROVAL-001 §7.1 표 BusinessesScreen.iaB5.test.tsx:82-93 행 — D-GOV-016 ③·D-GOV-025 ④): 등록 완료 사업자의 상호 변경은 승인 요청을 보낸 뒤
+  // 상세를 다시 읽고 대기 배지를 보인다(update 미호출). 사유 필수 단언은 그대로. 임시저장 변형(이력 없음 — 1인 + 사유)은 기존 단언(사유·version과 함께 update 후 다시 읽기) 그대로.
+  it('중요정보(상호)를 바꾸면 변경 사유가 필요하다 — 등록 완료는 승인 요청 후 다시 읽어 대기 배지, 임시저장은 사유·기준 version과 함께 보낸 뒤 다시 읽는다', async () => {
+    const pendingDoc = { ...REG, pendingCriticalChange: { status: 'PENDING', requestedAt: '2026-11-28T01:00:00.000Z' } }
     const updateBusiness = vi.fn(async () => commandSucceeded(bizId(1)))
-    const businessDetail = vi.fn().mockResolvedValueOnce(REG).mockResolvedValue(updated)
-    renderScreen({ updateBusiness, businessDetail })
+    const requestBusinessCriticalChange = vi.fn(async () => ({ approvalId: 'apr_01JC0000000000000000000001' }))
+    const businessDetail = vi.fn().mockResolvedValueOnce(REG).mockResolvedValue(pendingDoc)
+    const first = renderScreen({ updateBusiness, businessDetail, requestBusinessCriticalChange })
     await openDetail()
     await screen.findByRole('region', { name: '사업자 정보 편집' })
     await paste('상호', '새 상호')
-    await user.click(screen.getByRole('button', { name: '저장' }))
-    expect(updateBusiness).not.toHaveBeenCalled()
+    await user.click(screen.getByRole('button', { name: '승인 요청' }))
+    expect(requestBusinessCriticalChange).not.toHaveBeenCalled()
     expect(screen.getByLabelText('사유 및 비고')).toHaveAttribute('aria-invalid', 'true')
     await paste('사유 및 비고', '상호 변경 신고')
-    await user.click(screen.getByRole('button', { name: '저장' }))
-    expect(updateBusiness).toHaveBeenCalledWith(bizId(1), expect.objectContaining({ version: 3, reason: '상호 변경 신고', displayName: '새 상호' }))
+    await paste('근거 참조', 'BIZ-DOC/2026-0001#p1')
+    await user.click(screen.getByRole('button', { name: '승인 요청' }))
+    expect(requestBusinessCriticalChange).toHaveBeenCalledWith(bizId(1), expect.objectContaining({ version: 3, reason: '상호 변경 신고', displayName: '새 상호', evidenceRef: 'BIZ-DOC/2026-0001#p1' }))
+    expect(updateBusiness).not.toHaveBeenCalled()
     await vi.waitFor(() => expect(businessDetail).toHaveBeenCalledTimes(2))
+    expect(await screen.findByText('중요정보 변경 승인 대기 중')).toBeInTheDocument()
+    first.view.unmount()
+
+    const updatedDraft = { ...DRAFT, business: { ...DRAFT.business, businessName: '새 상호', version: 1 } }
+    const draftUpdate = vi.fn(async () => commandSucceeded(bizId(2)))
+    const draftDetail = vi.fn().mockResolvedValueOnce(DRAFT).mockResolvedValue(updatedDraft)
+    renderScreen({ searchBusinesses: vi.fn(async () => pageOf([DRAFT])), updateBusiness: draftUpdate, businessDetail: draftDetail })
+    await openDetail('임시 사업자')
+    await screen.findByRole('region', { name: '사업자 정보 편집' })
+    await paste('상호', '새 상호')
+    await user.click(screen.getByRole('button', { name: '임시저장' }))
+    expect(draftUpdate).not.toHaveBeenCalled()
+    expect(screen.getByLabelText('사유 및 비고')).toHaveAttribute('aria-invalid', 'true')
+    await paste('사유 및 비고', '상호 변경 신고')
+    await user.click(screen.getByRole('button', { name: '임시저장' }))
+    expect(draftUpdate).toHaveBeenCalledWith(bizId(2), expect.objectContaining({ version: 0, reason: '상호 변경 신고', displayName: '새 상호' }))
+    await vi.waitFor(() => expect(draftDetail).toHaveBeenCalledTimes(2))
     await vi.waitFor(() => expect(screen.getByRole('heading', { level: 2, name: '새 상호' })).toBeInTheDocument())
   })
 

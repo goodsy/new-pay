@@ -304,6 +304,30 @@ class BusinessReaderSpec(
             query.history(BusinessId("biz_01JC0000000000000000000000"), 0).shouldBeNull()
         }
 
+        Then("BIZ-CRIT-APPROVAL-001 S4 (R3-m2): an update carries evidence PRESENT|ABSENT (never the reference itself); creation has none; the JSON key appears only when stored") {
+            val b = BusinessCommandFixture.withoutMerchants(businesses, name = "근거0", status = BusinessRegistrationStatus.DRAFT)
+            succeeded(
+                businesses.update(
+                    UpdateBusinessCommand(
+                        request(), b.businessId, 0, BusinessChangeReason("등록 정보 수정"), BusinessType.INDIVIDUAL, DisplayName("근거1"), BusinessProfile.EMPTY,
+                        com.paycore.master.merchant.domain.EvidenceRef("REG-DOC/2026-77"),
+                    ),
+                ),
+            )
+            succeeded(businesses.update(UpdateBusinessCommand(request(), b.businessId, 1, BusinessChangeReason("등록 정보 수정"), BusinessType.INDIVIDUAL, DisplayName("근거2"), BusinessProfile.EMPTY)))
+            val page = query.history(b.businessId, 0).shouldNotBeNull()
+            page.items.map { it.evidence } shouldBe listOf(null, "PRESENT", "ABSENT")
+            val json = com.paycore.master.merchant.adapter.web.admin.BusinessProfileJson.history(page)
+            @Suppress("UNCHECKED_CAST")
+            val items = json["items"] as List<Map<String, Any?>>
+            items.map { it.keys.toList() } shouldBe listOf(
+                listOf("seq", "changeType", "actorRef", "occurredAt", "reason", "changes"),
+                listOf("seq", "changeType", "actorRef", "occurredAt", "reason", "changes", "evidence"),
+                listOf("seq", "changeType", "actorRef", "occurredAt", "reason", "changes", "evidence"),
+            )
+            json.toString() shouldNotContain "REG-DOC/2026-77"
+        }
+
         Then("row changes keep masked values with keys name/type/order (representatives) — the stored masking, never the raw value") {
             val b = BusinessCommandFixture.withoutMerchants(businesses, name = "행이력", profile = BusinessFixtures.canaryProfile())
             val created = query.history(b.businessId, 0).shouldNotBeNull().items.single()

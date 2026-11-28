@@ -386,7 +386,9 @@ Fixture: `aDraftBusinessWithoutHistory()`·`aDraftBusinessWithContractHistory()`
 | S4 | 화면 + §7.1 화면 시험 | vitest + 공유 FULL | S3 |
 | S5 | 대장·명세 반영(§9), Demo(OPERATOR 요청 → APPROVER 원문 보기·대조·승인/거절, 이력 없는 DRAFT 1인 등록 정보 수정, 이력 없는 등록 완료 2인 정정, 이력 있음 차단 안내) | FULL PASS 후 DONE(D-PROC-007) | S4 |
 
-**배포**: S2 이후 MASTER는 등록 완료 사업자의 중요 변경을 1인 경로로 받지 않는다. 그래서 **S2·S3 커밋은 main에 들어가도 Demo에 배포하지 않고, S4까지 끝난 뒤 MASTER·ADMIN을 함께 배포**한다(FLOW-2b 선례). S2~S4 사이 Demo는 이전 배포본으로 둔다.
+**배포**: S2 이후 MASTER는 등록 완료 사업자의 중요 변경을 1인 경로로 받지 않는다. 그래서 **S2·S3 커밋은 main에 들어가도 Demo에 배포하지 않고, S4까지 끝난 뒤 MASTER·ADMIN을 함께 배포**한다(FLOW-2b 선례). S2~S4 사이 Demo는 이전 배포본으로 둔다. **순서**: ADMIN 먼저 또는 동시(S4 리뷰 N-4 — 새 MASTER의 이력 `evidence` 키를 옛 ADMIN 응답 모양 검사가 해석하지 못함). 롤백은 옛 MASTER + 새 ADMIN 조합이 안전하다.
+
+**S4 Coordinator 구현 관례(가역)**: ① 이력 있는 DRAFT의 2인 대상 중요 변경 화면은 '승인 요청'만 보이고 '등록 완료'를 숨긴다(BR-BIZ-395). ② 2인 승인으로 반영된 이력 행도 `evidence=PRESENT`이며, 근거 원문은 승인함의 승인 기록 '근거 보기'로 본다. ③ 사업자 상세의 '요청 철회'는 대기 정보에 요청자가 없어(§5.2) 승인함 '내 요청' 철회로 대신하고 배지에 안내한다. ④ 승인 상세 '접힌 기술 정보'와 기존 `apr_`·`adm_` 표시 정리는 후속 카드(ADMIN-TECH-INFO-FOLD-001). ⑤ 승인 상세 전→후 마스킹 조회(`GET /api/approvals/{id}/business-change`)는 사업자 조회 권한 BusinessPermissions.VIEW(OPERATOR·APPROVER — D-BIZ-006 ①)만, VIEWER·SECURITY_ADMIN은 403·MASTER 미호출, 화면은 항목 이름만 표시(S4 재리뷰 R-1). ⑥ 승인 상세의 대상 줄은 사업자 상세를 읽어 열 때마다 `BUSINESS_VIEWED` 감사 1행이 남는다(D-BIZ-006 ②와 같은 규칙). ⑦ 전→후 조회는 사업자 조회 속도 창을 함께 쓴다 — Demo 30/분은 운영값이 아니며 LIVE Gate에서 정한다.
 
 ---
 

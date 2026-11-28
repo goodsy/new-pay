@@ -44,6 +44,9 @@ export const AUDIT_ACTION_LABELS: Readonly<Record<string, string>> = {
   APPROVAL_INTEGRITY_MISMATCH: '결정 내용 불일치',
   APPROVAL_RESEND_HALTED: '재전송 중단',
   APPROVAL_JUSTIFICATION_VIEWED: '근거·사유 조회',
+  // BIZ-CRIT-APPROVAL-001: 사업자 중요정보 변경 승인의 변경 후 원문 열람(거부 시도 포함), 1인 수정 근거 원문 조회.
+  APPROVAL_PROPOSAL_UNMASKED: '변경 후 원문 열람',
+  BUSINESS_CHANGE_EVIDENCE_VIEWED: '사업자 변경 근거 조회',
   OPS_RECON_FINDING: '대사 발견 기록',
   // MERCHANT-OPS-001 §5.1·§5.2(admin.merchantops)
   MERCHANT_VIEWED: '가맹점 상세 조회',
@@ -118,6 +121,8 @@ export const CODE_LABELS: Readonly<Record<string, string>> = {
   MERCHANT_CURRENCY_ENABLEMENT: '통화 활성화',
   // MERCHANT-CODE-001 MC-1b 가맹점 코드 1회 변경(ApprovalKind MERCHANT_CODE_CHANGE)
   MERCHANT_CODE_CHANGE: '가맹점 코드 변경',
+  // BIZ-CRIT-APPROVAL-001 사업자 중요정보 변경(ApprovalKind BUSINESS_CRITICAL_CHANGE — 정정 건 구분은 상세 화면)
+  BUSINESS_CRITICAL_CHANGE: '사업자 중요정보 변경',
   // 보정 취소 목적(OperatorCancelPurposeKind)
   INCIDENT_OR_RECON_CORRECTION: '사고·대사 보정',
   MERCHANT_TERMINATED_OBLIGATION: '해지 가맹점 의무 이행',

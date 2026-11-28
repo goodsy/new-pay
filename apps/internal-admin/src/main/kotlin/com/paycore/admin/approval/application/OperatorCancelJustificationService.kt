@@ -5,6 +5,7 @@ import com.paycore.admin.account.application.provided.AdminSessionQuery
 import com.paycore.admin.approval.application.provided.JustificationResult
 import com.paycore.admin.approval.application.provided.OperatorCancelJustificationQuery
 import com.paycore.admin.approval.application.required.AcquiringOpsCommandStore
+import com.paycore.admin.approval.application.required.BusinessChangeCommandStore
 import com.paycore.admin.approval.application.required.MerchantOpsCommandStore
 import com.paycore.admin.approval.application.required.ApprovalEnvironment
 import com.paycore.admin.approval.application.required.ApprovalRequestRepository
@@ -40,6 +41,7 @@ class OperatorCancelJustificationService(
     private val opsMetrics: OwnerOpsMetrics,
     private val acquiringCommands: AcquiringOpsCommandStore,
     private val merchantCommands: MerchantOpsCommandStore,
+    private val businessCommands: BusinessChangeCommandStore,
 ) : OperatorCancelJustificationQuery {
 
     private val transactions = LocalTransactions(transactionManager, maxAttempts = 1)
@@ -72,6 +74,10 @@ class OperatorCancelJustificationService(
                     ApprovalKind.MERCHANT_CONTRACT_APPROVAL, ApprovalKind.MERCHANT_FIRST_MID_ISSUANCE, ApprovalKind.MERCHANT_PAYMENT_METHOD_ACTIVATION,
                     ApprovalKind.MERCHANT_SITE_REVIEW_APPROVAL, ApprovalKind.MERCHANT_CURRENCY_ENABLEMENT, ApprovalKind.MERCHANT_CODE_CHANGE,
                     -> merchantCommands.find(approvalId)?.let { c ->
+                        ApprovalAuditTarget.of(request.target) to JustificationResult.EvidenceFound(approvalId, c.evidenceRef)
+                    }
+                    // BIZ-CRIT-APPROVAL-001 S4 리뷰 M-1: 사업자 중요정보 변경 승인도 근거 참조만(명령 행 evidence_ref), 같은 판정(APPROVER·요청자)·감사 action·속도 제한. 감사 대상 = 사업자 ID.
+                    ApprovalKind.BUSINESS_CRITICAL_CHANGE -> businessCommands.find(approvalId)?.let { c ->
                         ApprovalAuditTarget.of(request.target) to JustificationResult.EvidenceFound(approvalId, c.evidenceRef)
                     }
                     else -> null

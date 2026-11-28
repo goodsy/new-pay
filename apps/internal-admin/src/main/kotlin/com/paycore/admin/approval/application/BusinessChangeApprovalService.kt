@@ -11,6 +11,7 @@ import com.paycore.admin.account.application.provided.StepUpResult
 import com.paycore.admin.approval.application.provided.ApprovalOutcome
 import com.paycore.admin.approval.application.provided.BusinessChangeOriginalQuery
 import com.paycore.admin.approval.application.provided.BusinessChangeOriginalResult
+import com.paycore.admin.approval.application.provided.BusinessChangeSummaryResult
 import com.paycore.admin.approval.application.provided.DecideApproval
 import com.paycore.admin.approval.application.required.ApprovalEnvironment
 import com.paycore.admin.approval.application.required.ApprovalMetrics
@@ -68,6 +69,13 @@ import java.time.temporal.ChronoUnit
  *   거부 시도 포함 열람마다 감사(값 없음), 사업자 조회 창 공유 속도 제한(D-BIZ-006 ②).
  * 감사 대상 = 승인 행의 사업자 ID(target_ref) — 승인 행이 없는 요청 단계 거절은 요청 본문의 형식 검사한 사업자 ID. 근거 참조·사유·원문·digest 원문은 감사·로그·지표에 없다.
  */
+/**
+ * 사업자 정보 조회 역할(S4 재리뷰 R-1 — 사용자 결정 D-BIZ-006 ①: merchantops `BusinessPermissions.VIEW`와 같은 값. approval은 merchantops.application을 참조하지 않으므로 같은 값을 둔다).
+ * 전→후 조회는 사업자 정보(상호·마스킹 값)라 승인 상세 역할 전체(VIEWER·SECURITY_ADMIN 포함)가 아니라 이 역할만.
+ * `internal`(모듈 안 — S5 R-6): 두 값이 같은 집합인지 시험(`BusinessChangeViewRolesSpec`)이 확인할 수 있게 companion 밖 최상위에 둔다. 다른 main 코드는 쓰지 않는다.
+ */
+internal val BUSINESS_CHANGE_VIEW_ROLES: Set<String> = setOf("OPERATOR", "APPROVER")
+
 @Service
 class BusinessChangeApprovalService(
     transactionManager: PlatformTransactionManager,
@@ -412,9 +420,10 @@ class BusinessChangeApprovalService(
     // ------------------------------------------------------------------ original proxy (M-1)
 
     /**
-     * 원문 프록시(R2-m4 — 판정 순서는 근거 조회 [OperatorCancelJustificationService] 관례, S3 리뷰 NIT-1): ① 승인 ID 형식(아니면 404 — 조회 없음) ② 세션 역할 판정(APPROVER·ACTIVE)
-     * ③ 승인 행(없음·사업자 종류 아님 → 404, 감사 없음 — 열람할 원문이 없다) ④ 호출자 = APPROVER 또는 ACTIVE인 그 요청의 요청자(아니면 403 + 감사 DENIED) ⑤ 미해결 상태만(아니면 409
-     * `APPROVAL_NOT_OPEN` + 감사 DENIED, MASTER 미호출) ⑥ 열람 감사(`APPROVAL_PROPOSAL_UNMASKED` — 값 없음, **반환 전** — 감사를 못 남기면 503) ⑦ MASTER 원문(속도 제한 공유).
+     * 원문 프록시(R2-m4 — 판정 순서는 근거 조회 [OperatorCancelJustificationService] 관례, S3 리뷰 NIT-1 · S4 리뷰 N-2 실제 순서): ① 승인 ID 형식(아니면 404 — 조회 없음)
+     * ② 세션 역할 판정(APPROVER·ACTIVE) ③ 승인 행(없음·사업자 종류 아님 → 404, 감사 없음) ④ 호출자 = APPROVER 또는 ACTIVE인 그 요청의 요청자(아니면 403 + 감사 DENIED — 감사 실패면 503)
+     * ⑤ 미해결 상태만(아니면 409 `APPROVAL_NOT_OPEN` + 감사 DENIED, MASTER 미호출 — 감사 실패면 503) ⑥ 명령 행 ⑦ MASTER 원문(조회 창 공유 — 넘치면 MASTER 미호출)
+     * ⑧ 열람 감사(`APPROVAL_PROPOSAL_UNMASKED` — 결과 code만, 값 없음, **반환 전** — 감사를 못 남기면 503, 원문 미반환) ⑨ 응답 대조(제안·사업자 ID) 뒤 반환.
      */
     override fun original(actorId: String, approvalId: String, context: AdminRequestContext): BusinessChangeOriginalResult {
         if (!APPROVAL_ID.matches(approvalId)) return BusinessChangeOriginalResult.NotFound
@@ -423,14 +432,9 @@ class BusinessChangeApprovalService(
         val request = transactions.execute({ false }) { repository.find(approvalId) }?.takeIf { it.kind == KIND } ?: return BusinessChangeOriginalResult.NotFound
         val audited = ApprovalAuditTarget.of(request.target)
         val mayView = allowedRole || (view != null && view.isActive && request.requestedBy == actorId)
-        if (!mayView) {
-            separateAudit(context, actorId, UNMASKED, "DENIED", audited, request.id, "kind=${KIND.name};reason=FORBIDDEN")
-            return BusinessChangeOriginalResult.Forbidden
-        }
-        if (request.status !in UNRESOLVED) {
-            separateAudit(context, actorId, UNMASKED, "DENIED", audited, request.id, "kind=${KIND.name};reason=$NOT_OPEN")
-            return BusinessChangeOriginalResult.NotOpen
-        }
+        // S4 NIT-B: 거부 시도 감사를 못 남기면 거부 결과 대신 503(감사 없는 거부 응답을 내지 않는다 — 열람 감사와 같은 규칙).
+        if (!mayView) return deniedAudited(context, actorId, audited, request.id, "FORBIDDEN", BusinessChangeOriginalResult.Forbidden)
+        if (request.status !in UNRESOLVED) return deniedAudited(context, actorId, audited, request.id, NOT_OPEN, BusinessChangeOriginalResult.NotOpen)
         val command = transactions.execute({ false }) { commands.find(request.id) } ?: return BusinessChangeOriginalResult.Unavailable(INTERNAL_INTEGRITY)
         val read = channel.original(actorId, command.businessId, command.proposalId)
         val result = when (read) {
@@ -454,6 +458,36 @@ class BusinessChangeApprovalService(
             BusinessChangeRead.NotFound -> BusinessChangeOriginalResult.Unavailable(MASTER_UNAVAILABLE)
             BusinessChangeRead.RateLimited -> BusinessChangeOriginalResult.RateLimited
             is BusinessChangeRead.Unavailable -> BusinessChangeOriginalResult.Unavailable(MASTER_UNAVAILABLE)
+        }
+    }
+
+    @Suppress("LongParameterList")
+    private fun deniedAudited(
+        context: AdminRequestContext, actorId: String, audited: ApprovalAuditTarget, approvalId: String, reason: String, outcome: BusinessChangeOriginalResult,
+    ): BusinessChangeOriginalResult = try {
+        separateAudit(context, actorId, UNMASKED, "DENIED", audited, approvalId, "kind=${KIND.name};reason=$reason")
+        outcome
+    } catch (e: RuntimeException) {
+        log.warn("operation=business-proposal-original approvalId={} result=audit-unavailable failure={}", approvalId, e.javaClass.simpleName)
+        BusinessChangeOriginalResult.Unavailable(AUDIT_UNAVAILABLE)
+    }
+
+    @Suppress("UNCHECKED_CAST")
+    override fun changeSummary(actorId: String, approvalId: String): BusinessChangeSummaryResult {
+        if (!APPROVAL_ID.matches(approvalId)) return BusinessChangeSummaryResult.NotFound
+        val view = sessions.current(actorId)
+        if (view == null || !view.isActive || view.roles.none { it in BUSINESS_CHANGE_VIEW_ROLES }) return BusinessChangeSummaryResult.Forbidden
+        val request = transactions.execute({ false }) { repository.find(approvalId) }?.takeIf { it.kind == KIND } ?: return BusinessChangeSummaryResult.NotFound
+        val command = transactions.execute({ false }) { commands.find(request.id) } ?: return BusinessChangeSummaryResult.Unavailable(INTERNAL_INTEGRITY)
+        return when (val read = channel.proposalView(actorId, command.businessId, command.proposalId)) {
+            is BusinessChangeRead.Found -> {
+                val d = read.document
+                // 다른 제안·사업자 응답은 이 요청의 것이 아니다(fail-closed).
+                if (d["proposalId"] != command.proposalId || d["businessId"] != command.businessId) return BusinessChangeSummaryResult.Unavailable(MASTER_UNAVAILABLE)
+                BusinessChangeSummaryResult.Found(request.id, d["importantFields"] as List<String>, d["changes"] as List<Map<String, Any?>>)
+            }
+            BusinessChangeRead.RateLimited -> BusinessChangeSummaryResult.RateLimited
+            BusinessChangeRead.NotFound, is BusinessChangeRead.Unavailable -> BusinessChangeSummaryResult.Unavailable(MASTER_UNAVAILABLE)
         }
     }
 
@@ -581,6 +615,7 @@ class BusinessChangeApprovalService(
         val KIND = ApprovalKind.BUSINESS_CRITICAL_CHANGE
         val OPERATION = MerchantApprovalOperation.APPLY_BUSINESS_CRITICAL_CHANGE
         val UNRESOLVED = setOf(ApprovalStatus.PENDING, ApprovalStatus.EXECUTING, ApprovalStatus.EXECUTION_UNKNOWN)
+
         const val ACTOR_PREFIX = "admin:"
         const val INVALID_INPUT = "INVALID_INPUT"
         const val REQUEST = "OWNER_REQUEST"

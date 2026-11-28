@@ -352,16 +352,24 @@ describe('BusinessProfileFormScreen — 수정·등록 완료 모드 (BIZ-4-2, �
     expect(domOccurrences(view.container, 'biz_')).toEqual([])
   })
 
-  it('r-6 중요 변경 감지: 상호 change → 변경 사유 (required) appears; without a reason nothing is sent; with a reason it is sent', async () => {
-    const { api } = renderEdit(individualRegisteredDetail(), { updateBusiness: vi.fn(async () => commandSucceeded(BIZ)) })
+  // 기대값 변경(BIZ-CRIT-APPROVAL-001 §7.1 표 BusinessProfileFormScreen.test.tsx:355-362 행 — D-GOV-016 ③): 등록 완료 사업자의 상호 변경은 2인 승인 — 버튼 '승인 요청'·근거 칸 필수,
+  // 승인 요청 API로 보내고 1인 수정(update)은 부르지 않는다. 사유 필수 단언은 그대로.
+  it('r-6 중요 변경 감지: 상호 change → 변경 사유 (required) appears; without a reason nothing is sent; with a reason (+ 근거 참조) it goes to the approval request, not update', async () => {
+    const { api } = renderEdit(individualRegisteredDetail(), {
+      updateBusiness: vi.fn(async () => commandSucceeded(BIZ)), requestBusinessCriticalChange: vi.fn(async () => ({ approvalId: 'apr_01JC0000000000000000000001' })),
+    })
     await replace('상호', '데모 사업자 2')
     expect(field('사유 및 비고')).toHaveAccessibleDescription(/개인정보를 적지 마세요/)
-    await press('저장')
-    expect(api.updateBusiness).not.toHaveBeenCalled()
+    expect(screen.queryByRole('button', { name: '저장' })).toBeNull()
+    await press('승인 요청')
+    expect(api.requestBusinessCriticalChange).not.toHaveBeenCalled()
     expect(field('사유 및 비고')).toHaveAccessibleDescription('필수 입력입니다.')
+    expect(field('근거 참조')).toHaveAccessibleDescription('필수 입력입니다.')
     await paste('사유 및 비고', '상호 정정')
-    await press('저장')
-    expect(vi.mocked(api.updateBusiness).mock.calls[0]![1]).toMatchObject({ displayName: '데모 사업자 2', reason: '상호 정정' })
+    await paste('근거 참조', 'BIZ-DOC/2026-0001#p1')
+    await press('승인 요청')
+    expect(api.updateBusiness).not.toHaveBeenCalled()
+    expect(vi.mocked(api.requestBusinessCriticalChange).mock.calls[0]![1]).toMatchObject({ displayName: '데모 사업자 2', reason: '상호 정정', evidenceRef: 'BIZ-DOC/2026-0001#p1', version: 3 })
   })
 
   it('r-6: REGISTERED — adding a representative only, or swapping their order, needs a reason (M-2·M-4)', async () => {
@@ -395,10 +403,11 @@ describe('BusinessProfileFormScreen — 수정·등록 완료 모드 (BIZ-4-2, �
     expect(screen.queryByLabelText('사유 및 비고')).toBeNull()
   })
 
+  // Fixture 변경(BIZ-CRIT-APPROVAL-001 §7.1 표 :398-403 행 — 의미 유지): 1인 + 사유 경로는 이력 없는 임시저장 사업자라 fixture를 임시저장으로(버튼 '임시저장'). 단언 불변.
   it('a server BUSINESS_CHANGE_REASON_REQUIRED (server is the authority) shows the reason field with the rejection', async () => {
-    renderEdit(individualRegisteredDetail(), { updateBusiness: vi.fn(async () => commandRejected('BUSINESS_CHANGE_REASON_REQUIRED')) })
+    renderEdit(draftMinimalDetail(), { updateBusiness: vi.fn(async () => commandRejected('BUSINESS_CHANGE_REASON_REQUIRED')) })
     await replace('사업체 이메일(선택)', 'biz.demo@example.test')
-    await press('저장')
+    await press('임시저장')
     expect(await screen.findByRole('alert')).toHaveTextContent("중요정보를 바꾸려면 '사유 및 비고'에 사유를 적어야 합니다")
     expect(field('사유 및 비고')).toBeInTheDocument()
   })

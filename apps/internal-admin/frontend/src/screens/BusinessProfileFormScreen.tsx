@@ -1,5 +1,7 @@
 import { useId, useRef, useState, type ReactNode } from 'react'
-import type { AdminApi, BusinessChangeInput, BusinessCommandOutcome, BusinessCreateInput, BusinessDetail, BusinessLookupItem } from '../api/adminApi'
+import type {
+  AdminApi, BusinessChangeInput, BusinessCommandOutcome, BusinessCreateInput, BusinessCriticalChangeInput, BusinessDetail, BusinessLookupItem, PendingCriticalChange,
+} from '../api/adminApi'
 import { ApiError } from '../api/client'
 import { DigitsInput } from '../components/DigitsInput'
 import { Spinner } from '../components/DataBits'
@@ -16,8 +18,9 @@ import { Textarea } from '../components/ui/textarea'
 import { SESSION_ENDING, type ConsoleErrorCode } from '../errors/errorCodes'
 import { codeOf, ERROR_MESSAGES } from '../errors/messages'
 import {
-  BRN_RATE_LIMITED, COMMAND_RATE_LIMITED, compactForm, contentOf, contentOfDetail, EMPTY_FORM, fieldErrorMap, fieldErrorMessage, formatCorporateNumber, formatPhone,
-  formOf, importantChange, REGISTRATION_STATUS_LABELS, REPRESENTATIVE_TYPE_LABELS, reasonError, validateForm, withInputRows, type AddressForm, type BusinessForm,
+  BRN_RATE_LIMITED, changeModeOf, COMMAND_RATE_LIMITED, compactForm, contentOf, contentOfDetail, EMPTY_FORM, evidenceError, fieldErrorMap, fieldErrorMessage, formatCorporateNumber,
+  formatPhone, formOf, importantChange, REGISTRATION_STATUS_LABELS, REPRESENTATIVE_TYPE_LABELS, reasonError, subjectCorrectionChange, validateForm, withInputRows, type AddressForm,
+  type BusinessForm,
 } from '../lib/businessProfile'
 import { defaultSubmissionId } from '../lib/registration'
 import { displayRegistrationNumber, isRegistrationNumber } from '../lib/registrationNumber'
@@ -42,6 +45,12 @@ import { sendUnknownLocked } from '../lib/useUnknownLockedSubmission'
  *   [workspace]가 없으면(사업자 조회 상세 안의 수정 폼) 껍데기는 PageHeader·기존 버튼 모양(스피너) 그대로. 동작·조건·문구·호출은 두 모양 모두 같다.
  * - LAYOUT-ROLLOUT B5(사용자 결정 2026-11-19 — 모든 입력 화면 폼 줄): 폼 안쪽(번호 섹션 카드 · 폼 줄 FormRow · 줄 끝 짧은 '삭제' · 입력 열 '추가' · 읽기 전용 번호 줄)은
  *   [workspace]와 상관없이 같다 — [workspace]는 껍데기(.mapnote/.cardnote/.cardbody·'← 목록으로'·.btn·보이는 진행 글자)만 정한다.
+ * - BIZ-CRIT-APPROVAL-001 §5.3(S4 — 수정 모드): 상세 advisory `criticalChangeMode`([changeModeOf])가 APPROVAL이고 중요정보가 바뀌면 저장 버튼이 **'승인 요청'** 하나가 되고
+ *   (안내 + '근거 참조' 필수 + '사유 및 비고' 필수), 승인 요청 API로 보낸다(같은 결과 불명 잠금 — 같은 submissionId 재전송). 성공하면 "승인 요청을 보냈습니다" + 폼은 저장된 정보로,
+ *   [onRequested](호출자가 상세를 다시 읽어 대기 배지를 보인다). SINGLE(이력 없는 임시저장)은 지금과 같고 '근거 참조(선택)'만 더한다(넣을 때만 보낸다).
+ *   `subjectCorrection`: ALLOWED_WITH_APPROVAL이면 구분·법인번호 정정 경고, BLOCKED면 기존 값이 있는 구분 선택·법인등록번호를 잠그고 §3.6 안내(첫 입력은 열림).
+ *   미해결 승인([pendingChange])이 있으면 저장·등록 완료·승인 요청을 막는다(안내). 1인 경로 409(`…APPROVAL_REQUIRED`·`…SUBJECT_CHANGE_NOT_ALLOWED`·`BUSINESS_CHANGE_PENDING`)는 code별 문구.
+ *   화면 판정은 안내일 뿐 — 권위는 MASTER(사업자 행 잠금 뒤 판정).
  */
 export type BusinessFormMode = { kind: 'create' } | { kind: 'edit'; detail: BusinessDetail }
 
@@ -79,10 +88,17 @@ interface Props {
    * 칸·이름·검사·저장 규칙(사유·version·결과 불명 잠금)은 두 배치가 같다.
    */
   layout?: 'sections' | 'detail'
+  /** BIZ-CRIT-APPROVAL-001 §5.3: 승인 요청을 보낸 뒤(201) — 호출자가 상세를 다시 읽는다(대기 배지). */
+  onRequested?: (businessId: string) => void
+  /**
+   * 미해결 중요정보 변경 승인(상태·요청 시각만). 호출자가 최신 상세 값을 준다(편집 기준 문서는 version이 같으면 다시 고정하지 않아 대기 여부가 낡을 수 있다).
+   * 없으면(undefined) 편집 기준 문서의 값.
+   */
+  pendingChange?: PendingCriticalChange | null
 }
 
-type CommandKind = 'createDraft' | 'createRegistered' | 'update' | 'complete'
-type CommandPayload = BusinessCreateInput | BusinessChangeInput
+type CommandKind = 'createDraft' | 'createRegistered' | 'update' | 'complete' | 'request'
+type CommandPayload = BusinessCreateInput | BusinessChangeInput | BusinessCriticalChangeInput
 interface Pending { submissionId: string; kind: CommandKind; payload: CommandPayload; sentForm: BusinessForm }
 type CommandStatus =
   | { kind: 'idle' }
@@ -112,7 +128,22 @@ const FAILED_MESSAGES: Partial<Record<ConsoleErrorCode, string>> = {
   RATE_LIMITED: COMMAND_RATE_LIMITED,
   FORBIDDEN: '이 작업을 할 권한이 없습니다(사업자 등록·수정·등록 완료는 운영자만).',
   INVALID_INPUT: '입력 형식이 올바르지 않습니다. 입력을 확인하세요.',
+  // BIZ-CRIT-APPROVAL-001 §5.2: 승인 요청 409(사업자 문맥 문구 — 공용 DUPLICATE_UNRESOLVED 문구는 결제 보정 취소용).
+  DUPLICATE_UNRESOLVED: "이 사업자에 이미 처리 중인 중요정보 변경 승인 요청이 있습니다. 승인함 '내 요청'에서 확인하세요.",
 }
+
+const APPROVAL_NOTICE = '상호·대표자 등 중요정보는 다른 승인자가 승인해야 반영됩니다. 승인 전까지 지금 정보가 유지됩니다.'
+const CORRECTION_NOTICE = '사업체 구분·법인등록번호 정정입니다. 승인 요청으로만 반영되며, 승인 전에 이 사업자에 사업자 계약·가맹점 이력이 생기면 실행되지 않습니다.'
+/** §3.6 차단 안내(D-GOV-026 ④⑥ — 문구 그대로). */
+const BLOCKED_NOTICE =
+  '이 사업자에는 사업자 계약 또는 가맹점 이력이 있어 사업체 구분·법인등록번호를 바꿀 수 없습니다. 사업자가 실제로 바뀌었다면 새 사업자로 등록하고 계약 절차를 진행하세요. ' +
+  '저장된 정보가 잘못 입력된 경우는 별도 데이터 정정 절차로 처리합니다.'
+const WAITING_NOTICE = "중요정보 변경 승인 대기 중입니다. 승인·거절·철회될 때까지 수정·등록 완료를 할 수 없습니다. 요청 철회는 승인함 '내 요청'에서 할 수 있습니다."
+/** S4 리뷰 m-5: 결과 불명 뒤 같은 키 재전송이 409(미해결 있음·이미 쓴 제안)이면 앞 요청이 접수됐을 수 있다. */
+const RETRY_CONFLICT_NOTICE = "앞 요청이 접수됐을 수 있습니다 — 승인함 '내 요청'에서 확인하세요."
+const RETRY_CONFLICT_CODES: readonly ConsoleErrorCode[] = ['DUPLICATE_UNRESOLVED', 'PROPOSAL_ALREADY_USED']
+const REQUESTED_NOTICE = '승인 요청을 보냈습니다. 다른 승인자가 승인하면 반영됩니다(승인 전까지 지금 정보가 유지됩니다).'
+const EVIDENCE_HINT = '증빙을 찾을 수 있는 참조(예: BIZ-DOC/2026-0001#p1). 원문은 승인자·요청자만 볼 수 있고 열람은 감사 기록에 남습니다. 개인정보·카드번호를 적지 마세요.'
 
 const MAX_REPRESENTATIVES = 5
 const MAX_CATEGORIES_PER_TYPE = 10
@@ -122,7 +153,7 @@ const DRAFT_HINT = '사업자등록번호는 저장 후 변경할 수 없습니�
 
 export function BusinessProfileFormScreen({
   api, mode, onSaved, onOpenBusiness, onCancel, onReload, onAbandon, onSessionEnded, newSubmissionId = defaultSubmissionId, memory: injected, memoryKey = 'form', workspace = false, onBack,
-  layout = 'sections',
+  layout = 'sections', onRequested, pendingChange: pendingOverride,
 }: Props) {
   const [own] = useState(createScreenMemory)
   const memory = injected ?? own
@@ -132,6 +163,10 @@ export function BusinessProfileFormScreen({
   const [form, setForm] = useRemembered<BusinessForm>(memory, key('form'), initial)
   const [reason, setReason] = useRemembered(memory, key('reason'), '')
   const [reasonForced, setReasonForced] = useRemembered(memory, key('reasonForced'), false)
+  // BIZ-CRIT-APPROVAL-001: 근거 참조(2인 필수·1인 선택)와 승인 요청 성공 안내(같은 App 메모리 — 탭 전환에도 유지).
+  const [evidence, setEvidence] = useRemembered(memory, key('evidence'), '')
+  const [requested, setRequested] = useRemembered(memory, key('requested'), false)
+  const [retryConflict, setRetryConflict] = useRemembered(memory, key('retryConflict'), false)
   const [errors, setErrors] = useRemembered<Readonly<Record<string, string>>>(memory, key('errors'), NO_ERRORS)
   const [status, setStatus] = useRemembered<CommandStatus>(memory, key('cmd.status'), IDLE)
   const [pending, setPending] = useRemembered<Pending | null>(memory, key('cmd.pending'), null)
@@ -163,15 +198,27 @@ export function BusinessProfileFormScreen({
   // 리뷰 NIT-2(§4.5 "일반정보만이면 사유 선택"): 일반 변경만 있으면 선택 사유 칸을 보인다(비우면 null).
   const changed = detail !== null && before !== null && JSON.stringify(before) !== JSON.stringify(contentOf(compactForm(form)))
   const showOptionalReason = detail !== null && !showReason && changed
+  // BIZ-CRIT-APPROVAL-001 §5.3 화면 판정(비권위): 2인 칸 = 중요정보 변경 + advisory APPROVAL(없으면 등록 완료 = APPROVAL).
+  const changeMode = detail ? changeModeOf(detail) : 'SINGLE'
+  const subjectMode = detail?.subjectCorrection ?? null
+  const approvalPath = detail !== null && important && changeMode === 'APPROVAL'
+  const correction = detail !== null && before !== null && subjectCorrectionChange(detail.business.businessType, before, contentOf(compactForm(form)))
+  const typeLocked = subjectMode === 'BLOCKED' && detail?.business.businessType != null
+  const corpLocked = subjectMode === 'BLOCKED' && before?.registration.corporateRegistrationNumber != null
+  const showEvidence = approvalPath
+  const showOptionalEvidence = detail !== null && !approvalPath && changeMode === 'SINGLE' && changed
+  const pendingChange = pendingOverride !== undefined ? pendingOverride : detail?.pendingCriticalChange ?? null
+  const waiting = detail !== null && pendingChange !== null
   /** 칸에 붙일 수 없는 오류(리뷰 NIT-1 — 국가·버전, 숨은 번호·법인번호 칸): 일반 문구로 알린다. */
   const unshownErrors = Object.keys(errors).filter((k) =>
     k === 'registration.countryCode' || k === 'version' || (k === 'registrationNumber' && detail !== null) ||
-    (k === 'registration.corporateRegistrationNumber' && form.businessType !== 'CORPORATION') || (k === 'reason' && !showReason && !showOptionalReason))
+    (k === 'registration.corporateRegistrationNumber' && form.businessType !== 'CORPORATION') || (k === 'reason' && !showReason && !showOptionalReason) ||
+    (k === 'evidenceRef' && !showEvidence && !showOptionalEvidence))
   const err = (fieldKey: string) => (errors[fieldKey] ? fieldErrorMessage(fieldKey, errors[fieldKey]!) : undefined)
   const update = (patch: Partial<BusinessForm>) => setForm({ ...form, ...patch })
 
   const clearAll = () => {
-    for (const name of ['form', 'reason', 'reasonForced', 'errors', 'cmd.status', 'cmd.pending']) memory.remove(key(name))
+    for (const name of ['form', 'reason', 'reasonForced', 'evidence', 'requested', 'retryConflict', 'errors', 'cmd.status', 'cmd.pending']) memory.remove(key(name))
     setNumber('')
     setDupCheck(null)
     setNumberFormatError(false)
@@ -181,9 +228,10 @@ export function BusinessProfileFormScreen({
     setDupBusy(false)
   }
 
-  const call = (kind: CommandKind, payload: CommandPayload): Promise<BusinessCommandOutcome> => {
+  const call = (kind: CommandKind, payload: CommandPayload): Promise<BusinessCommandOutcome | { approvalId: string }> => {
     if (kind === 'createDraft' || kind === 'createRegistered') return api.createBusiness(payload as BusinessCreateInput)
     const businessId = detail!.business.businessId
+    if (kind === 'request') return api.requestBusinessCriticalChange(businessId, payload as BusinessCriticalChangeInput)
     return kind === 'update' ? api.updateBusiness(businessId, payload as BusinessChangeInput) : api.completeBusinessRegistration(businessId, payload as BusinessChangeInput)
   }
 
@@ -192,7 +240,14 @@ export function BusinessProfileFormScreen({
     // 공용 결과 불명 잠금(LOCK-UNIFY-001 — `cmd.status`·`cmd.pending`): 재전송 중에는 409만 확정.
     const result = await sendUnknownLocked(memory, key('cmd'), next, retrying, (p) => call(p.kind, p.payload), onSessionEnded)
     if (result.kind === 'decided') {
-      const { outcome } = result
+      if (next.kind === 'request') {
+        // 승인 요청 201: 폼은 저장된 정보로(승인 전까지 지금 정보 유지), 안내 1줄, 호출자가 상세를 다시 읽는다(대기 배지).
+        clearAll()
+        setRequested(true)
+        onRequested?.(detail!.business.businessId)
+        return
+      }
+      const outcome = result.outcome as BusinessCommandOutcome
       if (outcome.outcome === 'SUCCEEDED' && outcome.reference) {
         clearAll()
         onSaved(outcome.reference)
@@ -204,6 +259,11 @@ export function BusinessProfileFormScreen({
       }
     } else if (result.kind === 'failed') {
       const { code, error: e } = result
+      if (retrying && next.kind === 'request' && RETRY_CONFLICT_CODES.includes(code)) {
+        // 같은 키 재전송이 미해결 있음·이미 쓴 제안으로 거절됨 = 앞 시도가 승인 요청으로 접수됐을 수 있다 → 안내 + 상세 다시 읽기(대기 배지).
+        setRetryConflict(true)
+        onRequested?.(detail!.business.businessId)
+      }
       if (code === 'INVALID_INPUT' && e instanceof ApiError && e.fieldErrors) {
         // 리뷰 NIT-1: 칸이 없는 path — 담당자 기본 지정은 담당자 묶음 오류로, 사유는 사유 칸을 강제로 보인다(그 밖은 일반 문구 — [unshownErrors]).
         const map: Record<string, string> = { ...fieldErrorMap(e.fieldErrors, next.sentForm) }
@@ -220,16 +280,22 @@ export function BusinessProfileFormScreen({
   }
 
   const submit = async (kind: CommandKind) => {
-    if (locked) return
+    if (locked || waiting) return
+    setRequested(false)
+    setRetryConflict(false)
     const sentForm = compactForm(form)
     setForm(withInputRows(sentForm))
     const creating = kind === 'createDraft' || kind === 'createRegistered'
-    const target = kind === 'createRegistered' || kind === 'complete' || (kind === 'update' && detail?.business.registrationStatus === 'REGISTERED') ? 'REGISTERED' : 'DRAFT'
+    const target = kind === 'createRegistered' || kind === 'complete' || ((kind === 'update' || kind === 'request') && detail?.business.registrationStatus === 'REGISTERED') ? 'REGISTERED' : 'DRAFT'
     const found = validateForm(sentForm, creating ? createNumber : null, target)
     const map: Record<string, string> = { ...fieldErrorMap(found, sentForm) }
     if (showReason || showOptionalReason) {
       const problem = reason === '' ? (showReason ? 'REQUIRED' : null) : reasonError(reason)
       if (problem) map.reason = problem
+    }
+    if (showEvidence || showOptionalEvidence) {
+      const problem = evidenceError(evidence, showEvidence)
+      if (problem) map.evidenceRef = problem
     }
     setErrors(map)
     if (Object.keys(map).length > 0) {
@@ -238,9 +304,12 @@ export function BusinessProfileFormScreen({
     }
     const content = contentOf(sentForm)
     const submissionId = newSubmissionId()
+    const change: BusinessChangeInput = { submissionId, version: detail?.business.version ?? 0, reason: (showReason || showOptionalReason) && reason !== '' ? reason : null, ...content }
+    // BIZ-CRIT-APPROVAL-001: 승인 요청은 근거 참조 필수, 1인 수정·등록 완료는 선택 근거를 넣었을 때만 키를 보낸다(근거 없는 본문은 이전과 같다).
     const payload: CommandPayload = creating
       ? { submissionId, registrationStatus: kind === 'createDraft' ? 'DRAFT' : 'REGISTERED', registrationNumber: createNumber ?? '', ...content }
-      : { submissionId, version: detail!.business.version, reason: (showReason || showOptionalReason) && reason !== '' ? reason : null, ...content }
+      : kind === 'request' ? { ...change, evidenceRef: evidence }
+        : showOptionalEvidence && evidence !== '' ? { ...change, evidenceRef: evidence } : change
     // B5b: 번호는 1단계에서 이미 입력란을 비웠다(확인한 번호만 화면 상태 — 재전송 payload만 메모리, 기존 규칙).
     await send({ submissionId, kind, payload, sentForm }, false)
   }
@@ -395,9 +464,19 @@ export function BusinessProfileFormScreen({
           {(describedBy, id) => <Textarea id={id} value={reason} rows={2} onChange={(e) => setReason(e.target.value)} aria-describedby={describedBy} aria-invalid={!!err('reason') || undefined} />}
         </Row>
       )}
+      {showEvidence && (
+        <Row width="lg" label="근거 참조" error={err('evidenceRef')} hint={EVIDENCE_HINT}>
+          {(describedBy, id) => <Input id={id} value={evidence} autoComplete="off" onChange={(e) => setEvidence(e.target.value)} aria-describedby={describedBy} aria-invalid={!!err('evidenceRef') || undefined} />}
+        </Row>
+      )}
+      {showOptionalEvidence && (
+        <Row width="lg" label="근거 참조(선택)" error={err('evidenceRef')} hint="등록 정보 수정의 근거가 있으면 적습니다(변경 이력에는 '근거 있음'만 남습니다). 개인정보·카드번호를 적지 마세요.">
+          {(describedBy, id) => <Input id={id} value={evidence} autoComplete="off" onChange={(e) => setEvidence(e.target.value)} aria-describedby={describedBy} aria-invalid={!!err('evidenceRef') || undefined} />}
+        </Row>
+      )}
     </>
   )
-  const hasNotice = status.kind === 'invalid' || status.kind === 'failed' || status.kind === 'unknown' || (status.kind === 'decided' && status.outcome.outcome === 'REJECTED')
+  const hasNotice = requested || status.kind === 'invalid' || status.kind === 'failed' || status.kind === 'unknown' || (status.kind === 'decided' && status.outcome.outcome === 'REJECTED')
 
   // MERCHANT-IA-001 B5(D-ADMIN-UI-011 ②): 입력 칸 묶음을 한 번만 정의하고 두 배치(등록 6섹션 / 사업자 상세 회사·대표자·담당자 2열)가 같이 쓴다 — 칸·이름·검사·aria 그대로.
   const typeRow = (
@@ -406,7 +485,7 @@ export function BusinessProfileFormScreen({
               <span className="flex flex-wrap gap-4">
                 {(['INDIVIDUAL', 'CORPORATION'] as const).map((type) => (
                   <label key={type} className="flex items-center gap-1.5">
-                    <input type="radio" name={`${primaryGroup}-type`} value={type} checked={form.businessType === type} onChange={() => update({ businessType: type })} />
+                    <input type="radio" name={`${primaryGroup}-type`} value={type} checked={form.businessType === type} disabled={typeLocked} onChange={() => update({ businessType: type })} />
                     {type === 'INDIVIDUAL' ? '개인' : '법인'}
                   </label>
                 ))}
@@ -414,6 +493,24 @@ export function BusinessProfileFormScreen({
               {err('businessType') && <p id={typeErrorId} className="fieldnote text-xs text-destructive">{err('businessType')}</p>}
             </div>
   )
+  // BIZ-CRIT-APPROVAL-001 §3.6: 이력 있는 사업자(BLOCKED)는 기존 구분·법인등록번호를 바꿀 수 없다 — 잠금 + 안내(첫 입력은 열림).
+  const blockedNote = (typeLocked || corpLocked) && (
+    <div role="note" aria-label="사업체 구분·법인등록번호 변경 불가"><WarningNote>{BLOCKED_NOTICE}</WarningNote></div>
+  )
+  const correctionNote = correction && subjectMode === 'ALLOWED_WITH_APPROVAL' && (
+    <div role="note" aria-label="정정 안내"><WarningNote>{CORRECTION_NOTICE}</WarningNote></div>
+  )
+  // §5.3 저장 줄 위 안내: 승인 대기 중(버튼 막힘) / 2인 경로 / 정정 / 차단.
+  const pathNotes = (
+    <>
+      {waiting && <div role="note" aria-label="승인 대기 안내"><WarningNote>{WAITING_NOTICE}</WarningNote></div>}
+      {approvalPath && <div role="note" aria-label="승인 필요 안내"><WarningNote>{APPROVAL_NOTICE}</WarningNote></div>}
+      {correctionNote}
+      {blockedNote}
+    </>
+  )
+  const showReasonBlock = showReason || showOptionalReason || showEvidence || showOptionalEvidence
+  const hasPathNotes = waiting || approvalPath || !!correctionNote || !!blockedNote
   const numberRow = <>
             {detail ? (
               // LAYOUT-ROLLOUT B5: 수정 모드 번호는 읽기 전용 줄(B2 ReadOnlyGroup과 같은 방식 — group 이름 = aria-label, 이름 span aria-hidden 왼쪽, 점선 값 상자 sm(번호 10자리 열),
@@ -447,7 +544,7 @@ export function BusinessProfileFormScreen({
               <Row width="sm" label="법인등록번호" error={err('registration.corporateRegistrationNumber')}>
                 {(describedBy, id) => (
                   <DigitsInput id={id} value={form.corporateRegistrationNumber} onValueChange={(v) => update({ corporateRegistrationNumber: v })} format={formatCorporateNumber} maxDigits={13} placeholder="000000-0000000"
-                    aria-describedby={describedBy} aria-invalid={!!err('registration.corporateRegistrationNumber') || undefined} />
+                    readOnly={corpLocked} aria-describedby={describedBy} aria-invalid={!!err('registration.corporateRegistrationNumber') || undefined} />
                 )}
               </Row>
             )}
@@ -593,23 +690,29 @@ export function BusinessProfileFormScreen({
           </Section>
           </Wrap>
 
-          {workspace ? (showReason || showOptionalReason) && <div className="cardbody">{reasonFields}</div> : reasonFields}
+          {workspace ? showReasonBlock && <div className="cardbody">{reasonFields}</div> : reasonFields}
         </fieldset>
+        {workspace ? hasPathNotes && <div className="cardbody">{pathNotes}</div> : pathNotes}
 
         {/* WS8: 저장 줄은 .cardbody(카드 좌우 23px) 안 오른쪽 — 안내 p.subtle · 저장 group · 보이는 진행 글자. */}
         <div className={workspace ? 'cardbody items-end' : 'flex flex-col items-end gap-2'}>
           {!detail && <p className={workspace ? 'subtle' : 'text-xs text-muted-foreground'}>사업자등록번호는 저장 후 변경할 수 없습니다.</p>}
           <div role="group" aria-label="저장" className="flex flex-wrap justify-end gap-2">
-            {(!detail || detail.business.registrationStatus === 'DRAFT') ? (
+            {approvalPath ? (
+              <ActionButton workspace={workspace} type="button" disabled={locked || waiting} aria-busy={status.kind === 'busy'} onClick={() => submit('request')}>
+                {!workspace && <Spinner active={status.kind === 'busy'} />}
+                승인 요청
+              </ActionButton>
+            ) : (!detail || detail.business.registrationStatus === 'DRAFT') ? (
               <>
-                <ActionButton workspace={workspace} type="button" variant="outline" disabled={locked} aria-busy={status.kind === 'busy'} onClick={() => submit(detail ? 'update' : 'createDraft')}>임시저장</ActionButton>
-                <ActionButton workspace={workspace} type="button" disabled={locked} onClick={() => submit(detail ? 'complete' : 'createRegistered')}>
+                <ActionButton workspace={workspace} type="button" variant="outline" disabled={locked || waiting} aria-busy={status.kind === 'busy'} onClick={() => submit(detail ? 'update' : 'createDraft')}>임시저장</ActionButton>
+                <ActionButton workspace={workspace} type="button" disabled={locked || waiting} onClick={() => submit(detail ? 'complete' : 'createRegistered')}>
                   {!workspace && <Spinner active={status.kind === 'busy'} />}
                   등록 완료
                 </ActionButton>
               </>
             ) : (
-              <ActionButton workspace={workspace} type="button" disabled={locked} aria-busy={status.kind === 'busy'} onClick={() => submit('update')}>
+              <ActionButton workspace={workspace} type="button" disabled={locked || waiting} aria-busy={status.kind === 'busy'} onClick={() => submit('update')}>
                 {!workspace && <Spinner active={status.kind === 'busy'} />}
                 저장
               </ActionButton>
@@ -649,18 +752,24 @@ export function BusinessProfileFormScreen({
         <Section label="담당자" error={err('contacts')}>{contactsBlock}</Section>
         {reasonFields}
       </fieldset>
+      {pathNotes}
       <div className="flex flex-col items-end gap-2">
         <div role="group" aria-label="저장" className="flex flex-wrap justify-end gap-2">
-          {detail.business.registrationStatus === 'DRAFT' ? (
+          {approvalPath ? (
+            <ActionButton workspace={false} type="button" disabled={locked || waiting} aria-busy={status.kind === 'busy'} onClick={() => submit('request')}>
+              <Spinner active={status.kind === 'busy'} />
+              승인 요청
+            </ActionButton>
+          ) : detail.business.registrationStatus === 'DRAFT' ? (
             <>
-              <ActionButton workspace={false} type="button" variant="outline" disabled={locked || !changed} aria-busy={status.kind === 'busy'} onClick={() => submit('update')}>임시저장</ActionButton>
-              <ActionButton workspace={false} type="button" disabled={locked} onClick={() => submit('complete')}>
+              <ActionButton workspace={false} type="button" variant="outline" disabled={locked || waiting || !changed} aria-busy={status.kind === 'busy'} onClick={() => submit('update')}>임시저장</ActionButton>
+              <ActionButton workspace={false} type="button" disabled={locked || waiting} onClick={() => submit('complete')}>
                 <Spinner active={status.kind === 'busy'} />
                 등록 완료
               </ActionButton>
             </>
           ) : (
-            <ActionButton workspace={false} type="button" disabled={locked || !changed} aria-busy={status.kind === 'busy'} onClick={() => submit('update')}>
+            <ActionButton workspace={false} type="button" disabled={locked || waiting || !changed} aria-busy={status.kind === 'busy'} onClick={() => submit('update')}>
               <Spinner active={status.kind === 'busy'} />
               저장
             </ActionButton>
@@ -674,14 +783,23 @@ export function BusinessProfileFormScreen({
 
   const notices = (
     <>
+      {requested && <div role="status" aria-label="승인 요청 결과"><WarningNote>{REQUESTED_NOTICE}</WarningNote></div>}
       {status.kind === 'invalid' && <ErrorNotice>입력을 확인하세요 — 표시한 칸을 고친 뒤 다시 저장하세요.</ErrorNotice>}
       {status.kind === 'failed' && (
         <ErrorNotice>
-          {status.code === 'INVALID_INPUT' && Object.keys(errors).length > 0
-            ? unshownErrors.length > 0
-              ? '입력을 확인하세요 — 화면 칸에 표시할 수 없는 오류(국가·버전 등)가 있습니다. 화면을 다시 불러온 뒤 다시 저장하세요.'
-              : '입력을 확인하세요 — 서버가 표시한 칸을 고친 뒤 다시 저장하세요.'
-            : FAILED_MESSAGES[status.code] ?? ERROR_MESSAGES[status.code]}
+          <span className="flex flex-col gap-2">
+            <span>
+              {status.code === 'INVALID_INPUT' && Object.keys(errors).length > 0
+                ? unshownErrors.length > 0
+                  ? '입력을 확인하세요 — 화면 칸에 표시할 수 없는 오류(국가·버전 등)가 있습니다. 화면을 다시 불러온 뒤 다시 저장하세요.'
+                  : '입력을 확인하세요 — 서버가 표시한 칸을 고친 뒤 다시 저장하세요.'
+                : retryConflict ? RETRY_CONFLICT_NOTICE : FAILED_MESSAGES[status.code] ?? ERROR_MESSAGES[status.code]}
+            </span>
+            {/* BIZ-CRIT-APPROVAL-001 §5.2: 1인 경로가 2인 칸으로 거절되면 다시 불러와(최신 advisory) 승인 요청으로 보낸다. */}
+            {status.code === 'BUSINESS_CRITICAL_CHANGE_APPROVAL_REQUIRED' && onReload && (
+              <span><ActionButton workspace={workspace} type="button" variant="outline" size="sm" onClick={onReload}>다시 불러오기</ActionButton></span>
+            )}
+          </span>
         </ErrorNotice>
       )}
       {status.kind === 'decided' && status.outcome.outcome === 'REJECTED' && (

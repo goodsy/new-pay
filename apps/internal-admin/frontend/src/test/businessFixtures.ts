@@ -90,3 +90,30 @@ export const HISTORY: BusinessHistoryEntry[] = [
     ],
   },
 ]
+
+/**
+ * BIZ-CRIT-APPROVAL-001 S4: 상세 advisory를 명시한 Named Fixture(§3.6·§5.2 — 서버 판정 복제 값, 운영값 아님).
+ * - [mode] `criticalChangeMode`: SINGLE(이력 없는 임시저장) | APPROVAL(그 밖 — 중요정보는 2인).
+ * - [subject] `subjectCorrection`: ALLOWED_SINGLE(이력 없는 임시저장) | ALLOWED_WITH_APPROVAL(이력 없는 등록 완료) | BLOCKED(계약·가맹점 이력 있음).
+ * - [pending] 미해결 중요정보 변경 승인(상태·요청 시각만 — 내용·요청자 없음).
+ */
+export function withAdvisory(
+  detail: BusinessDetail,
+  mode: 'SINGLE' | 'APPROVAL' | null,
+  subject: 'ALLOWED_SINGLE' | 'ALLOWED_WITH_APPROVAL' | 'BLOCKED' | null,
+  pending: { status: string; requestedAt: string } | null = null,
+): BusinessDetail {
+  return { ...detail, criticalChangeMode: mode, subjectCorrection: subject, pendingCriticalChange: pending }
+}
+
+/** 이력 없는 등록 완료 법인(가맹점 0 — 2인 정정 칸). 법인등록번호 있음. */
+export function corporationRegisteredWithoutHistory(n = 5): BusinessDetail {
+  const detail = individualRegisteredDetail(n, '데모 법인')
+  return withAdvisory(
+    { ...detail, business: { ...detail.business, businessType: 'CORPORATION', merchantCount: 0 }, registration: { ...detail.registration, corporateRegistrationNumber: '1101110000001' } },
+    'APPROVAL', 'ALLOWED_WITH_APPROVAL',
+  )
+}
+
+/** 대기 중 요청 시각(Demo 값). */
+export const PENDING_AT = '2026-11-28T01:00:00.000Z'

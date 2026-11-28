@@ -31,7 +31,9 @@ class JooqBusinessHistoryReader(private val dsl: DSLContext) : BusinessHistoryRe
         val h = MASTER_CHANGE_HISTORY
         val reason = DSL.field("JSON_EXTRACT({0}, '$.reason')", String::class.java, h.DETAIL)
         val changes = DSL.field("JSON_EXTRACT({0}, '$.changes')", String::class.java, h.DETAIL)
-        val rows = dsl.select(h.ID, h.CHANGE_TYPE, h.ACTOR_REF, MasterSqlText.instant(h.OCCURRED_AT), reason, changes)
+        // BIZ-CRIT-APPROVAL-001 S4(R3-m2): 근거 유무 표시만(PRESENT|ABSENT — 원문은 business_change_evidence·근거 표에만). 그 밖 값은 읽지 않는다(null).
+        val evidence = DSL.field("JSON_UNQUOTE(JSON_EXTRACT({0}, '$.evidence'))", String::class.java, h.DETAIL)
+        val rows = dsl.select(h.ID, h.CHANGE_TYPE, h.ACTOR_REF, MasterSqlText.instant(h.OCCURRED_AT), reason, changes, evidence)
             .from(h)
             .where(h.AGGREGATE_TYPE.eq(AGGREGATE_TYPE).and(h.AGGREGATE_ID.eq(id)).and(h.ID.gt(afterSeq)))
             .orderBy(h.ID)
@@ -41,6 +43,7 @@ class JooqBusinessHistoryReader(private val dsl: DSLContext) : BusinessHistoryRe
                     seq = r.value1(), changeType = r.value2(), actorRef = r.value3(), occurredAt = Instant.parse(r.value4()),
                     reason = r.value5()?.let { text -> mapper.readTree(text).takeIf { it.isString }?.asString() },
                     changes = r.value6()?.let { text -> mapper.readTree(text).takeIf { it.isArray }?.let { a -> (0 until a.size()).map { i -> entry(a.get(i)) } } }.orEmpty(),
+                    evidence = r.value7()?.takeIf { it in EVIDENCE_FLAGS },
                 )
             }
         val page = rows.take(BusinessHistoryPage.PAGE_SIZE)
@@ -50,6 +53,8 @@ class JooqBusinessHistoryReader(private val dsl: DSLContext) : BusinessHistoryRe
     private companion object {
         /** 명령 Use Case가 기록하는 aggregate_type(BusinessProfileService·MerchantOnboardingService의 AGG_BUSINESS). */
         const val AGGREGATE_TYPE = "Business"
+
+        val EVIDENCE_FLAGS = setOf("PRESENT", "ABSENT")
 
         val mapper: JsonMapper = JsonMapper.builder().build()
 

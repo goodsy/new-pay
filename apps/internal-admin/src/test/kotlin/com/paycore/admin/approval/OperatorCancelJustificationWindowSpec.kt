@@ -46,6 +46,8 @@ class OperatorCancelJustificationWindowSpec : FunSpec({
             unused<AdminAuditRecorder>(), clock, metrics, unused<AcquiringOpsCommandStore>(),
             // MERCHANT-OPS-002 B2-2: 가맹점 승인 명령 Store(이 시험은 쓰지 않는다 — 기대값 불변).
             unused<com.paycore.admin.approval.application.required.MerchantOpsCommandStore>(),
+            // BIZ-CRIT-APPROVAL-001 S4 리뷰 M-1: 사업자 중요정보 변경 명령 Store(이 시험은 쓰지 않는다 — 기대값 불변).
+            unused<com.paycore.admin.approval.application.required.BusinessChangeCommandStore>(),
         )
         val context = AdminRequestContext("corr-window", null)
         fun ask() = service.view("adm_viewer", "not-an-approval-id", context)

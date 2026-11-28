@@ -95,6 +95,7 @@ class BusinessProfileServiceSpec : BehaviorSpec({
             override fun history(businessId: String, afterSeq: Long): MasterCallResult = error("not used")
             override fun criticalChangeProposal(command: MasterBusinessCommand): MasterBusinessCommandResult = error("not used")
             override fun approvalState(businessId: String): MasterCallResult = error("not used")
+            override fun proposalView(businessId: String, proposalId: String): MasterCallResult = error("not used")
             override fun proposalOriginal(businessId: String, proposalId: String): MasterCallResult = error("not used")
             override fun changeEvidence(businessId: String, historyId: Long): MasterCallResult = error("not used")
             override fun command(command: MasterBusinessCommand): MasterBusinessCommandResult {

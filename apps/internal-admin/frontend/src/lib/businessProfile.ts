@@ -1,4 +1,4 @@
-import type { BusinessDetail, BusinessProfileContent, BusinessRegistrationStatus } from '../api/adminApi'
+import type { BusinessDetail, BusinessHistoryChange, BusinessProfileContent, BusinessRegistrationStatus } from '../api/adminApi'
 import type { FieldError } from '../errors/fieldErrors'
 
 /**
@@ -211,6 +211,19 @@ const CARD_NUMBER = /(?<!\p{Nd})(?:\p{Nd}[ -]?){12,18}\p{Nd}(?!\p{Nd})/u
 /** '사유 및 비고'(§4.2 `BusinessChangeReason` — 1~200 code point, 같은 문자 규칙·줄바꿈 불가, 문자 규칙 뒤 카드번호 패턴 거부 — BR-BIZ-305). */
 export const reasonError = (value: string) => textError(value, 200) ?? (CARD_NUMBER.test(value) ? 'CARD_NUMBER_PATTERN' : null)
 
+/** 근거 참조 문법(BIZ-CRIT-APPROVAL-001 §3.5 — 서버 BR-BIZ-232와 같은 식: ASCII 영문·숫자·`. _ : # / -` 1~128자). */
+const EVIDENCE_REF = /^[A-Za-z0-9._:#/-]{1,128}$/
+
+/**
+ * '근거 참조'(§3.5 — 2인 경로 필수, 이력 없는 임시저장 1인 경로 선택): 비었으면 [required]일 때만 REQUIRED, 카드번호 모양(BR-BIZ-305 — 문법 검사보다 먼저, 서버와 같은 code),
+ * 문법 위반 FORMAT. 화면 안내일 뿐 — 서버(ADMIN 400·MASTER)가 다시 검사한다.
+ */
+export function evidenceError(value: string, required: boolean): string | null {
+  if (value === '') return required ? 'REQUIRED' : null
+  if (CARD_NUMBER.test(value)) return 'CARD_NUMBER_PATTERN'
+  return EVIDENCE_REF.test(value) ? null : 'FORMAT'
+}
+
 const DIGITS = (n: string) => new RegExp(`^[0-9]{${n}}$`)
 const REGISTRATION_NUMBER = DIGITS('10')
 const CORPORATE_NUMBER = DIGITS('13')
@@ -349,6 +362,7 @@ const FIELD_ERROR_MESSAGES: Readonly<Record<string, string>> = {
 
 /** 칸별 형식 안내(FORMAT일 때 무엇이 맞는 형식인지). */
 const FORMAT_HINTS: Readonly<Record<string, string>> = {
+  evidenceRef: '근거 참조는 영문·숫자와 . _ : # / - 기호만, 128자 이하로 입력하세요(예: BIZ-DOC/2026-0001#p1).',
   registrationNumber: '사업자등록번호는 숫자 10자리입니다.',
   'registration.corporateRegistrationNumber': '법인등록번호는 숫자 13자리입니다.',
   'registration.openingDate': '실제 날짜(YYYY-MM-DD)를 입력하세요.',
@@ -396,6 +410,23 @@ export function importantChange(beforeStatus: BusinessRegistrationStatus, before
   return b.some((_, i) => !kept(i))
 }
 
+/**
+ * BIZ-CRIT-APPROVAL-001 §3.6(정정 대상 — 서버 `subjectCorrection` 파생값과 같은 규칙): 기존 값이 있는 사업체 구분의 변경, 기존 법인등록번호의 변경·삭제. 첫 입력은 정정이 아니다.
+ */
+export function subjectCorrectionChange(beforeType: string | null, before: BusinessProfileContent, after: BusinessProfileContent): boolean {
+  if (beforeType !== null && beforeType !== after.businessType) return true
+  const corp = before.registration.corporateRegistrationNumber
+  return corp !== null && corp !== after.registration.corporateRegistrationNumber
+}
+
+/**
+ * 중요정보 변경 인원(§1.1·§5.3 화면 판정 — 비권위): 상세 advisory `criticalChangeMode`가 있으면 그 값, 없으면(섹션을 못 읽음·옛 문서) 등록 완료 = APPROVAL, 그 밖 = SINGLE
+ * (이력 있는 임시저장의 2인 칸은 서버가 `BUSINESS_CRITICAL_CHANGE_APPROVAL_REQUIRED`로 알려 준다 — 화면은 승인 요청 전환을 안내).
+ */
+export function changeModeOf(detail: BusinessDetail): 'SINGLE' | 'APPROVAL' {
+  return detail.criticalChangeMode ?? (detail.business.registrationStatus === 'REGISTERED' ? 'APPROVAL' : 'SINGLE')
+}
+
 // ── 표시 ────────────────────────────────────────────────────────────────
 
 /** 전화 표시용 하이픈(보내는 값은 숫자만 — §8.3): 02 지역번호, 8자리 대표번호(15xx·16xx·18xx), 그 밖 3-3/4-4. */
@@ -420,4 +451,37 @@ export const formatCorporateNumber = (digits: string) => (digits.length <= 6 ? d
 export function representativeSummary(masked: string | null, count: number): string {
   if (masked === null || count === 0) return '미입력'
   return count > 1 ? `${masked} 외 ${count - 1}명` : masked
+}
+
+// ── 변경 항목 표시(이력·승인 상세 공용) ─────────────────────────────────
+
+/** 이력 행 하나의 표시(저장 시점 마스킹 값 그대로 — §9). */
+function rowText(field: string, row: Record<string, unknown>): string {
+  const text = (k: string) => (typeof row[k] === 'string' || typeof row[k] === 'number' ? String(row[k]) : '')
+  if (field === 'representatives') return `${text('name')}(${labelIn(REPRESENTATIVE_TYPE_LABELS, text('type'))})`
+  if (field === 'categories') return `${labelIn(CATEGORY_TYPE_LABELS, text('type'))} ${text('name')}`
+  if (field === 'addresses') return `${labelIn(ADDRESS_TYPE_LABELS, text('type'))} ${text('postalCode')} ${text('baseAddress')}${text('detailAddress') ? ` ${text('detailAddress')}` : ''}`
+  if (field === 'contacts') return `${text('name')} ${text('email')} ${text('phoneNumber')}${row.primary === true ? ' 기본' : ''}`
+  return Object.values(row).map(String).join(' ')
+}
+
+function valueText(field: string, value: unknown): string {
+  if (value === null || value === undefined) return '없음'
+  const s = String(value)
+  if (field === 'registrationStatus') return labelIn(REGISTRATION_STATUS_LABELS, s)
+  if (field === 'businessType') return labelIn(BUSINESS_TYPE_LABELS, s)
+  return s
+}
+
+/** 이력·승인 상세의 바뀐 항목 한 줄(S4 재리뷰 R-3 — 사업자 상세 변경 이력과 승인함 상세가 같이 쓴다, 저장 마스킹 값 그대로). */
+export function changeText(change: BusinessHistoryChange): string {
+  const label = HISTORY_FIELD_LABELS[change.field] ?? change.field
+  if (change.ended !== undefined || change.added !== undefined) {
+    const parts: string[] = []
+    if (change.ended && change.ended.length > 0) parts.push(`종료 ${change.ended.map((r) => rowText(change.field, r)).join(', ')}`)
+    if (change.added && change.added.length > 0) parts.push(`추가 ${change.added.map((r) => rowText(change.field, r)).join(', ')}`)
+    return `${label}: ${parts.join(' / ')}`
+  }
+  if (!('before' in change)) return `${label}: ${valueText(change.field, change.after)}`
+  return `${label}: ${valueText(change.field, change.before)} → ${valueText(change.field, change.after)}`
 }

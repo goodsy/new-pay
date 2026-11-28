@@ -148,6 +148,21 @@
             "added": []
           }
         ]
+      },
+      {
+        "seq": 43,
+        "changeType": "BusinessProfileUpdated",
+        "actorRef": "admin:adm_01JC00000000000000000000V1",
+        "occurredAt": "2026-11-17T03:00:00.000Z",
+        "reason": "DEMO 등록 정보 수정",
+        "changes": [
+          {
+            "field": "registration.phoneNumber",
+            "before": "****0000",
+            "after": "****0001"
+          }
+        ],
+        "evidence": "PRESENT"
       }
     ],
     "nextAfter": null

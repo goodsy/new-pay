@@ -106,7 +106,7 @@ object BusinessProfileJson {
             linkedMapOf(
                 "seq" to it.seq, "changeType" to it.changeType, "actorRef" to it.actorRef, "occurredAt" to AdminChannelResponses.time(it.occurredAt),
                 "reason" to it.reason, "changes" to it.changes,
-            )
+            ).also { item -> it.evidence?.let { flag -> item["evidence"] = flag } }
         },
         "nextAfter" to page.nextAfter,
     )

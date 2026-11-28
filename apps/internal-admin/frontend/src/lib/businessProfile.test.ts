@@ -4,7 +4,7 @@ import { businessSearchBody } from '../api/adminApi'
 import { parseFieldErrors } from '../errors/fieldErrors'
 import { individualRegisteredDetail, draftMinimalDetail, jointRegisteredDetail } from '../test/businessFixtures'
 import {
-  compactForm, contentOf, contentOfDetail, EMPTY_FORM, fieldErrorMessage, fieldKeyOf, formatCorporateNumber, formatPhone, formOf, importantChange, reasonError,
+  compactForm, contentOf, contentOfDetail, EMPTY_FORM, fieldErrorMessage, fieldKeyOf, formatCorporateNumber, formatPhone, formOf, importantChange, reasonError, subjectCorrectionChange, evidenceError, changeModeOf,
   representativeSummary, validateForm, verificationLabel,
 } from './businessProfile'
 
@@ -127,5 +127,32 @@ describe('reasonError card-number pattern (common vector)', () => {
   })
   it('the server field error code is accepted by parseFieldErrors', () => {
     expect(parseFieldErrors({ fieldErrors: [{ path: 'reason', code: 'CARD_NUMBER_PATTERN' }] })).toEqual([{ path: 'reason', code: 'CARD_NUMBER_PATTERN' }])
+  })
+})
+
+describe('BIZ-CRIT-APPROVAL-001 §3.6·§3.5 화면 판정 (S4 — 서버가 권위)', () => {
+  const corp = { ...individualRegisteredDetail(), business: { ...individualRegisteredDetail().business, businessType: 'CORPORATION' as const } }
+  const withCorp = { ...corp, registration: { ...corp.registration, corporateRegistrationNumber: '1101110000001' } }
+  const before = contentOfDetail(withCorp)
+  it('subjectCorrectionChange: an existing 구분 changed, or an existing 법인등록번호 changed/removed; a first entry is not a correction', () => {
+    expect(subjectCorrectionChange('CORPORATION', before, before)).toBe(false)
+    expect(subjectCorrectionChange('CORPORATION', before, { ...before, businessType: 'INDIVIDUAL' })).toBe(true)
+    expect(subjectCorrectionChange('CORPORATION', before, { ...before, registration: { ...before.registration, corporateRegistrationNumber: '1101110000002' } })).toBe(true)
+    expect(subjectCorrectionChange('CORPORATION', before, { ...before, registration: { ...before.registration, corporateRegistrationNumber: null } })).toBe(true)
+    const none = { ...before, registration: { ...before.registration, corporateRegistrationNumber: null } }
+    expect(subjectCorrectionChange(null, none, { ...none, businessType: 'INDIVIDUAL', registration: { ...none.registration, corporateRegistrationNumber: '1101110000001' } })).toBe(false)
+  })
+  it('evidenceError: required only when asked; card-number shape; ASCII reference grammar up to 128', () => {
+    expect(evidenceError('', true)).toBe('REQUIRED')
+    expect(evidenceError('', false)).toBeNull()
+    expect(evidenceError('4111-1111-1111-1111', true)).toBe('CARD_NUMBER_PATTERN')
+    expect(evidenceError('근거 1', true)).toBe('FORMAT')
+    expect(evidenceError('a'.repeat(129), true)).toBe('FORMAT')
+    expect(evidenceError('BIZ-DOC/2026-0001#p1', true)).toBeNull()
+  })
+  it('changeModeOf: the server advisory first; without it REGISTERED → APPROVAL, DRAFT → SINGLE', () => {
+    expect(changeModeOf({ ...draftMinimalDetail(), criticalChangeMode: 'APPROVAL' })).toBe('APPROVAL')
+    expect(changeModeOf(draftMinimalDetail())).toBe('SINGLE')
+    expect(changeModeOf(individualRegisteredDetail())).toBe('APPROVAL')
   })
 })

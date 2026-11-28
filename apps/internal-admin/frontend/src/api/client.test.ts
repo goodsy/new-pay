@@ -137,3 +137,23 @@ describe('createAdminApi — ADMIN-HOME-KPI-001 §4.2 home KPI call', () => {
     expect(headersOf(d.fetch).has(XSRF_HEADER)).toBe(false)
   })
 })
+
+describe('createAdminApi — BIZ-CRIT-APPROVAL-001 §5.2 사업자 중요정보 변경 calls (S4)', () => {
+  it('request POSTs the change body (+ evidenceRef) to /critical-change-requests; approve sends revalidated only when asked; original and evidence are GETs', async () => {
+    const d = { fetch: vi.fn(async (_input: string, _init: RequestInit) => jsonResponse(200, {})), cookie: () => `${XSRF_COOKIE}=tok-b` }
+    const api = createAdminApi(d)
+    const body = { submissionId: 'a'.repeat(32), version: 3, reason: '상호 변경 신고', evidenceRef: 'BIZ-DOC/1' } as unknown as Parameters<typeof api.requestBusinessCriticalChange>[1]
+    await api.requestBusinessCriticalChange('biz_0000000000000000000000000A', body)
+    await api.approve('apr_1', '123456', { revalidated: true })
+    await api.approve('apr_2', '654321')
+    await api.businessProposalOriginal('apr_1')
+    await api.businessChangeEvidence('biz_0000000000000000000000000A', 51)
+    expect(d.fetch.mock.calls.map(([path, init]) => [path, (init as RequestInit).method, (init as RequestInit).body ?? null])).toEqual([
+      ['/api/businesses/biz_0000000000000000000000000A/critical-change-requests', 'POST', JSON.stringify(body)],
+      ['/api/approvals/apr_1/approve', 'POST', JSON.stringify({ totpCode: '123456', revalidated: true })],
+      ['/api/approvals/apr_2/approve', 'POST', JSON.stringify({ totpCode: '654321' })],
+      ['/api/approvals/apr_1/proposal-original', 'GET', null],
+      ['/api/businesses/biz_0000000000000000000000000A/change-evidence/51', 'GET', null],
+    ])
+  })
+})

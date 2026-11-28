@@ -93,16 +93,28 @@ class BusinessChangeApprovalFixture(
         StubMasterOpsServer.reply(statePath(businessId), reply ?: Reply(200, """{"version":$version,"lifecycle":"$lifecycle","registrationStatus":"$status"}"""))
     }
 
-    fun original(businessId: String) {
+    fun original(businessId: String, proposalId: String = proposalIdOf(businessId), bodyBusinessId: String = businessId) {
+        StubMasterOpsServer.reply(originalPath(businessId), Reply(200, originalBody(bodyBusinessId, proposalId)))
+    }
+
+    /** 변경 후 원문 응답 본문(모양 검사를 통과하는 정상 모양 — [proposalId]·[businessId]만 바꿔 대조 분기를 시험한다). */
+    fun originalBody(businessId: String, proposalId: String = proposalIdOf(businessId)): String =
+        """{"proposalId":"$proposalId","businessId":"$businessId","content":{"businessType":"CORPORATION","displayName":"$NEW_NAME",""" +
+            """"registration":{"corporateRegistrationNumber":"1101110000001","openingDate":"2026-01-01","countryCode":"KR","englishName":null,"phoneNumber":"0212345678",""" +
+            """"email":"office@example.test"},"representatives":[{"name":"$CANARY_PERSON","type":"JOINT"}],"categories":[{"type":"BUSINESS_TYPE","name":"서비스업"},""" +
+            """{"type":"BUSINESS_ITEM","name":"전자상거래"}],"addresses":[{"type":"REGISTERED","postalCode":"06236","baseAddress":"서울특별시 강남구 테헤란로 1","detailAddress":null}],""" +
+            """"contacts":[{"name":"김담당","email":"contact@example.test","phoneNumber":"01012345678","primary":true}]}}"""
+
+    /** S4 리뷰 m-1: MASTER 승인 상세용 제안(마스킹 전후 항목·서버 중요 분류). 기본 = 상호(중요) + 사업체 전화(일반). */
+    fun proposalView(businessId: String, important: String = "\"displayName\"", reply: Reply? = null) {
         StubMasterOpsServer.reply(
-            originalPath(businessId),
-            Reply(
+            proposalPath(businessId),
+            reply ?: Reply(
                 200,
-                """{"proposalId":"${proposalIdOf(businessId)}","businessId":"$businessId","content":{"businessType":"CORPORATION","displayName":"$NEW_NAME",""" +
-                    """"registration":{"corporateRegistrationNumber":"1101110000001","openingDate":"2026-01-01","countryCode":"KR","englishName":null,"phoneNumber":"0212345678",""" +
-                    """"email":"office@example.test"},"representatives":[{"name":"$CANARY_PERSON","type":"JOINT"}],"categories":[{"type":"BUSINESS_TYPE","name":"서비스업"},""" +
-                    """{"type":"BUSINESS_ITEM","name":"전자상거래"}],"addresses":[{"type":"REGISTERED","postalCode":"06236","baseAddress":"서울특별시 강남구 테헤란로 1","detailAddress":null}],""" +
-                    """"contacts":[{"name":"김담당","email":"contact@example.test","phoneNumber":"01012345678","primary":true}]}}""",
+                """{"proposalId":"${proposalIdOf(businessId)}","businessId":"$businessId","baseVersion":0,"contentDigest":"$DIGEST","displayName":"$NEW_NAME",""" +
+                    """"changedFields":["displayName","registration.phoneNumber"],"importantFields":[$important],"representativeChanged":false,"subjectCorrection":false,""" +
+                    """"changes":[{"field":"displayName","before":"옛 법인 상호","after":"$NEW_NAME"},{"field":"registration.phoneNumber","before":"****5678","after":"****5679"}],""" +
+                    """"requestedBy":"admin:adm_01JC0000000000000000000XX1","requestedAt":"2026-11-28T01:00:00.000Z"}""",
             ),
         )
     }
@@ -145,6 +157,7 @@ class BusinessChangeApprovalFixture(
         val DIGEST = "h1:" + "ab".repeat(32)
 
         fun statePath(businessId: String) = "/internal/v1/admin/businesses/$businessId/approval-state"
+        fun proposalPath(businessId: String) = "/internal/v1/admin/businesses/$businessId/critical-change-proposals/bcp_${businessId.removePrefix("biz_")}"
         fun originalPath(businessId: String) = "/internal/v1/admin/businesses/$businessId/critical-change-proposals/bcp_${businessId.removePrefix("biz_")}/original"
     }
 }

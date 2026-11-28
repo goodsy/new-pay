@@ -60,6 +60,7 @@ class BusinessChangeApprovalServiceSpec(
     ready: LoginReadyAccounts,
     storage: AdminAccountStorage,
     approvals: ApprovalUseCase,
+    justifications: com.paycore.admin.approval.application.provided.OperatorCancelJustificationQuery,
     private val container: MySQLContainer,
 ) : BehaviorSpec({
 
@@ -378,6 +379,101 @@ class BusinessChangeApprovalServiceSpec(
                 List(3) { BusinessChangeOriginalResult.NotFound }
             root().use { (it.scalar("SELECT COUNT(*) FROM admin_audit_event WHERE action = 'APPROVAL_PROPOSAL_UNMASKED' AND approval_id IN (?, ?, ?)", "apr_bad", "apr_01JC0000000000000000000ZZ9", merchantApproval) as Number).toLong() } shouldBe 0L
             StubMasterOpsServer.received.count { it.path.endsWith("/original") } shouldBe readsBefore
+        }
+    }
+
+    Given("S4 review M-1 — the request's evidence reference through the shared justification lookup") {
+        Then("APPROVER and the requester get {approvalId, evidenceRef}; another OPERATOR and a VIEWER are 403; one APPROVAL_JUSTIFICATION_VIEWED row per lookup") {
+            val operator = base.operator()
+            val (id, b) = f.requested(operator)
+            val approver = base.approver().account.id.value
+            val results = listOf(approver, operator.id.value, base.operator().id.value, path.withRolesViaApproval(AdminRole.VIEWER).id.value)
+                .map { justifications.view(it, id, path.context()) }
+            results.map { r ->
+                (r as? com.paycore.admin.approval.application.provided.JustificationResult.EvidenceFound)?.let { "${it.approvalId}|${it.evidenceRef}" }
+                    ?: if (r == com.paycore.admin.approval.application.provided.JustificationResult.Forbidden) "Forbidden" else r.toString()
+            } shouldBe listOf("$id|$EVIDENCE", "$id|$EVIDENCE", "Forbidden", "Forbidden")
+            audits(id).filter { it.startsWith("APPROVAL_JUSTIFICATION_VIEWED") }.map { it.split('|').take(3).joinToString("|") } shouldBe
+                listOf("OK", "OK", "FORBIDDEN", "FORBIDDEN").map { "APPROVAL_JUSTIFICATION_VIEWED|$it|$b" }
+            audits(id).joinToString() shouldNotContain EVIDENCE
+        }
+    }
+
+    Given("S4 review m-1 — masked before → after with the server's important/general classification") {
+        // 기대값 변경(S4 재리뷰 R-1 — 사용자 결정 D-BIZ-006 ① 사업자 조회 = OPERATOR·APPROVER): 전→후 조회는 승인 상세 역할 전체가 아니라 사업자 조회 역할만. VIEWER·SECURITY_ADMIN 403·MASTER 미호출.
+        Then("OPERATOR·APPROVER get {importantFields, changes} (masked values only, no ids/digest/requester), no audit row; VIEWER·SECURITY_ADMIN are Forbidden without a MASTER call") {
+            val (id, b) = f.requested()
+            f.proposalView(b)
+            val before = audits(id).size
+            listOf(AdminRole.OPERATOR, AdminRole.APPROVER).map { role ->
+                service.changeSummary(path.withRolesViaApproval(role).id.value, id)
+            }.forEach { result ->
+                val found = result as com.paycore.admin.approval.application.provided.BusinessChangeSummaryResult.Found
+                found.importantFields shouldBe listOf("displayName")
+                found.changes.map { it["field"] } shouldBe listOf("displayName", "registration.phoneNumber")
+                found.changes[1]["after"] shouldBe "****5679"
+            }
+            val reads = StubMasterOpsServer.requestsForPath(BusinessChangeApprovalFixture.proposalPath(b)).size
+            listOf(AdminRole.VIEWER, AdminRole.SECURITY_ADMIN).map { role -> service.changeSummary(path.withRolesViaApproval(role).id.value, id) } shouldBe
+                List(2) { com.paycore.admin.approval.application.provided.BusinessChangeSummaryResult.Forbidden }
+            StubMasterOpsServer.requestsForPath(BusinessChangeApprovalFixture.proposalPath(b)).size shouldBe reads
+            audits(id).size shouldBe before
+            service.changeSummary(base.approver().account.id.value, "apr_bad") shouldBe com.paycore.admin.approval.application.provided.BusinessChangeSummaryResult.NotFound
+        }
+
+        // S4 재리뷰 R-2: 응답 모양 검사를 통과하는(키 12개 그대로) 본문에서 제안 ID·사업자 ID 하나만 달라야 비교 분기가 실제로 실행된다.
+        Then("R-2 a well-formed proposal view naming another proposal or another business is not this request's → 503 MASTER_UNAVAILABLE") {
+            val (id, b) = f.requested()
+            val other = f.newBusinessId()
+            fun view(proposalId: String, businessId: String) = Reply(
+                200,
+                """{"proposalId":"$proposalId","businessId":"$businessId","baseVersion":0,"contentDigest":"$DIGEST","displayName":"새 법인 상호",""" +
+                    """"changedFields":["displayName"],"importantFields":["displayName"],"representativeChanged":false,"subjectCorrection":false,""" +
+                    """"changes":[{"field":"displayName","before":"옛 법인 상호","after":"새 법인 상호"}],"requestedBy":"admin:adm_01JC0000000000000000000XX1","requestedAt":"2026-11-28T01:00:00.000Z"}""",
+            )
+            val approver = base.approver().account.id.value
+            f.proposalView(b, reply = view(f.proposalIdOf(b), b))
+            (service.changeSummary(approver, id) is com.paycore.admin.approval.application.provided.BusinessChangeSummaryResult.Found) shouldBe true
+            f.proposalView(b, reply = view(f.proposalIdOf(other), b))
+            service.changeSummary(approver, id) shouldBe com.paycore.admin.approval.application.provided.BusinessChangeSummaryResult.Unavailable("MASTER_UNAVAILABLE")
+            f.proposalView(b, reply = view(f.proposalIdOf(b), other))
+            service.changeSummary(approver, id) shouldBe com.paycore.admin.approval.application.provided.BusinessChangeSummaryResult.Unavailable("MASTER_UNAVAILABLE")
+        }
+
+        Then("R-2 the original proxy: a well-formed original naming another proposal or business → 503 MASTER_UNAVAILABLE (content not returned)") {
+            val (id, b) = f.requested()
+            val other = f.newBusinessId()
+            val approver = base.approver().account.id.value
+            f.original(b)
+            (service.original(approver, id, path.context()) is com.paycore.admin.approval.application.provided.BusinessChangeOriginalResult.Found) shouldBe true
+            f.original(b, proposalId = f.proposalIdOf(other))
+            service.original(approver, id, path.context()) shouldBe com.paycore.admin.approval.application.provided.BusinessChangeOriginalResult.Unavailable("MASTER_UNAVAILABLE")
+            f.original(b, bodyBusinessId = other)
+            service.original(approver, id, path.context()) shouldBe com.paycore.admin.approval.application.provided.BusinessChangeOriginalResult.Unavailable("MASTER_UNAVAILABLE")
+        }
+
+        Then("no role or a LOCKED session → Forbidden without a MASTER call") {
+            val (id, b) = f.requested()
+            f.proposalView(b)
+            val reads = StubMasterOpsServer.requestsForPath(BusinessChangeApprovalFixture.proposalPath(b)).size
+            val locked = base.approver().account.id.value
+            root().use { it.update("UPDATE admin_account SET status = 'LOCKED', locked_at = UTC_TIMESTAMP(3) WHERE actor_id = ?", locked) }
+            listOf(service.changeSummary(locked, id), service.changeSummary(ready.withoutRoles().account.id.value, id)) shouldBe
+                List(2) { com.paycore.admin.approval.application.provided.BusinessChangeSummaryResult.Forbidden }
+            StubMasterOpsServer.requestsForPath(BusinessChangeApprovalFixture.proposalPath(b)).size shouldBe reads
+        }
+    }
+
+    Given("S4 NIT-A — original proxy: a session that is not ACTIVE") {
+        Then("a LOCKED APPROVER → Forbidden with exactly one UNMASKED|DENIED|…;reason=FORBIDDEN audit row; MASTER original not called") {
+            val (id, b) = f.requested()
+            f.original(b)
+            val approver = base.approver().account.id.value
+            root().use { it.update("UPDATE admin_account SET status = 'LOCKED', locked_at = UTC_TIMESTAMP(3) WHERE actor_id = ?", approver) }
+            val reads = originalReads(b)
+            service.original(approver, id, path.context()) shouldBe BusinessChangeOriginalResult.Forbidden
+            originalReads(b) shouldBe reads
+            audits(id).filter { it.startsWith("APPROVAL_PROPOSAL_UNMASKED") } shouldBe listOf("APPROVAL_PROPOSAL_UNMASKED|DENIED|$b|kind=BUSINESS_CRITICAL_CHANGE;reason=FORBIDDEN")
         }
     }
 

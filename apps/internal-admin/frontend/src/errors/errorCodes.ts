@@ -55,6 +55,13 @@ const STATUS = {
   PASSWORD_POLICY: [400],
   INTERNAL_INTEGRITY: [500],
   AUDIT_UNAVAILABLE: [503],
+  // BIZ-CRIT-APPROVAL-001 §5.2(S4): 사업자 중요정보 변경 — 1인 경로 저장 거절·대기 중 차단·승인 요청 거절·끝난 요청 원문 보기.
+  BUSINESS_CRITICAL_CHANGE_APPROVAL_REQUIRED: [409],
+  BUSINESS_SUBJECT_CHANGE_NOT_ALLOWED: [409],
+  BUSINESS_CHANGE_PENDING: [409],
+  BUSINESS_CHANGE_APPROVAL_NOT_REQUIRED: [409],
+  APPROVAL_NOT_OPEN: [409],
+  PROPOSAL_ALREADY_USED: [409],
 } as const satisfies Record<string, readonly number[]>
 
 /** 서버 응답으로 받는 code + 클라이언트 전용(CSRF_MISSING) + 분류용 일반 code. */

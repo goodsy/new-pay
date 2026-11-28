@@ -22,4 +22,9 @@ data class BusinessHistoryEntry(
     val occurredAt: Instant,
     val reason: String?,
     val changes: List<Map<String, Any?>>,
+    /**
+     * BIZ-CRIT-APPROVAL-001 S4(R3-m2 — §3.5·§7.2 "이력 탭 응답에 `evidence=PRESENT|ABSENT`만"): 수정·등록 완료·근거 실행 이력의 근거 유무(원문 없음). 생성·옛 행은 null
+     * (응답 JSON에 키 없음 — 기존 골든 불변).
+     */
+    val evidence: String? = null,
 )

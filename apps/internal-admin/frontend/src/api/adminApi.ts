@@ -639,6 +639,21 @@ export interface BusinessDetail {
    * MERCHANT-FLOW-001 FLOW-1 '계약 진행' 섹션(ADMIN이 상세 열람 안에서 MASTER 섹션을 함께 읽어 붙인다 — 감사는 상세 열람 1행). 서버는 늘 보낸다. 없으면(옛 문서) 불러오지 못함으로 그린다.
    */
   contractProgress?: ContractProgress
+  /**
+   * BIZ-CRIT-APPROVAL-001 §3.6·§5.2(화면 판정용 advisory — 비권위, 권위는 MASTER가 사업자 행 잠금 뒤 다시 판정). 섹션을 못 읽으면 null. 옛 문서·시험 Fixture는 키가 없을 수 있다.
+   * - [criticalChangeMode]: SINGLE(이력 없는 임시저장 — 1인 + 사유) | APPROVAL(그 밖 — 중요정보는 2인 승인).
+   * - [subjectCorrection]: ALLOWED_SINGLE(이력 없는 임시저장) | ALLOWED_WITH_APPROVAL(이력 없는 등록 완료 — 2인 정정) | BLOCKED(사업자 계약·가맹점 이력 있음).
+   * - [pendingCriticalChange]: 미해결 중요정보 변경 승인(상태·요청 시각만 — 내용·요청자 없음, OPERATOR·APPROVER에게만).
+   */
+  criticalChangeMode?: 'SINGLE' | 'APPROVAL' | null
+  subjectCorrection?: 'ALLOWED_SINGLE' | 'ALLOWED_WITH_APPROVAL' | 'BLOCKED' | null
+  pendingCriticalChange?: PendingCriticalChange | null
+}
+
+/** 사업자 상세의 미해결 중요정보 변경 승인 표시(BIZ-CRIT-APPROVAL-001 §5.2 — 상태·요청 시각만). */
+export interface PendingCriticalChange {
+  status: string
+  requestedAt: string
 }
 
 /**
@@ -812,6 +827,8 @@ export interface BusinessHistoryEntry {
   occurredAt: string
   reason: string | null
   changes: BusinessHistoryChange[]
+  /** BIZ-CRIT-APPROVAL-001 S4(R3-m2): 수정·등록 완료·근거 실행 이력의 근거 유무(원문 아님). 생성·옛 행은 없음. */
+  evidence?: 'PRESENT' | 'ABSENT'
 }
 
 export interface BusinessHistoryPage {
@@ -851,6 +868,48 @@ export interface BusinessChangeInput extends BusinessProfileContent {
   submissionId: string
   version: number
   reason: string | null
+  /** BIZ-CRIT-APPROVAL-001 BR-BIZ-391: 1인 경로 선택 근거 참조 — 넣을 때만 키를 보낸다(원문은 MASTER 근거 표에만, 이력에는 있음·없음만). */
+  evidenceRef?: string
+}
+
+/** 사업자 중요정보 변경 승인 요청(§5.2 — 수정 본문 + version + 사유 + 근거 참조(필수) + submissionId). 201 = 승인 ID. */
+export interface BusinessCriticalChangeInput extends BusinessProfileContent {
+  submissionId: string
+  version: number
+  reason: string | null
+  evidenceRef: string
+}
+
+/**
+ * 승인 대기 중인 중요정보 변경의 변경 후 원문(§5.2 — APPROVER·요청자, 미해결 상태에서만, 열람마다 감사). 하위 행 키는 MASTER 정규 내용 이름(`type` — 수정 본문의
+ * `representativeType`·`categoryType`·`addressType`과 다르다).
+ */
+export interface BusinessProposalOriginal {
+  approvalId: string
+  content: {
+    businessType: string | null
+    displayName: string
+    registration: BusinessProfileContent['registration']
+    representatives: { name: string; type: string }[]
+    categories: { type: string; name: string }[]
+    addresses: { type: string; postalCode: string; baseAddress: string; detailAddress: string | null }[]
+    contacts: { name: string; email: string; phoneNumber: string; primary: boolean }[]
+  }
+}
+
+/** S4 리뷰 m-1: 승인 상세의 변경 전 → 후(저장 마스킹 값 — 이력과 같은 모양)와 서버 중요 분류(첫 입력·임시저장 대표자 추가는 일반 — BR-BIZ-310). */
+export interface BusinessApprovalChange {
+  approvalId: string
+  importantFields: string[]
+  changes: BusinessHistoryChange[]
+}
+
+/** 1인 수정 근거 원문(§3.5 — APPROVER·그 저장의 요청자만, 조회마다 감사). [historyId] = 변경 이력 seq. */
+export interface BusinessChangeEvidence {
+  historyId: number
+  evidenceRef: string
+  recordedBy: string
+  recordedAt: string
 }
 
 /** 명령 결과(§7.3): [existing]은 중복 거절 + 조회 권한일 때만(D-BIZ-003 — 기존 사업자 상호·원문 번호(D-BIZ-007)·상세 링크용 내부 키). */
@@ -1133,7 +1192,8 @@ export interface AdminApi {
   reactivationCauses(actorId: string): Promise<{ causes: ReactivationCause[] }>
   approvals(view: 'pending' | 'mine'): Promise<{ approvals: ApprovalView[] }>
   requestApproval(input: ApprovalRequestInput): Promise<{ approvalId: string }>
-  approve(approvalId: string, totpCode: string): Promise<{ approvalId: string; status: string; enrollmentCode?: string }>
+  /** [options.revalidated] — BIZ-CRIT-APPROVAL-001 P-5 대조 확인(사업자 중요정보 변경만 필수 — 다른 종류는 보내지 않는다). */
+  approve(approvalId: string, totpCode: string, options?: { revalidated?: boolean }): Promise<{ approvalId: string; status: string; enrollmentCode?: string }>
   reject(approvalId: string, totpCode: string): Promise<{ status: string }>
   withdraw(approvalId: string): Promise<{ status: string }>
   audit(filter: AuditFilterInput): Promise<{ entries: AuditEntry[] }>
@@ -1162,6 +1222,16 @@ export interface AdminApi {
   createBusiness(input: BusinessCreateInput): Promise<BusinessCommandOutcome>
   updateBusiness(businessId: string, input: BusinessChangeInput): Promise<BusinessCommandOutcome>
   completeBusinessRegistration(businessId: string, input: BusinessChangeInput): Promise<BusinessCommandOutcome>
+  /** BIZ-CRIT-APPROVAL-001 §5.2: 중요정보 변경 승인 요청(OPERATOR — 201 승인 ID, 409 DUPLICATE_UNRESOLVED·…APPROVAL_NOT_REQUIRED·…SUBJECT_CHANGE_NOT_ALLOWED, 503 결과 불명 = 같은 키 재전송). */
+  requestBusinessCriticalChange(businessId: string, input: BusinessCriticalChangeInput): Promise<{ approvalId: string }>
+  /** 변경 후 원문(APPROVER·요청자, 미해결만 — 끝난 요청 409 APPROVAL_NOT_OPEN). */
+  businessProposalOriginal(approvalId: string): Promise<BusinessProposalOriginal>
+  /** S4 리뷰 m-1: 변경 전 → 후(마스킹)·서버 중요 분류(승인 상세 조회 역할 — 감사 없음). */
+  businessApprovalChange(approvalId: string): Promise<BusinessApprovalChange>
+  /** S4 리뷰 M-1: 승인 요청 근거 참조(같은 `/justification` — APPROVER·요청자만, 조회마다 감사). */
+  businessApprovalEvidence(approvalId: string): Promise<ReacquisitionEvidence>
+  /** 1인 수정 근거 원문(APPROVER·저장 요청자 — 403 그 밖, 404 근거 원문 없음). */
+  businessChangeEvidence(businessId: string, historyId: number): Promise<BusinessChangeEvidence>
   /** MERCHANT-FLOW-001 FLOW-2b(§4B.11 표 2b 행): 접수 건 생성·전이·계약 완료(OPERATOR — 서버 판정, 결과 불명은 같은 submissionId 재전송). */
   openContractIntake(businessId: string, input: ContractIntakeOpenInput): Promise<RegistrationOutcome>
   /** FLOW-2d: 접수 항목 수정(열린 건). */
@@ -1260,7 +1330,8 @@ export function createAdminApi(deps?: ApiDeps): AdminApi {
     reactivationCauses: (actorId) => call(`/api/accounts/${segment(actorId)}/reactivation-causes`),
     approvals: (view) => call(`/api/approvals?view=${view}`),
     requestApproval: (input) => call('/api/approvals', 'POST', input),
-    approve: (approvalId, totpCode) => call(`/api/approvals/${segment(approvalId)}/approve`, 'POST', { totpCode }),
+    approve: (approvalId, totpCode, options) =>
+      call(`/api/approvals/${segment(approvalId)}/approve`, 'POST', options?.revalidated === undefined ? { totpCode } : { totpCode, revalidated: options.revalidated }),
     reject: (approvalId, totpCode) => call(`/api/approvals/${segment(approvalId)}/reject`, 'POST', { totpCode }),
     withdraw: (approvalId) => call(`/api/approvals/${segment(approvalId)}/withdraw`, 'POST'),
     audit: (filter) => call(`/api/audit${auditQuery(filter)}`),
@@ -1280,6 +1351,11 @@ export function createAdminApi(deps?: ApiDeps): AdminApi {
     createBusiness: (input) => call('/api/businesses', 'POST', input),
     updateBusiness: (businessId, input) => call(`/api/businesses/${segment(businessId)}`, 'PUT', input),
     completeBusinessRegistration: (businessId, input) => call(`/api/businesses/${segment(businessId)}/registration`, 'POST', input),
+    requestBusinessCriticalChange: (businessId, input) => call(`/api/businesses/${segment(businessId)}/critical-change-requests`, 'POST', input),
+    businessProposalOriginal: (approvalId) => call(`/api/approvals/${segment(approvalId)}/proposal-original`),
+    businessApprovalChange: (approvalId) => call(`/api/approvals/${segment(approvalId)}/business-change`),
+    businessApprovalEvidence: (approvalId) => call(`/api/approvals/${segment(approvalId)}/justification`),
+    businessChangeEvidence: (businessId, historyId) => call(`/api/businesses/${segment(businessId)}/change-evidence/${historyId}`),
     openContractIntake: (businessId, input) => call(`/api/businesses/${segment(businessId)}/contract-intakes`, 'POST', input),
     updateContractIntakeItems: (businessId, intakeSeq, input) =>
       call(`/api/businesses/${segment(businessId)}/contract-intakes/${intakeSeq}/items`, 'POST', input),

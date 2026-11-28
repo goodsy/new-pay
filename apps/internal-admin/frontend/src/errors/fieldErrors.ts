@@ -17,7 +17,8 @@ export const FIELD_ERROR_CODES = [
 
 /** §4.6 path 문법(i = 0부터, 상한 안 정수 — 화면은 두 자리까지만 믿는다). */
 const PATH = new RegExp(
-  '^(businessType|registrationNumber|displayName|reason|version|representatives|categories|addresses|contacts' +
+  // BIZ-CRIT-APPROVAL-001 S4: 근거 참조(evidenceRef — 중요정보 변경 승인 요청 필수·1인 수정 선택).
+  '^(businessType|registrationNumber|displayName|reason|version|evidenceRef|representatives|categories|addresses|contacts' +
     '|registration\.(corporateRegistrationNumber|openingDate|countryCode|englishName|phoneNumber|email)' +
     '|representatives\[[0-9]{1,2}\]\.(name|type)' +
     '|categories\[[0-9]{1,2}\]\.(type|name)' +

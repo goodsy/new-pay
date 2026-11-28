@@ -2,6 +2,8 @@ import { useCallback, useEffect, useState } from 'react'
 import type { AdminApi, ApprovalView } from '../api/adminApi'
 import { OneTimeCode } from '../components/OneTimeCode'
 import { OwnerApprovalDetail } from '../components/OwnerApprovalDetail'
+import { BusinessCriticalChangeApprovalDetail, BusinessCriticalChangeApprovalDialog } from '../components/BusinessCriticalChangeApproval'
+import { createScreenMemory, type ScreenMemory } from '../lib/screenMemory'
 import { isRegistrant, MerchantContractApprovalDetail } from '../components/MerchantContractApprovalDetail'
 import { ReacquisitionApprovalDetail } from '../components/ReacquisitionApprovalDetail'
 import { SESSION_ENDING, type ConsoleErrorCode } from '../errors/errorCodes'
@@ -25,9 +27,14 @@ interface Props {
   /** 조회자(근거·사유 버튼 표시 판단용 — 표시만, 권한 판정은 서버). */
   viewer?: { actorId: string; roles: string[]; demoQuickLogin?: boolean }
   onSessionEnded?: (code: ConsoleErrorCode) => void
+  /**
+   * BIZ-CRIT-APPROVAL-001 S4 리뷰 m-3: 사업자 중요정보 변경 승인의 결과 불명 잠금을 둘 App 메모리(세션 경계 [hasUnresolvedRequest] 검사 대상, 세션마다 새로).
+   * 없으면 화면 자체 메모리(시험·내 요청 화면 — 그 화면에는 승인 버튼이 없다).
+   */
+  memory?: ScreenMemory
 }
 
-function Row({ item, target, canDecide, mine, registrant, selected, stepUpWaived = false, onApprove, onReject, onWithdraw, onDetail }: {
+function Row({ item, target, canDecide, mine, registrant, selected, stepUpWaived = false, onApprove, onReject, onWithdraw, onDetail, onOpenApproveDialog }: {
   item: ApprovalView
   /** 대상 표시 텍스트(MERCHANT-CODE-001 §5.6.2 — 가맹점 = "<상호> · <코드>"/"가맹점 정보 없음"/"—", 내부 키 없음). */
   target: string
@@ -43,6 +50,8 @@ function Row({ item, target, canDecide, mine, registrant, selected, stepUpWaived
   onReject: (id: string, totp: string) => Promise<void>
   onWithdraw: (id: string) => Promise<void>
   onDetail: (id: string) => Promise<void>
+  /** BIZ-CRIT-APPROVAL-001 §5.3: 사업자 중요정보 변경은 행 안 승인 대신 대화상자(대조 확인 체크 필수 + 인증 코드). */
+  onOpenApproveDialog?: (item: ApprovalView) => void
 }) {
   const [totp, setTotp] = useState('')
   const valid = stepUpWaived || TOTP.test(totp)
@@ -75,7 +84,12 @@ function Row({ item, target, canDecide, mine, registrant, selected, stepUpWaived
             <span className="subtle whitespace-normal text-xs" role="note" aria-label="재인증 생략">데모: 재인증 생략</span>
           )}
           {canDecide && item.status === 'PENDING' && !stepUpWaived && (
-            <Field label="인증 코드(6자리)" hint={valid ? undefined : '6자리를 입력하면 승인·거절할 수 있습니다.'} className="w-36 whitespace-normal text-xs">
+            <Field
+              label="인증 코드(6자리)"
+              // S4 리뷰 N-6: 사업자 중요정보 변경 행의 이 칸은 거절용(승인은 '승인…' 대화상자의 칸 — 대조 확인과 함께).
+              hint={item.kind === 'BUSINESS_CRITICAL_CHANGE' ? "거절할 때 입력합니다(승인은 '승인…' 대화상자에서)." : valid ? undefined : '6자리를 입력하면 승인·거절할 수 있습니다.'}
+              className="w-36 whitespace-normal text-xs"
+            >
               {(describedBy) => (
                 <Input inputMode="numeric" maxLength={6} value={totp} onChange={(e) => setTotp(e.target.value)} autoComplete="one-time-code" aria-describedby={describedBy} className="h-8 font-mono tracking-widest" />
               )}
@@ -86,6 +100,10 @@ function Row({ item, target, canDecide, mine, registrant, selected, stepUpWaived
               <>
                 {registrant ? (
                   <span className="subtle">등록자는 승인할 수 없습니다</span>
+                ) : item.kind === 'BUSINESS_CRITICAL_CHANGE' && onOpenApproveDialog ? (
+                  <button type="button" className="btn primary" onClick={() => onOpenApproveDialog(item)}>
+                    승인…
+                  </button>
                 ) : (
                   <button type="button" className="btn primary" disabled={!valid} onClick={() => decide(onApprove)}>
                     승인
@@ -102,7 +120,7 @@ function Row({ item, target, canDecide, mine, registrant, selected, stepUpWaived
                 철회
               </button>
             )}
-            {(item.targetKind === 'PAYMENT' || item.targetKind === 'ACQUISITION_FILE' || item.targetKind === 'MERCHANT') && (
+            {(item.targetKind === 'PAYMENT' || item.targetKind === 'ACQUISITION_FILE' || item.targetKind === 'MERCHANT' || item.targetKind === 'BUSINESS') && (
               <button type="button" className="btn" onClick={() => onDetail(item.approvalId)}>
                 상세
               </button>
@@ -115,11 +133,16 @@ function Row({ item, target, canDecide, mine, registrant, selected, stepUpWaived
 }
 
 /** 승인함(PENDING — 승인·거절 + 직전 TOTP)과 내 요청(철회). 재설정 승인 응답의 코드는 [OneTimeCode]로 1회만 보이고 닫으면 상태에서 지운다. */
-export function ApprovalsScreen({ api, view, canDecide, viewer, onSessionEnded }: Props) {
+export function ApprovalsScreen({ api, view, canDecide, viewer, onSessionEnded, memory }: Props) {
   const [items, setItems] = useState<ApprovalView[]>([])
   const [detail, setDetail] = useState<ApprovalView | null>(null)
   const [error, setError] = useState<ConsoleErrorCode | null>(null)
   const [oneTimeCode, setOneTimeCode] = useState<string | null>(null)
+  // BIZ-CRIT-APPROVAL-001 §5.3: 사업자 중요정보 변경 승인 대화상자(연 승인 하나)와 그 결과 불명 잠금(이 화면 메모리 — 닫았다 열어도 유지), 닫힘 안내 1줄.
+  const [dialog, setDialog] = useState<ApprovalView | null>(null)
+  const [ownMemory] = useState(createScreenMemory)
+  const dialogMemory = memory ?? ownMemory
+  const [notice, setNotice] = useState<string | null>(null)
 
   const fail = useCallback((e: unknown) => {
     const code = codeOf(e)
@@ -170,6 +193,38 @@ export function ApprovalsScreen({ api, view, canDecide, viewer, onSessionEnded }
           <ErrorNotice>{ERROR_MESSAGES[error]}</ErrorNotice>
         </div>
       )}
+      {notice && (
+        <div className="cardnote">
+          <ErrorNotice>{notice}</ErrorNotice>
+        </div>
+      )}
+      {dialog && (
+        <div className="cardnote">
+          <BusinessCriticalChangeApprovalDialog
+            key={dialog.approvalId}
+            api={api}
+            item={dialog}
+            memory={dialogMemory}
+            stepUpWaived={viewer?.demoQuickLogin === true}
+            onSessionEnded={onSessionEnded}
+            onSettled={async () => {
+              await load()
+              if (detail?.approvalId === dialog.approvalId) {
+                try {
+                  setDetail(await api.approvalDetail(dialog.approvalId))
+                } catch (e) {
+                  fail(e)
+                }
+              }
+            }}
+            onClose={(message) => {
+              setDialog(null)
+              setNotice(message ?? null)
+              if (message) void load()
+            }}
+          />
+        </div>
+      )}
       {oneTimeCode && <OneTimeCode code={oneTimeCode} onClose={() => setOneTimeCode(null)} />}
       <div className="tablewrap">
         <table aria-label={view === 'pending' ? '승인 대기 목록' : '내 승인 요청 목록'}>
@@ -192,6 +247,10 @@ export function ApprovalsScreen({ api, view, canDecide, viewer, onSessionEnded }
                 onApprove={(id, totp) => act(id, () => api.approve(id, totp))}
                 onReject={(id, totp) => act(id, () => api.reject(id, totp))}
                 onWithdraw={(id) => act(id, () => api.withdraw(id))}
+                onOpenApproveDialog={(it) => {
+                  setNotice(null)
+                  setDialog(it)
+                }}
                 onDetail={async (id) => {
                   setError(null)
                   try {
@@ -223,7 +282,12 @@ export function ApprovalsScreen({ api, view, canDecide, viewer, onSessionEnded }
           {detail.targetKind === 'MERCHANT' && (
             <MerchantContractApprovalDetail key={detail.approvalId} api={api} item={detail} currentLabel={merchantTargetLabel(detail, labels)} viewer={viewer} onSessionEnded={onSessionEnded} />
           )}
-          {detail.targetKind !== 'ACQUISITION_FILE' && detail.targetKind !== 'MERCHANT' && <OwnerApprovalDetail key={detail.approvalId} api={api} item={detail} viewer={viewer} onSessionEnded={onSessionEnded} />}
+          {detail.targetKind === 'BUSINESS' && (
+            <BusinessCriticalChangeApprovalDetail key={detail.approvalId} api={api} item={detail} viewer={viewer} onSessionEnded={onSessionEnded} />
+          )}
+          {detail.targetKind !== 'ACQUISITION_FILE' && detail.targetKind !== 'MERCHANT' && detail.targetKind !== 'BUSINESS' && (
+            <OwnerApprovalDetail key={detail.approvalId} api={api} item={detail} viewer={viewer} onSessionEnded={onSessionEnded} />
+          )}
         </div>
       )}
     </>
