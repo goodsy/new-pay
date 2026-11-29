@@ -71,18 +71,18 @@ class MasterBusinessGatewaySpec : BehaviorSpec({
         }
         Then("lookup: the number only in the POST body (never in the path); found/not-found golden parse; a plain registrationNumber key in the answer is unreadable (fail-closed)") {
             reply("$base/registration-number-lookups", 200, g("lookupFound"))
-            val r = gateway().lookup("9120000001").shouldBeInstanceOf<MasterCallResult.Found>()
+            val r = gateway().lookup("9120000004").shouldBeInstanceOf<MasterCallResult.Found>()
             @Suppress("UNCHECKED_CAST")
             // 기대값 변경(MERCHANT-FLOW-001 FLOW-2d — Coordinator 결정 (a): 응답 키 추가, 완화 아님): businessContractStatus.
             ((r.document["items"] as List<Map<String, Any?>>).single()).keys shouldBe setOf("businessId", "businessName", "registrationNumber", "registrationStatus", "businessContractStatus")
             val req = StubMasterOpsServer.requestsForPath("$base/registration-number-lookups").last()
-            String(req.body, Charsets.UTF_8) shouldBe """{"registrationNumber":"9120000001"}"""
-            req.path shouldNotContain "9120000001"
+            String(req.body, Charsets.UTF_8) shouldBe """{"registrationNumber":"9120000004"}"""
+            req.path shouldNotContain "9120000004"
             reply("$base/registration-number-lookups", 200, g("lookupNotFound"))
-            gateway().lookup("9120000001") shouldBe MasterCallResult.Found(linkedMapOf("items" to emptyList<Any>()))
+            gateway().lookup("9120000004") shouldBe MasterCallResult.Found(linkedMapOf("items" to emptyList<Any>()))
             val leaky = (golden.get("lookupFound").deepCopy() as ObjectNode).also { (it.get("items").get(0) as ObjectNode).put("registrationNumberMasked", "912*******") } // M-1: 옛 v1 키가 섞이면 해석 불가
             reply("$base/registration-number-lookups", 200, json.writeValueAsString(leaky))
-            gateway().lookup("9120000001") shouldBe MasterCallResult.Unavailable("RESPONSE_UNREADABLE")
+            gateway().lookup("9120000004") shouldBe MasterCallResult.Unavailable("RESPONSE_UNREADABLE")
         }
         Then("detail: GET without body; 404 BUSINESS_NOT_FOUND → NotFound, other 404 → Unavailable; unknown field → unreadable; over 32 KiB → unreadable; history uses /history/after/{seq}") {
             val id = businessId()
@@ -240,7 +240,7 @@ class MasterBusinessGatewaySpec : BehaviorSpec({
             TransactionSynchronizationManager.setActualTransactionActive(true)
             try {
                 shouldThrow<IllegalStateException> { gateway().command(command(BusinessProfileOperation.CREATE)) }
-                shouldThrow<IllegalStateException> { gateway().lookup("9120000001") }
+                shouldThrow<IllegalStateException> { gateway().lookup("9120000004") }
             } finally {
                 TransactionSynchronizationManager.setActualTransactionActive(false)
             }
@@ -300,7 +300,7 @@ class MasterBusinessGatewaySpec : BehaviorSpec({
             val lines = appender.list.map { it.formattedMessage }
             lines.any { "operation=master-ops-business-command-create" in it } shouldBe true
             lines.forEach { line -> listOf(BusinessInputFixture.CANARY_NUMBER, cmd.idempotencyKey, "DEMO 사업자").forEach { withClue(line) { line.contains(it) shouldBe false } } }
-            shouldThrow<IllegalArgumentException> { gateway().lookup("731-90-24865") }.message!! shouldNotContain "731"
+            shouldThrow<IllegalArgumentException> { gateway().lookup("731-90-24863") }.message!! shouldNotContain "731"
             cmd.toString() shouldNotContain BusinessInputFixture.CANARY_NUMBER
         }
     }

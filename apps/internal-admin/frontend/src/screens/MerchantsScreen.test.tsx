@@ -17,10 +17,10 @@ const MER2 = id('mer', 2)
 const MER3 = id('mer', 3)
 const BIZ1 = id('biz', 1)
 // BRN-UNMASK-001(D-BIZ-007·D-PII-001 ①): 응답은 원문 10자리, 화면은 하이픈 표시.
-const RAW_NUMBER = '1234567890'
-const SHOWN_NUMBER = '123-45-67890'
+const RAW_NUMBER = '1234567891'
+const SHOWN_NUMBER = '123-45-67891'
 /** 시험 입력 전용 사업자등록번호(Demo — 실제 번호 아님). 화면·요청 밖에 남으면 안 된다. */
-const BRN = '1234567890'
+const BRN = '1234567891'
 
 const item = (merchantId: string, name: string): MerchantListItem => ({
   merchantId, merchantCode: codeOf(merchantId), merchantName: name, businessId: BIZ1, businessName: '데모 사업자', registrationNumber: RAW_NUMBER, lifecycle: 'ACTIVE',
@@ -376,7 +376,7 @@ describe('MerchantsScreen — MERCHANT-CODE-001 MC-2 code display and code searc
     await search()
     expect(screen.getByText('가맹점 코드 검색은 다른 조건(가맹점명·사업자등록번호)과 함께 쓸 수 없습니다.')).toBeInTheDocument()
     await userEvent.clear(screen.getByLabelText('가맹점명'))
-    await typeIn('사업자등록번호', '1234567890')
+    await typeIn('사업자등록번호', '1234567891')
     await search()
     expect(screen.getByText('가맹점 코드 검색은 다른 조건(가맹점명·사업자등록번호)과 함께 쓸 수 없습니다.')).toBeInTheDocument()
     expect(api.merchantSearch).not.toHaveBeenCalled()

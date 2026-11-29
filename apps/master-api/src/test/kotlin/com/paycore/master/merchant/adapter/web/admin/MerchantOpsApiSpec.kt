@@ -251,7 +251,7 @@ class MerchantOpsApiSpec(
             get(path).response.status shouldBe 404
         }
         Then("Recoverability: a storage failure is 503 TEMPORARILY_UNAVAILABLE on every endpoint and the exception message (possibly bind values) is never logged") {
-            val canary = "9988776655"
+            val canary = "9988776659"
             val failing = object : MerchantOpsQuery {
                 override fun search(filter: MerchantSearchFilter): MerchantDirectoryPage = throw IllegalStateException("driver text with $canary")
                 override fun detail(merchantId: MerchantId): MerchantDetailView? = throw IllegalStateException("driver text with $canary")
@@ -350,11 +350,11 @@ class MerchantOpsApiSpec(
         }
 
         Then("found and not-found searches have the same shape; malformed bodies are 400 without echoing the input") {
-            val notFound = post(search, """{"registrationNumber":"0000000001"}""")
+            val notFound = post(search, """{"registrationNumber":"0000000015"}""")
             notFound.response.status shouldBe 200
             notFound.body() shouldBe """{"items":[],"nextCursor":null}"""
             listOf(
-                """{"registrationNumber":"123456789"}""", """{"registrationNumber":"12345678901"}""", """{"registrationNumber":1234567890}""",
+                """{"registrationNumber":"123456789"}""", """{"registrationNumber":"12345678901"}""", """{"registrationNumber":1234567891}""",
                 """{"registrationNumber":"123-45-6789"}""", """{"unknown":"x"}""", """{"limit":51}""", """{"limit":"5"}""", """{"lifecycle":"active"}""",
                 """{"merchantId":"mer_1"}""", """{"after":"x"}""", """[]""", """{"limit":1}{}""", """{"limit":1,"limit":2}""", "",
             ).forEach { body ->
@@ -427,7 +427,7 @@ class MerchantOpsApiSpec(
             val calls: List<() -> MvcResult> = listOf(
                 { post(search, """{"registrationNumber":"$brn"}""") },
                 { post(search, """{"businessId":"${e.ready.businessId.value}","limit":1}""") },
-                { post(search, """{"registrationNumber":"0000000001"}""") },
+                { post(search, """{"registrationNumber":"0000000015"}""") },
                 { get("/internal/v1/admin/merchants/${e.merchantId.value}") },
                 { get("/internal/v1/admin/merchants/mer_00000000000000000000000000") },
                 { get("/internal/v1/admin/merchants/${e.merchantId.value}/history/after/0") },

@@ -131,7 +131,7 @@ class MerchantCodeSearchSpec : BehaviorSpec({
         }
         Then("MC-2 with a registration number it follows the audited number path and is INVALID_INPUT (masked number only) — MASTER is never called") {
             val f = Fixture(setOf("OPERATOR"))
-            f.service.search(f.view.actorId, MerchantSearchCriteria(merchantCode = "shopabcd12", registrationNumber = "1234567890"), ctx) shouldBe MerchantLookupResult.InvalidInput
+            f.service.search(f.view.actorId, MerchantSearchCriteria(merchantCode = "shopabcd12", registrationNumber = "1234567891"), ctx) shouldBe MerchantLookupResult.InvalidInput
             f.audits.map { listOf(it.action, it.resultCode, it.detail) } shouldBe listOf(listOf("MERCHANT_BRN_SEARCHED", "INVALID_INPUT", "brn=123*******"))
             f.searched.shouldBeEmpty()
         }

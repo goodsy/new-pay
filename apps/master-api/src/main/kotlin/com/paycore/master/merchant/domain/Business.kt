@@ -277,6 +277,10 @@ class Business private constructor(
             by: ActorRef,
             salesManagerRequired: Boolean = false,
         ): BusinessProfileEdit {
+            // BIZ-GUIDE-ALIGN-001 §3.2(D-GOV-030 ⑩): 새 번호는 검증번호까지 — 생성 parser가 이미 걸렀으므로 여기 위반은 결함(C-16, 저장 거절 아님). 복원·수정·등록 완료는 보지 않는다(P-4).
+            if (!number.hasValidCheckDigit()) {
+                throw BusinessProfileRuleViolation(listOf(BusinessFieldError("registrationNumber", BusinessFieldErrorCode.FORMAT)))
+            }
             BusinessProfileRules.require(type, number, name, profile, status)
             val business = Business(id, number, name, type, status, BusinessVerificationStatus.NOT_CHECKED, Lifecycle.ACTIVE, at, by, at, by, 0, salesManagerRequired)
             return BusinessProfileEdit(business, profile.canonical(), BusinessProfileChange.created(BusinessContent(type, name, profile)))

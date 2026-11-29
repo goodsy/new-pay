@@ -30,7 +30,6 @@ import com.paycore.master.merchant.domain.MerchantSiteId
 import com.paycore.master.merchant.domain.ServiceKind
 import io.kotest.matchers.types.shouldBeInstanceOf
 import org.testcontainers.mysql.MySQLContainer
-import java.security.SecureRandom
 import java.sql.Connection
 import java.time.Instant
 import java.util.UUID
@@ -73,7 +72,6 @@ class CapturedLogs : AutoCloseable {
  * 등록번호·채널은 시험 값이며 실제 사업자·도메인이 아니다. 시각은 명령마다 서버 clock 대신 명시 값을 쓴다(재현성).
  */
 object OnboardingFixture {
-    private val random = SecureRandom()
     val operator = ActorRef("operator-1")
     val t0: Instant = Instant.parse("2026-10-09T02:00:00.000Z")
 
@@ -90,7 +88,7 @@ object OnboardingFixture {
 
     fun seedRequest(key: AdminIdempotencyKey = key()) = request(key, seedActor)
 
-    fun registrationNumber() = BusinessRegistrationNumber((1..10).map { random.nextInt(10) }.joinToString(""))
+    fun registrationNumber() = BusinessRegistrationNumber(com.paycore.master.merchant.domain.TestRegistrationNumbers.random())
 
     fun host() = "shop-" + UUID.randomUUID().toString().substring(0, 12) + ".example.test"
 

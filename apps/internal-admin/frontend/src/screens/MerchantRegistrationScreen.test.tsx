@@ -37,8 +37,8 @@ const SITE = id('site', 7)
 const CTR = id('ctr', 7)
 const CSA = id('csa', 7)
 /** 시험 입력 전용 사업자등록번호(Demo — 실제 번호 아님). 화면에 평문으로 남으면 안 된다. */
-const BRN = '7781234560'
-const BUSINESS: BusinessRef = { businessId: BIZ, name: '데모 사업자', registrationNumber: '7781234567' }
+const BRN = '7781234566'
+const BUSINESS: BusinessRef = { businessId: BIZ, name: '데모 사업자', registrationNumber: '7781234571' }
 const succeeded = (reference: string, replayed = false): RegistrationOutcome => ({ outcome: 'SUCCEEDED', reference, replayed })
 const rejected = (rejection: string, replayed = false): RegistrationOutcome => ({ outcome: 'REJECTED', rejection, replayed })
 /**
@@ -46,7 +46,7 @@ const rejected = (rejection: string, replayed = false): RegistrationOutcome => (
  * 기대값 변경(BUSINESS-PROFILE-001 BIZ-4 §8.4): ① 시험의 대역을 가맹점 검색(merchantSearch — 가맹점 0개 사업자를 못 찾음)에서 번호 조회로 바꿨다. 보내는 body·선택 뒤 흐름 단언은 그대로.
  */
 const lookupOf = (businessId: string, businessName = '데모 사업자', registrationStatus: 'DRAFT' | 'REGISTERED' = 'REGISTERED') => ({
-  items: [{ businessId, businessName, registrationNumber: '7781234567', registrationStatus }],
+  items: [{ businessId, businessName, registrationNumber: '7781234571', registrationStatus }],
 })
 
 /** 제출마다 다른 고정 submissionId(32 hex). */
@@ -135,7 +135,7 @@ describe('MerchantRegistrationScreen wizard (ADMIN-UI-MERCHANT-002 — ① 사�
 
     const picker = step('사업자 선택')
     await typeIn(picker, '사업자등록번호', BRN)
-    expect(within(picker).getByLabelText('사업자등록번호')).toHaveValue('778-12-34560')
+    expect(within(picker).getByLabelText('사업자등록번호')).toHaveValue('778-12-34566')
     await click(picker, '찾기')
     // 합친 번호 조회(정확 일치, POST 본문에만 — 숫자 10자리). 가맹점 검색은 쓰지 않는다(가맹점 0개 사업자도 찾는다 — D-BIZ-004).
     expect(api.lookupBusinessByRegistrationNumber).toHaveBeenCalledWith(BRN)
@@ -143,17 +143,17 @@ describe('MerchantRegistrationScreen wizard (ADMIN-UI-MERCHANT-002 — ① 사�
     const found = await within(picker).findByRole('list', { name: '찾은 사업자' })
     expect(within(found).getAllByRole('listitem')).toHaveLength(1)
     expect(found).toHaveTextContent('데모 사업자')
-    expect(found).toHaveTextContent('778-12-34567')
+    expect(found).toHaveTextContent('778-12-34571')
     expect(found).toHaveTextContent('등록 완료')
     expect(within(picker).getByLabelText('사업자등록번호')).toHaveValue('')
     expect(container.textContent).not.toMatch(/biz_/)
     expect(container.innerHTML).not.toContain(BRN)
-    expect(container.innerHTML).not.toContain('778-12-34560')
+    expect(container.innerHTML).not.toContain('778-12-34566')
 
     await user.click(within(found).getByRole('button', { name: '선택' }))
     expect(currentStep()).toBe('2. 가맹점·Site')
     expect(merchantBusinessText()).toContain('데모 사업자')
-    expect(merchantBusinessText()).toContain('778-12-34567')
+    expect(merchantBusinessText()).toContain('778-12-34571')
     expect(domOccurrences(container, 'biz_')).toEqual([])
     expect(storageIsEmpty()).toBe(true)
     // 리뷰 MINOR-3: 원문 번호는 번호 조회 요청에만 — 가맹점 등록 본문 등 다른 호출에 없다.
@@ -191,7 +191,7 @@ describe('MerchantRegistrationScreen wizard (ADMIN-UI-MERCHANT-002 — ① 사�
       const onOpenBusiness = vi.fn()
       const api = fakeApi({
         lookupBusinessByRegistrationNumber: vi.fn(async () => ({
-          items: [{ businessId: BIZ, businessName: '계약 없는 사업자', registrationNumber: '7781234567', registrationStatus: 'REGISTERED' as const, businessContractStatus: status }],
+          items: [{ businessId: BIZ, businessName: '계약 없는 사업자', registrationNumber: '7781234571', registrationStatus: 'REGISTERED' as const, businessContractStatus: status }],
         })),
       })
       const view = render(<MerchantRegistrationScreen api={api} onOpenLookup={vi.fn()} onOpenBusiness={onOpenBusiness} newSubmissionId={ids()} />)
@@ -208,7 +208,7 @@ describe('MerchantRegistrationScreen wizard (ADMIN-UI-MERCHANT-002 — ① 사�
     }
     const api = fakeApi({
       lookupBusinessByRegistrationNumber: vi.fn(async () => ({
-        items: [{ businessId: BIZ, businessName: '계약 있는 사업자', registrationNumber: '7781234567', registrationStatus: 'REGISTERED' as const, businessContractStatus: 'ACTIVE' as const }],
+        items: [{ businessId: BIZ, businessName: '계약 있는 사업자', registrationNumber: '7781234571', registrationStatus: 'REGISTERED' as const, businessContractStatus: 'ACTIVE' as const }],
       })),
     })
     render(<MerchantRegistrationScreen api={api} onOpenLookup={vi.fn()} newSubmissionId={ids()} />)
@@ -333,7 +333,7 @@ describe('MerchantRegistrationScreen wizard (ADMIN-UI-MERCHANT-002 — ① 사�
     // 리뷰 NIT-4: 가맹점은 가맹점 행과 Site 행(소유 가맹점)에 한 번씩 — MC-2부터 코드로(mer_ 0건).
     expect(within(done).getAllByText(CODE)).toHaveLength(2)
     expect(done.textContent).not.toContain('mer_')
-    expect(within(done).getByText('778-12-34567')).toBeInTheDocument()
+    expect(within(done).getByText('778-12-34571')).toBeInTheDocument()
     expect(within(done).getByText('데모 사업자')).toBeInTheDocument()
     expect(within(done).getByText('데모 가맹점')).toBeInTheDocument()
     expect(within(done).getByText('demo-shop2.paycore.test')).toBeInTheDocument()
@@ -961,7 +961,7 @@ describe('App wiring (MERCHANT-OPS-002 §5.1 + BUSINESS-PROFILE-001 §8.1 — �
   const BIZ2 = id('biz', 8)
   const detailFor = (businessId: string) =>
     businessId === BIZ2
-      ? { ...individualRegisteredDetail(8, '두번째 사업자'), business: { ...individualRegisteredDetail(8, '두번째 사업자').business, businessId: BIZ2, registrationNumber: '1234567890' } }
+      ? { ...individualRegisteredDetail(8, '두번째 사업자'), business: { ...individualRegisteredDetail(8, '두번째 사업자').business, businessId: BIZ2, registrationNumber: '1234567891' } }
       : { ...individualRegisteredDetail(7, '데모 사업자'), business: { ...individualRegisteredDetail(7, '데모 사업자').business, businessId } }
   function signedInWithApi(roles: string[], overrides: Parameters<typeof fakeApi>[0] = {}) {
     const api = fakeApi({
@@ -1058,7 +1058,7 @@ describe('App wiring (MERCHANT-OPS-002 §5.1 + BUSINESS-PROFILE-001 §8.1 — �
     expect(screen.getByRole('tab', { name: '가맹점' })).toHaveAttribute('aria-selected', 'true')
     expect(currentStep()).toBe('2. 가맹점·Site')
     expect(merchantBusinessText()).toContain('데모 사업자')
-    expect(merchantBusinessText()).toContain('778-12-34567')
+    expect(merchantBusinessText()).toContain('778-12-34571')
     expect(domOccurrences(view.container, 'biz_')).toEqual([])
     await typeMerchant(step('가맹점'), '데모 가맹점')
     await click(step('가맹점'), '가맹점 등록')
@@ -1109,7 +1109,7 @@ describe('App wiring (MERCHANT-OPS-002 §5.1 + BUSINESS-PROFILE-001 §8.1 — �
   /** 사업자 등록 탭에서 두 번째 사업자(B)를 등록하고 그 상세로 간다. */
   async function registerSecondBusiness() {
     await openTab('사업자 등록')
-    await registerBusinessOnScreen('1234567890', '두번째 사업자')
+    await registerBusinessOnScreen('1234567891', '두번째 사업자')
     expect(await detailRegion()).toHaveTextContent('두번째 사업자')
   }
 
@@ -1216,7 +1216,7 @@ describe('App wiring (MERCHANT-OPS-002 §5.1 + BUSINESS-PROFILE-001 §8.1 — �
   it('review m-3: "가맹점 조회에서 보기" opens the 가맹점 조회 tab on the created merchant detail (existing detail path, once)', async () => {
     const detail: MerchantDetail = {
       merchant: { merchantId: MER, merchantCode: codeOf(MER), name: '데모 가맹점', lifecycle: 'ACTIVE', entitlementRevision: 1, createdAt: '2026-10-01T00:00:00.000Z' },
-      business: { businessId: BIZ, name: '데모 사업자', registrationNumber: '7781234567', lifecycle: 'ACTIVE' },
+      business: { businessId: BIZ, name: '데모 사업자', registrationNumber: '7781234571', lifecycle: 'ACTIVE' },
       sites: [], contracts: [], accounts: [], limits: [], propagation: null,
     }
     const { api } = signedInWithApi(['OPERATOR'], {
@@ -1351,14 +1351,14 @@ describe('App wiring (MERCHANT-OPS-002 §5.1 + BUSINESS-PROFILE-001 §8.1 — �
     // 기대값 변경(MERCHANT-IA-001 B5b — 사용자 결정 D-ADMIN-UI-011 ①): 번호는 1단계에서 확인하고 2단계에서는 읽기 전용(화면 자체 상태). 화면을 바꾸면 번호(입력 중·확인한 것 모두)는
     // 남지 않아 1단계부터 다시 확인하고, 다른 입력(상호)은 남는다 — 단언의 뜻 그대로.
     await typeIn(page(), '사업자등록번호', BRN)
-    expect(screen.getByLabelText('사업자등록번호')).toHaveValue('778-12-34560')
+    expect(screen.getByLabelText('사업자등록번호')).toHaveValue('778-12-34566')
     await openTab('가맹점 조회')
     await openTab('사업자 등록')
     expect(screen.getByLabelText('사업자등록번호')).toHaveValue('')
     await typeIn(page(), '사업자등록번호', BRN)
     await user.click(screen.getByRole('button', { name: '등록 여부 확인' }))
     await typeIn(await screen.findByRole('region', { name: '사업자 기본' }), '상호', '데모 사업자')
-    expect(screen.getByRole('group', { name: '사업자등록번호' })).toHaveTextContent('778-12-34560')
+    expect(screen.getByRole('group', { name: '사업자등록번호' })).toHaveTextContent('778-12-34566')
 
     await openTab('가맹점 조회')
     await openTab('사업자 등록')
@@ -1675,27 +1675,27 @@ describe('App wiring (MERCHANT-OPS-002 §5.1 + BUSINESS-PROFILE-001 §8.1 — �
       const clean = () => {
         expect(domOccurrences(container, 'biz_')).toEqual([])
         expect(domOccurrences(container, BRN)).toEqual([])
-        expect(domOccurrences(container, '778-12-34560')).toEqual([])
+        expect(domOccurrences(container, '778-12-34566')).toEqual([])
       }
       clean()
       await typeIn(step('사업자 선택'), '사업자등록번호', BRN)
       await click(step('사업자 선택'), '찾기')
       const found = await within(step('사업자 선택')).findByRole('list', { name: '찾은 사업자' })
-      expect(found).toHaveTextContent('데모 사업자 · 778-12-34567')
+      expect(found).toHaveTextContent('데모 사업자 · 778-12-34571')
       clean()
       await user.click(within(found).getByRole('button', { name: '선택' }))
-      expect(merchantBusinessText()).toContain('데모 사업자 · 778-12-34567')
+      expect(merchantBusinessText()).toContain('데모 사업자 · 778-12-34571')
       clean()
       await typeMerchant(step('가맹점'), '데모 가맹점')
       await typeIn(step('Site'), '채널 식별값', 'demo-shop2.paycore.test')
       await next()
       await screen.findByRole('region', { name: '계약 초안' })
-      expect(partyText()).toContain('데모 사업자 · 778-12-34567')
+      expect(partyText()).toContain('데모 사업자 · 778-12-34571')
       clean()
       await typeIn(step('계약 초안'), '시작일', '2026-11-09')
       await next()
       await screen.findByRole('region', { name: '등록 결과' })
-      expect(step('등록 결과')).toHaveTextContent('데모 사업자 · 778-12-34567')
+      expect(step('등록 결과')).toHaveTextContent('데모 사업자 · 778-12-34571')
       clean()
       // 내부 키는 본문에만.
       expect(api.registerMerchant).toHaveBeenCalledWith(expect.objectContaining({ businessId: BIZ }))

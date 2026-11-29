@@ -48,7 +48,7 @@ class LegacyBusinessRouteRemovedHttpSpec(
             val operator = ready.withoutRoles().also { path.grant(it.account.id, AdminRole.OPERATOR) }
             val client = AdminHttpClient(mockMvc).also { it.login(operator.loginName, operator.password, operator.secret).status shouldBe 200 }
             val before = StubMasterOpsServer.received.size
-            val body = AdminHttpClient.json("submissionId" to "%032x".format(System.nanoTime()), "registrationNumber" to "7781234560", "displayName" to "옛 경로")
+            val body = AdminHttpClient.json("submissionId" to "%032x".format(System.nanoTime()), "registrationNumber" to "7781234566", "displayName" to "옛 경로")
             client.perform(post(legacy).contentType(MediaType.APPLICATION_JSON).content(body), true).status shouldBe 404
             StubMasterOpsServer.received.size shouldBe before
             AdminDbAccounts.root(container).use {

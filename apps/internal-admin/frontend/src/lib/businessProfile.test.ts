@@ -63,8 +63,8 @@ describe('content / validation / field keys', () => {
   it('validateForm: DRAFT minimum (D-BIZ-002) and REGISTERED requirements; format errors short-circuit the aggregate rules (E-10 ①)', () => {
     expect(validateForm(compactForm(EMPTY_FORM), '', 'DRAFT').map((e) => `${e.path}:${e.code}`)).toEqual(['businessType:REQUIRED', 'displayName:REQUIRED', 'registrationNumber:REQUIRED'])
     const minimal = compactForm({ ...EMPTY_FORM, businessType: 'CORPORATION', displayName: '법인' })
-    expect(validateForm(minimal, '7781234560', 'DRAFT')).toEqual([])
-    expect(validateForm(minimal, '7781234560', 'REGISTERED').map((e) => `${e.path}:${e.code}`)).toEqual([
+    expect(validateForm(minimal, '7781234566', 'DRAFT')).toEqual([])
+    expect(validateForm(minimal, '7781234566', 'REGISTERED').map((e) => `${e.path}:${e.code}`)).toEqual([
       'addresses:REQUIRED', 'categories:BUSINESS_TYPE_ITEM_REQUIRED', 'contacts:REQUIRED', 'registration.corporateRegistrationNumber:REQUIRED', 'registration.openingDate:REQUIRED',
       'registration.phoneNumber:REQUIRED', 'representatives:REQUIRED',
     ])
@@ -72,7 +72,7 @@ describe('content / validation / field keys', () => {
     expect(validateForm(bad, '77812', 'DRAFT').map((e) => `${e.path}:${e.code}`)).toEqual([
       'displayName:FORMAT', 'registration.openingDate:FORMAT', 'registration.phoneNumber:FORMAT', 'registrationNumber:FORMAT',
     ])
-    expect(validateForm({ ...bad, displayName: '상호', phoneNumber: '', openingDate: '' }, '7781234560', 'DRAFT').map((e) => `${e.path}:${e.code}`)).toEqual(['representatives:SOLE_WITH_OTHERS'])
+    expect(validateForm({ ...bad, displayName: '상호', phoneNumber: '', openingDate: '' }, '7781234566', 'DRAFT').map((e) => `${e.path}:${e.code}`)).toEqual(['representatives:SOLE_WITH_OTHERS'])
   })
   it('fieldKeyOf maps categories[i] / addresses[i] to the screen rows', () => {
     const form = compactForm({ ...EMPTY_FORM, businessTypes: ['A', 'B'], businessItems: ['C'], registeredAddress: { postalCode: '1', baseAddress: '', detailAddress: '' }, actualDifferent: true, actualAddress: { postalCode: '2', baseAddress: '', detailAddress: '' } })

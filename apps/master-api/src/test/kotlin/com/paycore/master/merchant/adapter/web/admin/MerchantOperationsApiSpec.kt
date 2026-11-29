@@ -565,7 +565,7 @@ class MerchantOperationsApiSpec(
         }
 
         Then("use-case failures map to 503 codes (same key again); an unexpected exception's message (possibly bind values) is never logged") {
-            val canary = "9988776655"
+            val canary = "9988776659"
             fun failing(e: RuntimeException) = object : MerchantOnboardingUseCase {
                 override fun registerMerchant(command: RegisterMerchantCommand): AdminCommandResult = throw e
                 override fun registerMerchantSite(command: RegisterMerchantSiteCommand): AdminCommandResult = throw e

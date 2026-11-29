@@ -26,7 +26,7 @@ const SAMPLE_MENUS = ['원천사·기준정보', '정산·지급', '리스크 �
 const MER = 'mer_00000000000000000000000001'
 const BIZ = 'biz_00000000000000000000000001'
 const item: MerchantListItem = {
-  merchantId: MER, merchantCode: 'shop000001', merchantName: '데모 가맹점', businessId: BIZ, businessName: '데모 사업자', registrationNumber: '1234567890', lifecycle: 'ACTIVE',
+  merchantId: MER, merchantCode: 'shop000001', merchantName: '데모 가맹점', businessId: BIZ, businessName: '데모 사업자', registrationNumber: '1234567891', lifecycle: 'ACTIVE',
   entitlementRevision: 4, midCount: 2, createdAt: '2026-10-01T00:00:00.000Z',
 }
 

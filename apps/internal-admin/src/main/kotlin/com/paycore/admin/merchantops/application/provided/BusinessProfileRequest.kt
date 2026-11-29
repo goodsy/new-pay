@@ -27,6 +27,9 @@ sealed interface BusinessProfileRequest {
         override val operation: BusinessProfileOperation get() = BusinessProfileOperation.CREATE
 
         override fun toString(): String = "BusinessProfileRequest.Create(status=$registrationStatus, ***)"
+
+        /** BIZ-GUIDE-ALIGN-001 §3.1: 번호만 바꾼 사본(ADMIN 입구 정규화 — 그 밖 값은 그대로). */
+        fun withRegistrationNumber(number: String): Create = Create(submissionId, registrationStatus, number, content, salesManager)
     }
 
     /** 수정·등록 완료 — 대상 [businessId]는 경로, [version]은 상세의 기대값(JSON 정수 ≥ 0), [reason]은 변경 사유(선택 — 중요정보 변경이면 MASTER가 필수로 판정). */

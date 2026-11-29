@@ -237,7 +237,7 @@ class BusinessProfileChangeSpec : BehaviorSpec({
         }
 
         Then("Business.toString shows the masked registration number only") {
-            BusinessFixtures.individualRegistered(BusinessRegistrationNumber(BusinessFixtures.CANARY_NUMBER)).business.toString() shouldNotContain "9024865"
+            BusinessFixtures.individualRegistered(BusinessRegistrationNumber(BusinessFixtures.CANARY_NUMBER)).business.toString() shouldNotContain "9024863"
         }
     }
 })

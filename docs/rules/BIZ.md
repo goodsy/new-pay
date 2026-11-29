@@ -3,7 +3,7 @@
 - 작성: 2026-11-25, RULE-GOV-001 2단계 추출(문서만 — 코드·DECISIONS·questions·명세 변경 없음). 사용자 확인 전 초안이며, `확정` 표시는 "근거 결정이 사용자 답(또는 baseline 확정 문서)"이라는 뜻이다.
 - 형식: `docs/rules/README.md`. 원천: `docs/DECISIONS.md`(D-MD·MS·MS2·MOPS·MCODE·BIZ·BIZLOOKUP·FLOW·ADMIN-UI 업무 의미 부분·PII-001), `harness/questions.json`, baseline(도메인구조-Seed-MID-Site 확정본 = "구조", 초기-확정사항 = "초기", 사업자관리 정책서 PC-BIZ-POL-001 = "POL", 개발지침서 PC-BIZ-DEV-001 = "DEV"), 명세, `apps/master-api`·`apps/internal-admin`·`apps/payment-api` 시험.
 - 검증 열: `시험파일::시험 요약`. 파일 위치는 각 앱 `src/test`(화면 시험은 `apps/internal-admin/frontend/src`). (M)=master-api, (A)=internal-admin, (P)=payment-api, (F)=frontend. 같은 이름 파일이 두 앱에 있으면 표시.
-- 번호(BIZ-CRIT-APPROVAL-001 S5 반영, 2026-11-29): 최대 사용 BR-BIZ-400(373~400 = BIZ-CRIT-APPROVAL-001 §14). **348~372는 SITE-CHANNEL-POL-001 예약**(대장 미반영 — 다른 작업이 쓰지 않음). ADMIN-BIZ-UI-FB-001 B3 반영(2026-11-29): BR-BIZ-401·402·406·408~413(§15). **401~426은 ADMIN-BIZ-UI-FB-001 B3·B4 명세 몫 — B4 반영(2026-11-29): BR-BIZ-403~405·407·414~426(§16). 다음 사용 ID: BR-BIZ-427.**
+- 번호(BIZ-CRIT-APPROVAL-001 S5 반영, 2026-11-29): 최대 사용 BR-BIZ-400(373~400 = BIZ-CRIT-APPROVAL-001 §14). **348~372는 SITE-CHANNEL-POL-001 예약**(대장 미반영 — 다른 작업이 쓰지 않음). ADMIN-BIZ-UI-FB-001 B3 반영(2026-11-29): BR-BIZ-401·402·406·408~413(§15). **401~426은 ADMIN-BIZ-UI-FB-001 B3·B4 명세 몫 — B4 반영(2026-11-29): BR-BIZ-403~405·407·414~426(§16).** **427~455는 BIZ-GUIDE-ALIGN-001 명세 몫 — S1 반영(2026-11-30): BR-BIZ-427~431·439~443·455(§17), 432~438·444~454는 S2·S3(·S4) 때. 다음 사용 ID(다른 작업): BR-BIZ-456.**
 - 결제 허용 판정(§9)은 PAYMENT가 판정하지만 입력 조건이 D-MD/D-MS 결정이라 여기에 둔다. PAY 대장과 중복 정리는 진단 (b)-7 참고.
 
 ## 0. 용어 (사업자)
@@ -11,7 +11,7 @@
 사업자 기능의 정식 용어. 형식 `**용어**: 정의. _Avoid_: 피할 말` — 정의에 구현 세부는 넣지 않는다. 근거는 결정 ID. 화면 문구가 아직 이 용어와 다른 곳은 GOV-BIZ-001·SKILL-PILOT-001 후속 구현 대상이다.
 
 - **사업자**: PayCore에 등록된 개인·법인 사업자. 여러 가맹점을 가질 수 있다. _Avoid_: 사업 주체, 회사, 법인(개인사업자 포함), 가맹점. — D-GOV-008 ⑨
-- **사업자등록번호**: 국세청이 부여한 숫자 10자리 번호. `000-00-00000` 모양은 관리자 화면 표시일 뿐이다(유일·불변·식별자 미사용은 BR-BIZ-003·004·034). _Avoid_: 사업자번호, 등록번호, 사업자 ID. — D-MD-008, D-BIZ-005·007, D-PII-001
+- **사업자등록번호**: 국세청이 부여한 숫자 10자리 번호. `000-00-00000` 모양은 관리자 화면 표시일 뿐이다(유일·불변·식별자 미사용은 BR-BIZ-003·004·034). 검증번호(체크섬)가 맞는 번호만 새로 받는다 — 진위확인이 아니다(BR-BIZ-429). _Avoid_: 사업자번호, 등록번호, 사업자 ID. — D-MD-008, D-BIZ-005·007, D-PII-001, D-GOV-030 ⑩
 - **사업자 키**: 시스템 내부 식별자(화면 노출 규칙은 BR-BIZ-034). _Avoid_: 사업자 ID(화면). — D-ADMIN-UI-004 ③
 - **상호**: 사업자등록증에 적힌 사업자 이름. _Avoid_: 사업자명, 회사명, 가맹점 이름. — D-BIZ-002
 - **사업체 구분**: 개인사업자인지 법인사업자인지. _Avoid_: 사업자 유형, 업태. — D-BIZ-002
@@ -47,14 +47,14 @@
 | ID | 규칙 | 상태 | 출처 | 근거 | 적용 명세 | 검증 |
 |---|---|---|---|---|---|---|
 | BR-BIZ-001 | 하나의 Business는 여러 Merchant를 가질 수 있고, 같은 사업자의 모든 브랜드를 한 Merchant로 강제하지 않는다 | 확정 | 기준 | 초기 §가맹점·계약·MID | docs/repository/MASTER-DOMAIN-001-MASTER-DOMAIN.md §2.2 Business | MerchantOperationsApiSpec(M)::B1 등록 단계별 SUCCEEDED(같은 사업자에 가맹점 추가) — 직접 단언 없음 |
-| BR-BIZ-002 | 사업자등록번호는 ASCII 숫자 10자리만 받고 하이픈·전각 등 다른 표기는 정규화 없이 거절한다 | 확정 | 사용자 | D-MD-008, POL §5 | MASTER-DOMAIN-001 §2.2, BUSINESS-PROFILE-001 §4.2 | MasterValuesSpec(M)::10자리 숫자만, 하이픈·전각 거절 |
+| BR-BIZ-002 | 사업자등록번호는 ASCII 숫자 10자리만 받고 하이픈·전각 등 다른 표기는 정규화 없이 거절한다 [부분 대체: ADMIN 입구는 BR-BIZ-427·439(D-GOV-030 ⑨) — MASTER 경계의 '정규화 없이 거절'은 유지] | 확정 | 사용자 | D-MD-008, POL §5, D-GOV-030 ⑨ | MASTER-DOMAIN-001 §2.2, BUSINESS-PROFILE-001 §4.2, BIZ-GUIDE-ALIGN-001 §3.1 | MasterValuesSpec(M)::10자리 숫자만, 하이픈·전각 거절; BusinessRegistrationNumberChecksumSpec(M)::새 입력 판정 형식 먼저(하이픈 FORMAT); RegistrationNumberInputSpec(A)::T1-05 하이픈·공백·탭만 제거, 그 밖 표기 형식 오류 |
 | BR-BIZ-003 | 사업자등록번호당 Business는 하나이며(UNIQUE), 동시 요청에서도 DB 제약으로 하나만 커밋되고 나머지는 중복 거절(기존 Business 참조)이 된다 | 확정 | 사용자 | D-MD-008, POL POL-001, DEV §6 | BUSINESS-PROFILE-001 §5, §6.7 | BusinessProfileConcurrencySpec(M)::n 연결 중 1건 SUCCEEDED 나머지 DUPLICATE; MerchantOperationsConcurrencySpec(M)::같은 번호 다른 키 1건만 |
 | BR-BIZ-004 | 사업자등록번호는 저장 후 변경할 수 없다(DRAFT 오입력 포함, 정정·해제 정책은 TBD-04·05 결정 전까지 기능 없음) | 확정 | 사용자 | D-BIZ-005, POL POL-004·TBD-04, D-GOV-016 ③ | BUSINESS-PROFILE-001 §3.3, §4.5 | BusinessHttpSpec(A)::수정 본문의 registrationNumber는 400 |
 | BR-BIZ-005 | Business 식별자와 사업자등록번호를 같은 것으로 취급하지 않으며, 1차는 Business 1건에 등록정보 1건만 만든다 | 확정 | 기준 | POL §1-3·§3 | BUSINESS-PROFILE-001 §3.3 TBD-03 | BusinessSchemaSpec(M)::registration 표 사업자당 1행 |
 | BR-BIZ-006 | 법인등록번호 일치만으로 사업자를 자동 연결·병합하지 않는다(본점·지점 판정은 후속) | 확정 | 기준 | POL §1-4, TBD-01 | BUSINESS-PROFILE-001 §3.3 | 없음 |
 | BR-BIZ-007 | 사업자 생명주기(ACTIVE/TERMINATED, 종료 비가역)와 등록 상태(DRAFT/REGISTERED/INACTIVE)는 별도 축이다 | 확정 | 사용자 | D-BIZ-001, D-MD-006 | BUSINESS-PROFILE-001 §4.4 | BusinessProfileChangeSpec(M)::생성 시 두 상태 축·version 0 |
 | BR-BIZ-008 | REGISTERED는 내부 기본정보 등록 완료일 뿐 진위확인·AML/KYB·계약 승인이 아니다 | 확정 | 사용자 | D-BIZ-001, POL §4 | BUSINESS-PROFILE-001 §3.3 TBD-02 | 없음(화면 문구 시험만 — 업무 단언 아님) |
-| BR-BIZ-009 | DRAFT 최초 생성의 최소 입력은 사업체 구분(개인/법인)·사업자등록번호·상호이고, 그 밖 항목은 선택이되 입력된 값의 형식은 검사한다 | 확정 | 사용자 | D-BIZ-002, POL §4·§5 | BUSINESS-PROFILE-001 §4.3 | BusinessProfileRulesSpec(M)::TC-04 DRAFT 최소 3항목, 빠지면 REQUIRED |
+| BR-BIZ-009 | DRAFT 최초 생성의 최소 입력은 사업체 구분(개인/법인)·사업자등록번호·상호이고, 그 밖 항목은 선택이되 입력된 값의 형식은 검사한다 | 확정 | 사용자 | D-BIZ-002, POL §4·§5 | BUSINESS-PROFILE-001 §4.3 | BusinessProfileRulesSpec(M)::TC-04 DRAFT 최소 3항목, 빠지면 REQUIRED; BusinessProfileRequestParserSpec(M)::T1-03 DRAFT·REGISTERED 생성 체크섬 불일치 FORMAT; BusinessProfileServiceSpec(A)::T1-07 DRAFT 생성도 같은 검사 |
 | BR-BIZ-010 | REGISTERED는 POL §5 필수 항목(구분·상호·번호·개업일·업태·종목 각 1개 이상·사업장 주소·사업체 연락처·현재 대표자 1명 이상·사업자 담당자 1명(BR-BIZ-403·414 — 옛 '등록 담당자 1명 이상' 대체), 새 등록 완료는 영업 담당자(BR-BIZ-407))을 모두 충족해야 하며, REGISTERED 수정도 필수값을 지우면 거절한다 | 확정 | 기준 | POL §5·POL-003, DEV §4 | BUSINESS-PROFILE-001 §4.3·§4.4 | BusinessProfileRulesSpec(M)::TC-05·TC-09·TC-11 필수 누락; BusinessProfileApiSpec(M)::REGISTERED 수정에서 대표 담당자 제거 400 |
 | BR-BIZ-011 | 법인 사업자는 REGISTERED에 법인등록번호(13자리 숫자)가 필수다 | 확정 | 기준 | POL §5, §9-1 | BUSINESS-PROFILE-001 §4.2·§4.3 | BusinessProfileRulesSpec(M)::TC-03 법인 REGISTERED 법인등록번호 필요 |
 | BR-BIZ-012 | 1차 사업자 대상은 국내 개인·법인사업자이며 등록국가는 KR만 허용한다 | 확정 | 기준 | POL §1-6, §5, TBD-10 | BUSINESS-PROFILE-001 §3.3 | BusinessProfileRulesSpec(M)::country KR only |
@@ -86,7 +86,7 @@
 | BR-BIZ-034 | 사업자등록번호를 식별자로 쓰지 않는다 — 조회 응답에 내부 사업자 키를 주되 화면에는 표시하지 않고, 원문 번호는 조회 요청에서만 1회 보내며 URL·브라우저 저장소에 두지 않는다 | 확정 | 사용자 | D-BIZLOOKUP-001, D-MCODE-003 ② | MERCHANT-BIZ-LOOKUP-001, BRN-UNMASK-001 §3 | BusinessQueryServiceSpec(A)::조회 문서에 businessId·registrationStatus; MerchantsScreen.test.tsx(F)::MC-2b DOM에 biz_ 없음; BusinessProfileFormScreen.iaB5b.test.tsx(F)::DOM·URL·저장소에 원문 없음 |
 | BR-BIZ-035 | 사업자등록번호 정확 일치 검색(가맹점 검색·사업자 번호 조회)은 OPERATOR·APPROVER만 할 수 있다(VIEWER·SECURITY_ADMIN·UNMASK 단독 제외) | 확정 | 사용자 | D-MOPS-003(Q-MOPS-05), D-BIZ-006 ① | MERCHANT-OPS-001 §5.3, BUSINESS-PROFILE-001 §7 | MerchantLookupServiceSpec(A)::VIEWER·SECURITY_ADMIN 금지·감사; BusinessQueryServiceSpec(A)::VIEWER·SECURITY_ADMIN·UNMASK 403 |
 | BR-BIZ-036 | 사업자등록번호 검색·조회는 찾음/못 찾음·형식 오류·권한 거절·한도 초과를 포함한 모든 시도를 감사한다(평문 없음 — 마스킹 값·결과 수·찾으면 대상 businessId) | 확정 | 사용자 | D-MOPS-003(Q-MOPS-06·07) | MERCHANT-OPS-001 §5.2·§5.4 | MerchantLookupServiceSpec(A)::찾음·못 찾음·INVALID·UNAVAILABLE·RATE_LIMITED 감사; MerchantLookupHttpSpec(A)::VIEWER 형식 오류도 FORBIDDEN 감사 |
-| BR-BIZ-037 | 번호 검색은 oracle로 다룬다 — 찾음/못 찾음 같은 응답 모양, 호출 전 형식 검사, 오류·로그에 값 없음, 속도 제한 | 확정 | 사용자 | D-MOPS-003 | MERCHANT-OPS-001 §5.5 | MerchantOpsApiSpec(M)::찾음·못 찾음 같은 모양; BusinessReaderSpec(M)::번호 조회 0/1건 같은 모양 |
+| BR-BIZ-037 | 번호 검색은 oracle로 다룬다 — 찾음/못 찾음 같은 응답 모양, 호출 전 형식 검사, 오류·로그에 값 없음, 속도 제한 [형식 = ADMIN 정규화 뒤 10자리 + (Q-GUIDE-14 답 범위의) 검증번호 — BR-BIZ-427·430, BIZ-GUIDE-ALIGN-001 §3.3] | 확정 | 사용자 | D-MOPS-003, D-GOV-030 ⑨⑩ | MERCHANT-OPS-001 §5.5, BIZ-GUIDE-ALIGN-001 §3.1·§3.3 | MerchantOpsApiSpec(M)::찾음·못 찾음 같은 모양; BusinessReaderSpec(M)::번호 조회 0/1건 같은 모양 |
 | BR-BIZ-038 | 번호 검색·사업자 번호 조회·사업자 등록(중복 결과 포함)은 하나의 공유 횟수 제한 버킷을 쓴다 | 확정 | 사용자 | D-MOPS-006 ④, D-BIZ-003, D-BIZ-007 | BUSINESS-PROFILE-001 §7.3, MERCHANT-OPS-002 C-13 | BusinessQueryServiceSpec(A)::C-3 공유 버킷 — 조회·가맹점 번호 검색·사업자 등록이 같은 버킷 |
 | BR-BIZ-039 | 번호 검색 요청 본문 크기 상한(16 KiB)을 넘으면 해석 없이 거절하고 감사하지 않는다 | Demo값 | 사용자 | D-MOPS-003(Q-MOPS-08) | MERCHANT-OPS-001 §5.2 | MerchantLookupHttpSpec(A)::16 KiB 초과 413, 감사 없음 |
 | BR-BIZ-040 | 가맹점·사업자 상세 열람은 매번 감사하고(MERCHANT_VIEWED·BUSINESS_VIEWED, 감사 실패 시 결과 미반환), 목록·변경 이력 조회는 원문 번호가 보여도 감사하지 않는다 **[부분 대체: 사업자 목록은 BR-BIZ-402·408(D-GOV-028 ①·D-GOV-029 ③ — ADMIN-BIZ-UI-FB-001 B3). 상세 감사·가맹점 목록·변경 이력 '감사 없음'은 유지]** | 확정 | 사용자 | D-MOPS-002, D-BIZ-006 ②, D-PII-001 ② | MERCHANT-OPS-001 §5.1, BUSINESS-PROFILE-001 §7.4 | MerchantLookupServiceSpec(A)::FOUND·NOT_FOUND MERCHANT_VIEWED, 감사 실패 시 미반환; BusinessQueryServiceSpec(A)::BUSINESS_VIEWED 반환 전, 이력 감사 없음(사업자 목록 감사는 BR-BIZ-402) |
@@ -423,6 +423,25 @@ ADMIN-BIZ-UI-FB-001 B3·B4 명세 rev 0.3a §8.1(확정 행 — 사용자 결정
 | BR-BIZ-425 | 영업 담당자 변경 이력은 화면에 계정 키 대신 운영자 표시명으로 보인다 | 제안 | 적용 | [구현 관례] §4.8 | ADMIN-BIZ-UI-FB-001 B4 §4.8 | BusinessShapeGoldenSpec(A)::T4-18 전용 변형만(임의 문자열·다른 system:* 거부); BusinessInternalManagersSpec(A)::T4-18 투영 뒤 adm_·admin: 0건·조회 실패 name null·다른 행 actorRef 현행; BusinessesScreen.salesManager.test.tsx(F)::이력 '영업 담당자: 없음 → 이름' |
 | BR-BIZ-426 | Demo seed가 만드는 등록 완료 사업자의 영업 담당자는 `system:demo-seed`('Demo seed' 표시)이고, 이 값은 Demo seed 경로만 쓸 수 있으며 관리 채널은 거부한다 | 제안 | 적용 | [구현 관례] Coordinator 결정(가역 — Demo fixture, D-GOV-023 ① 선례) §4.11 | ADMIN-BIZ-UI-FB-001 B4 §4.11 | BusinessDemoSeedSpec(M)::T4-20 seed 배정·required=1; BusinessSalesManagerRequestParserSpec(M)::T4-20 system:demo-seed 400 FORMAT; BusinessShapeGoldenSpec(A)::managerRef system:demo-seed만 통과; BusinessInternalManagersSpec(A)::DEMO_SEED 투영; BusinessesScreen.salesManager.test.tsx(F)::'Demo seed' 표시 |
 
+## 17. 사업자등록번호 정규화·검증번호(BIZ-GUIDE-ALIGN-001 S1)
+
+BIZ-GUIDE-ALIGN-001 명세 rev 0.2a §11.1(확정 행 — 사용자 결정 원문, D-GOV-030 ⑨⑩)·§11.2(제안 행 — Coordinator 해석·구현 관례, D-GOV-005 ④ 일괄 확인 대상) 중 **S1 범위 행**을 옮겼다. 규칙·상태·출처·근거 열은 명세 표 원문 그대로다.
+번호 조회·가맹점 번호 검색의 검증번호 적용(BR-BIZ-430 적용 범위)은 **Q-GUIDE-14 답 전**이라 아직 형식만 본다(S1-3b — 검증 열 `없음`).
+
+| ID | 규칙 | 상태 | 출처 | 근거 | 적용 명세 | 검증 |
+|---|---|---|---|---|---|---|
+| BR-BIZ-427 | 사업자등록번호는 ADMIN 입구에서 하이픈·공백을 제거한 뒤 숫자 10자리로 MASTER에 전달하며, MASTER는 계속 숫자 10자리만 받는다(등록·번호 조회·중요정보 변경) | 확정 | 사용자 | D-GOV-030 ⑨ | BIZ-GUIDE-ALIGN-001 §3.1 | BusinessQueryServiceSpec(A)::T1-06b·T1-08 세 경로 MASTER 인자·criteria·본문 = 정규화 10자리; BusinessProfileServiceSpec(A)::T1-06 하이픈 생성 본문 10자리; StoredChecksumInvalidBusinessApiSpec(M)::T1-03 하이픈 본문 FORMAT(MASTER 계약 불변) |
+| BR-BIZ-428 | 사업자등록번호의 감사·중복·멱등 지문은 정규화 값 기준이다 | 확정 | 사용자 | D-GOV-030 ⑨ | BIZ-GUIDE-ALIGN-001 §3.1 | BusinessQueryServiceSpec(A)::T1-06b FORBIDDEN·RATE_LIMITED·OK 감사 정규화 값 마스킹, 원 입력 0건; BusinessProfileServiceSpec(A)::T1-11 같은 submissionId 하이픈·무하이픈 → 같은 키·같은 본문; BusinessCommandFingerprintGoldenSpec(M)::지문 바이트 불변 |
+| BR-BIZ-429 | 새 임시저장·등록·중요정보 변경의 새 사업자등록번호는 체크섬이 맞지 않으면 거절하고, 이미 저장된 번호는 인정한다(기존 임시저장의 등록 완료 포함 예외). 체크섬은 진위 확인이 아니다 | 확정 | 사용자 | D-GOV-030 ⑩ | BIZ-GUIDE-ALIGN-001 §3.2 | BusinessRegistrationNumberChecksumSpec(M)::T1-02 생성 factory 결함·저장 행 수정·등록 완료·중요정보 제안/승인 실행 성공; StoredChecksumInvalidBusinessApiSpec(M)::T1-03 400 FORMAT·admin_request 0행, T1-04 저장된 무효 번호 DRAFT 등록 완료; BusinessProfileServiceSpec(A)::T1-07 FORMAT·brn=INVALID·버킷·MASTER 미사용; BusinessProfileFormScreen.test.tsx(F)::T1-14 검증번호 문구·조회 미호출 |
+| BR-BIZ-430 | 번호 조회는 체크섬 불일치를 호출 전 형식 오류로 거절한다 | 확정 | 사용자 | D-GOV-030 ⑩ (적용 범위 Q-GUIDE-14) | BIZ-GUIDE-ALIGN-001 §3.3 | 없음 — S1-3b(Q-GUIDE-14 답 뒤). 답 전 형식만: BusinessQueryServiceSpec(A)::Q-GUIDE-14 답 전 조회·검색 형식만 |
+| BR-BIZ-431 | Demo 시드·테스트의 사업자등록번호는 체크섬이 맞는 값으로 교체한다 | 확정 | 사용자 | D-GOV-030 ⑩ | BIZ-GUIDE-ALIGN-001 §3.6 | TestRegistrationNumbers(M)(A) 교체표·무작위 유효 번호 생성; BusinessRegistrationNumberChecksumSpec(M)::Demo seed `0000000000` 유효 |
+| BR-BIZ-439 | 정규화가 지우는 문자는 하이픈(U+002D)·공백(U+0020)·탭(U+0009)뿐이고(위치 무관), 전각 숫자·다른 대시·NBSP 등은 바꾸지 않아 형식 오류가 된다. 정규화 전 20자를 넘으면 형식 오류다 | 제안 | 적용 | [구현 관례] §3.1, BR-BIZ-002 취지 | BIZ-GUIDE-ALIGN-001 §3.1 | RegistrationNumberInputSpec(A)::T1-05 제거 문자·비변환 표기·21자 상한 |
+| BR-BIZ-440 | 체크섬은 새 번호를 받아들이는 곳(MASTER 생성 해석·생성 factory, ADMIN 사전 검사)에서만 판정하고, 저장 행 복원·수정·등록 완료·중요정보 변경 실행에는 적용하지 않는다. ADMIN 판정은 MASTER와 같은 벡터로 고정한다 | 제안 | 적용 | [해석] §3.2 | BIZ-GUIDE-ALIGN-001 §3.2 | BusinessRegistrationNumberChecksumSpec(M)::T1-01·T1-09 복제 벡터·SHA-256 상수; RegistrationNumberInputSpec(A)::T1-09 같은 상수; registrationNumber.test.ts(F)::T1-09 같은 상수 |
+| BR-BIZ-441 | 체크섬 불일치 오류는 기존 `registrationNumber` 형식 오류(FORMAT)로 돌려주고, 화면은 10자리 입력의 형식 오류를 '검증번호 불일치' 문구로 보인다 | 제안 | 적용 | [구현 관례] §3.4 | BIZ-GUIDE-ALIGN-001 §3.4 | BusinessProfileRequestParserSpec(M)::T1-03 FORMAT만; registrationNumber.test.ts(F)::문구 선택; BusinessProfileFormScreen.test.tsx(F)::T1-14 1단계·저장 400 FORMAT 문구 |
+| BR-BIZ-442 | 체크섬이 적용되는 경로(생성, Q-GUIDE-14 답 범위의 번호 조회)에서 불일치한 번호의 감사 detail은 역할 거절·한도 초과 행을 포함해 `brn=INVALID`이고, 그 밖 경로는 정규화 값의 마스킹이다. 모든 감사 행은 정규화 뒤 값으로 만든다 | 제안 | 적용 | [해석] §3.1·§3.4, BR-BIZ-032 | BIZ-GUIDE-ALIGN-001 §3.1·§3.4 | RegistrationNumberInputSpec(A)::maskedNumber 체크섬 적용 여부; BusinessQueryServiceSpec(A)::생성 체크섬 불일치 FORBIDDEN brn=INVALID |
+| BR-BIZ-443 | 사업자등록번호를 바꾸는 기능은 아직 없으므로(BR-BIZ-004) '중요정보 변경의 새 번호' 규칙은 번호 정정 기능(TBD-04·05)이 생길 때 그 경로에 적용한다 | 제안 | 적용 | [해석] §3.5 | BIZ-GUIDE-ALIGN-001 §3.5 | BusinessProfileServiceSpec(A)::T1-07 등록 완료 본문에 번호 없음(판정 없음) |
+| BR-BIZ-455 | 체크섬은 새 입력의 사전 검사에서만 쓰고, 저장된 번호를 읽는 곳(값 객체 생성·복원, 응답 모양 검사, 화면 표시·형식 판정)은 숫자 10자리 형식만 본다 | 제안 | 적용 | [해석] §3.2, BR-BIZ-429 '저장된 번호 인정' | BIZ-GUIDE-ALIGN-001 §3.2 | BusinessRegistrationNumberChecksumSpec(M)::생성자·errorOf 형식만; StoredChecksumInvalidBusinessApiSpec(M)::T1-17 상세·목록·번호 조회·가맹점 등록·가맹점 목록/번호 검색·중요정보 승인 실행; BusinessShapeGoldenSpec(A)::T1-17 저장된 무효 번호 모양 통과; registrationNumber.test.ts(F)::저장 번호 하이픈 표시 |
+
 ## 진단
 
 ### (a) 대체 사슬
@@ -447,7 +466,7 @@ ADMIN-BIZ-UI-FB-001 B3·B4 명세 rev 0.3a §8.1(확정 행 — 사용자 결정
 5. **D-BIZ-003 "마스킹 번호(앞 3자리)" 문구가 D-BIZ-007 후에도 DECISIONS 행에 그대로**: D-BIZ-007이 "응답 마스킹 번호의 화면·응답 부분을 변경"이라고만 적어, D-BIZ-003 행 자체에는 대체 표지가 없다(D-MOPS-006 ③처럼 굵은 대체 표기 없음). **→ 해소(BIZ-NORM-003): D-BIZ-003과 BR-BIZ-045~047 원천 옛 행(D-MOPS-003·D-MOPS-006 ③·D-ADMIN-UI-004 ⑦·D-MCODE-003 ②·D-BIZ-006 ②)에 `[변경: D-BIZ-007·D-PII-001 ① — …]` 역참조 추가(결정 문언 무변경 — GOV-BIZ-001 M-5, NP-06·PC-52)**
 6. **D-FLOW-001 ① "사업자 REGISTERED + 계약 완료" vs MERCHANT-FLOW-001 §4A.5 "최신 접수 건이 계약 완료"**: 사용자 문구에는 "최신"이 없다. 계약 완료 건이 있으면 새 접수를 막으므로(D-FLOW-004 ①) "해지 뒤 새 접수 진행 중"인 경우만 차이가 난다 — 그때 관문을 막는 것이 맞는지(해지된 이력이 있어도 새 건이 완료되기 전까지 막힘) 확인 필요. BR-BIZ-280 제안. **→ 해소(D-GOV-011 ①·D-GOV-013 ①·D-GOV-014 ①): '최신 접수 건' 기준 폐기, 관문은 사업자 계약 유효 상태(BR-BIZ-319·320). BR-BIZ-280 대체됨→BR-BIZ-319**
 7. **도메인 경계 중복**: §9(결제 허용 판정)·§8(한도·정책 Assignment)는 D-MD/D-MS/D-MS2 결정이라 BIZ에 두었지만 판정 소유자는 PAYMENT(PAY 대장), 요율·Snapshot(BR-BIZ-197)은 FIN. 3단계 종합 때 한 곳을 정본으로 정하고 다른 쪽은 참조만 두어야 한다.
-8. **BR-BIZ-002 근거 분류와 정규화 문언 불일치**(BIZ-NORM-003 리뷰 MINOR-2): BR-BIZ-002는 `확정`·`사용자`(근거 D-MD-008·POL §5)인데, D-MD-008 문언에는 정규화 내용이 없고("사업자번호 UNIQUE … 등록번호 노출 통제"), POL §5·DEV §6 제약 1은 "10자리 숫자 정규화"라고 적는다. "정규화 없이 거절"은 BUSINESS-PROFILE-001 X-14가 정한 처리다(외부 동작: 하이픈 입력 400). 행 상태는 바꾸지 않았다 — D-GOV-005 ④ 일괄 확인 후보(BASELINE-INDEX BI-BIZ-7).
+8. **BR-BIZ-002 근거 분류와 정규화 문언 불일치**(BIZ-NORM-003 리뷰 MINOR-2): BR-BIZ-002는 `확정`·`사용자`(근거 D-MD-008·POL §5)인데, D-MD-008 문언에는 정규화 내용이 없고("사업자번호 UNIQUE … 등록번호 노출 통제"), POL §5·DEV §6 제약 1은 "10자리 숫자 정규화"라고 적는다. "정규화 없이 거절"은 BUSINESS-PROFILE-001 X-14가 정한 처리다(외부 동작: 하이픈 입력 400). 행 상태는 바꾸지 않았다 — D-GOV-005 ④ 일괄 확인 후보(BASELINE-INDEX BI-BIZ-7). **→ 해소(D-GOV-030 ⑨ — BIZ-GUIDE-ALIGN-001 S1): ADMIN 입구에서 하이픈·공백 정규화(BR-BIZ-427·439), MASTER 경계는 숫자 10자리만(BR-BIZ-002 부분 대체 표기)**
 
 ### (c) 정책서·명세 본문이 현재 결정과 다른 곳
 

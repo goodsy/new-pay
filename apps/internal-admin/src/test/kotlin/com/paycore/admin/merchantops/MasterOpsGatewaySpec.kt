@@ -125,11 +125,11 @@ class MasterOpsGatewaySpec : BehaviorSpec({
             val id = merchantId()
             StubMasterOpsServer.reply(StubMasterOpsServer.SEARCH, StubMasterOpsServer.Reply(200, StubMasterOpsServer.directoryJson(id, "biz_" + id.removePrefix("mer_"))))
             val before = StubMasterOpsServer.requestsForPath(StubMasterOpsServer.SEARCH).size
-            gateway().search(MerchantSearchCriteria(registrationNumber = "1234567890", limit = 5)).shouldBeInstanceOf<MasterCallResult.Found>()
+            gateway().search(MerchantSearchCriteria(registrationNumber = "1234567891", limit = 5)).shouldBeInstanceOf<MasterCallResult.Found>()
             val req = StubMasterOpsServer.requestsForPath(StubMasterOpsServer.SEARCH).drop(before).single()
             listOf(req.method, req.query, req.signatureValid) shouldBe listOf("POST", null, true)
-            String(req.body, Charsets.UTF_8) shouldBe """{"registrationNumber":"1234567890","limit":5}"""
-            req.path shouldNotContain "1234567890"
+            String(req.body, Charsets.UTF_8) shouldBe """{"registrationNumber":"1234567891","limit":5}"""
+            req.path shouldNotContain "1234567891"
             StubMasterOpsServer.reply(StubMasterOpsServer.historyPath(id, 3), StubMasterOpsServer.Reply(200, StubMasterOpsServer.historyJson(id)))
             gateway().history(id, 3).shouldBeInstanceOf<MasterCallResult.Found>()
         }
@@ -156,7 +156,7 @@ class MasterOpsGatewaySpec : BehaviorSpec({
 
     Given("logs of the MASTER call (review MINOR-5 — non-exposure)") {
         Then("no signing key, signature header, v1 value or registration number appears in any log line or exception message; operation and class are logged") {
-            val number = "9081726354"
+            val number = "9081726357"
             val id = merchantId()
             StubMasterOpsServer.reply(StubMasterOpsServer.merchantPath(id), StubMasterOpsServer.Reply(200, StubMasterOpsServer.detailJson(id)))
             StubMasterOpsServer.reply(StubMasterOpsServer.SEARCH, StubMasterOpsServer.Reply(200, StubMasterOpsServer.EMPTY_DIRECTORY))

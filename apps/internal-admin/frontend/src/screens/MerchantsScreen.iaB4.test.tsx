@@ -31,7 +31,7 @@ const NOW = () => new Date('2026-11-11T03:00:00.000Z')
 const TAB_NAMES = ['개요', 'Site·계약', 'MID·개통', '한도', '변경 이력', '기술 정보']
 
 const listItem = (merchantId: string, name: string): MerchantListItem => ({
-  merchantId, merchantCode: codeOf(merchantId), merchantName: name, businessId: id('biz', 1), businessName: '데모 사업자', registrationNumber: '1234567890', lifecycle: 'ACTIVE',
+  merchantId, merchantCode: codeOf(merchantId), merchantName: name, businessId: id('biz', 1), businessName: '데모 사업자', registrationNumber: '1234567891', lifecycle: 'ACTIVE',
   entitlementRevision: 3, midCount: 2, createdAt: '2026-11-01T00:00:00.000Z',
 })
 type Account = MerchantDetail['accounts'][number]
@@ -47,7 +47,7 @@ const account = (mid: string, primarySite: string, patch: Partial<Account> = {})
 function detail(merchantId = MER1, patch: Partial<MerchantDetail> = {}): MerchantDetail {
   return {
     merchant: { merchantId, merchantCode: codeOf(merchantId), name: merchantId === MER1 ? '데모 가맹점' : '둘째 가맹점', lifecycle: 'ACTIVE', entitlementRevision: 3, createdAt: '2026-11-01T00:00:00.000Z' },
-    business: { businessId: id('biz', 1), name: '데모 사업자', registrationNumber: '1234567890', lifecycle: 'ACTIVE' },
+    business: { businessId: id('biz', 1), name: '데모 사업자', registrationNumber: '1234567891', lifecycle: 'ACTIVE' },
     sites: [
       { merchantSiteId: SITE1, channelType: 'WEB', channelIdentifier: 'one.example.test', lifecycle: 'ACTIVE', review: null, registeredBy: 'admin:adm_SR' },
       { merchantSiteId: SITE2, channelType: 'WEB', channelIdentifier: 'two.example.test', lifecycle: 'ACTIVE', review: null, registeredBy: 'admin:adm_SR' },

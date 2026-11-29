@@ -117,7 +117,7 @@ object BusinessProfileRequestParser {
         }
         if (target == BusinessRegistrationStatus.DRAFT && root.has(SALES_MANAGER)) throw Malformed()
         val request = request(root)
-        val number = v.value("registrationNumber", text(root, "registrationNumber"), BusinessRegistrationNumber::errorOf, ::BusinessRegistrationNumber)
+        val number = v.value("registrationNumber", text(root, "registrationNumber"), BusinessRegistrationNumber::newInputErrorOf, ::BusinessRegistrationNumber)
         val manager = salesManager(root, v)
         val content = v.content(root)
         v.finish(target, content.type, number, content.name, content.profile) { type, n, name, profile ->

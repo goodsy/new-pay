@@ -14,8 +14,8 @@ import { bizId, commandSucceeded, draftMinimalDetail, individualRegisteredDetail
  * 확인 → 등록 사이 다시 조회하지 않는다(최종 중복 판정은 서버 등록 시). 원문 번호는 조회·등록 요청 본문에만, URL·저장소·DOM 원문 0. 시험 값은 명시 Demo fixture.
  */
 const user = userEvent.setup({ delay: null })
-const BRN = '7781234560'
-const SHOWN = '778-12-34560'
+const BRN = '7781234566'
+const SHOWN = '778-12-34566'
 
 function renderCreate(overrides: Parameters<typeof fakeApi>[0] = {}, memory = createScreenMemory()) {
   const api = fakeApi({ lookupBusinessByRegistrationNumber: vi.fn(async () => ({ items: [] })), ...overrides })
@@ -56,11 +56,11 @@ describe('MERCHANT-IA-001 B5b — 사업자 등록 1단계(번호 확인)', () =
   it('이미 있음 → "이미 등록한 사업자입니다" + 상호·번호(원문 하이픈)·등록 상태 + 정보 보기(사업자 상세로); 입력 폼으로 가지 않는다; 내부 키 0', async () => {
     const existing = draftMinimalDetail(4, '먼저 있던 사업자')
     const { api, onOpenBusiness, view } = renderCreate({ lookupBusinessByRegistrationNumber: vi.fn(async () => ({ items: [lookupItemOf(existing)] })) })
-    await typeNumber('1234567890')
+    await typeNumber('1234567891')
     await check()
     const result = await screen.findByRole('status', { name: '등록 여부 확인 결과' })
     expect(result).toHaveTextContent('이미 등록한 사업자입니다.')
-    expect(result).toHaveTextContent('먼저 있던 사업자 · 123-45-67890 (임시저장)')
+    expect(result).toHaveTextContent('먼저 있던 사업자 · 123-45-67891 (임시저장)')
     expect(screen.queryByRole('region', { name: '사업자 기본' })).toBeNull()
     await user.click(within(result).getByRole('button', { name: '정보 보기' }))
     expect(onOpenBusiness).toHaveBeenCalledWith(bizId(4))
@@ -102,15 +102,15 @@ describe('MERCHANT-IA-001 B5b 리뷰 MINOR-1 — 확인 중 번호 변경', () =
     expect(input).toBeDisabled()
     expect(input).toHaveValue('')
     // 잠금을 우회한 변경(방어 2단) — 진행 중 확인의 결과는 버려진다.
-    fireEvent.change(input, { target: { value: '1234567890' } })
-    expect(input).toHaveValue('123-45-67890')
+    fireEvent.change(input, { target: { value: '1234567891' } })
+    expect(input).toHaveValue('123-45-67891')
     expect(input).toBeEnabled()
     answer({ items: kind === '이미 있음' ? [lookupItemOf(draftMinimalDetail(4, '옛 번호 사업자'))] : [] })
     await new Promise((r) => setTimeout(r, 0))
     expect(screen.queryByRole('status', { name: '등록 여부 확인 결과' })).toBeNull()
     expect(screen.queryByRole('region', { name: '사업자 기본' })).toBeNull()
     expect(screen.getByRole('form', { name: '등록 여부 확인' })).toBeInTheDocument()
-    expect(screen.getByLabelText('사업자등록번호')).toHaveValue('123-45-67890')
+    expect(screen.getByLabelText('사업자등록번호')).toHaveValue('123-45-67891')
     expect(lookup).toHaveBeenCalledTimes(1)
   })
 })
@@ -128,9 +128,9 @@ describe('MERCHANT-IA-001 B5b — 2단계(입력 폼)', () => {
     await user.paste('데모 사업자')
     await user.click(within(number).getByRole('button', { name: '번호 다시 입력' }))
     expect(screen.getByLabelText('사업자등록번호')).toHaveValue('')
-    await typeNumber('1234567890')
+    await typeNumber('1234567891')
     await check()
-    expect(await screen.findByRole('group', { name: '사업자등록번호' })).toHaveTextContent('123-45-67890')
+    expect(await screen.findByRole('group', { name: '사업자등록번호' })).toHaveTextContent('123-45-67891')
     expect(screen.getByLabelText('상호')).toHaveValue('데모 사업자')
     expect(api.lookupBusinessByRegistrationNumber).toHaveBeenCalledTimes(2)
   })
@@ -195,9 +195,9 @@ describe('MERCHANT-IA-001 B5b — 2단계(입력 폼)', () => {
     await user.click(screen.getByRole('button', { name: '임시저장' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('이미 등록된 사업자등록번호입니다')
     await user.click(screen.getByRole('button', { name: '번호 다시 입력' }))
-    await typeNumber('1234567890')
+    await typeNumber('1234567891')
     await check()
-    expect(await screen.findByRole('group', { name: '사업자등록번호' })).toHaveTextContent('123-45-67890')
+    expect(await screen.findByRole('group', { name: '사업자등록번호' })).toHaveTextContent('123-45-67891')
     expect(screen.queryByText(/이미 등록된 사업자등록번호입니다/)).toBeNull()
     expect(screen.queryByRole('alert')).toBeNull()
     expect(screen.getByLabelText('상호')).toHaveValue('데모 사업자')

@@ -61,7 +61,8 @@ internal object BusinessProfileInputRules {
             if (code != null) errors += BusinessFieldError(path, code)
         }
         when (request) {
-            is BusinessProfileRequest.Create -> add("registrationNumber", digits(request.registrationNumber, REGISTRATION_NUMBER_LENGTH))
+            // BIZ-GUIDE-ALIGN-001 §3.2(D-GOV-030 ⑩ P-3): 새 번호는 형식 뒤 검증번호까지 — MASTER `newInputErrorOf`의 복제(불일치도 FORMAT, MASTER 호출·버킷 전 400).
+            is BusinessProfileRequest.Create -> add("registrationNumber", newRegistrationNumber(request.registrationNumber))
             is BusinessProfileRequest.Change -> {
                 request.reason?.let { add("reason", reason(it)) }
                 request.evidenceRef?.let { add("evidenceRef", evidenceError(it)) }
@@ -201,6 +202,10 @@ internal object BusinessProfileInputRules {
      * 같은 판정인지는 공통 벡터 시험(`BusinessCardNumberVectors`)이 정본과 함께 고정한다.
      */
     private fun reason(raw: String): String? = text(raw, MAX_REASON) ?: CARD_NUMBER_PATTERN.takeIf { RegistrationInputRules.CARD_NUMBER.containsMatchIn(raw) }
+
+    /** MASTER `BusinessRegistrationNumber.newInputErrorOf`(형식 → 검증번호, 불일치 FORMAT). 입력은 Use Case가 정규화한 값이다. */
+    private fun newRegistrationNumber(raw: String): String? =
+        digits(raw, REGISTRATION_NUMBER_LENGTH) ?: "FORMAT".takeUnless { RegistrationNumberInput.hasValidCheckDigit(raw) }
 
     /** MASTER `BusinessTextRule.digitsErrorOf`. */
     private fun digits(raw: String, length: Int): String? = when {

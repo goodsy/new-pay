@@ -52,7 +52,7 @@ class MerchantNameSearchParserSpec : BehaviorSpec({
         Then("MNS-1-P4 displayNamePrefix combines with lifecycle, businessId, registrationNumber, merchantId, after and limit") {
             val f = MerchantSearchRequestParser.parse(
                 bytes(
-                    """{"displayNamePrefix":"데모","lifecycle":"ACTIVE","businessId":"$biz","registrationNumber":"7781234560",""" +
+                    """{"displayNamePrefix":"데모","lifecycle":"ACTIVE","businessId":"$biz","registrationNumber":"7781234566",""" +
                         """"merchantId":"$mer","after":"$mer","limit":5}""",
                 ),
             ).shouldNotBeNull()

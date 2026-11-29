@@ -43,6 +43,12 @@ class MicrometerMerchantOpsMetrics(private val registry: MeterRegistry) : Mercha
         registry.counter(COMMAND_UNKNOWN, "operation", operation).increment()
     }
 
+    /** BIZ-GUIDE-ALIGN-001 §3.1: 번호 정규화 횟수(path 고정 3값만 — 그 밖 값은 거부, 값·길이 label 없음). */
+    override fun registrationNumberNormalized(path: String) {
+        require(path in NORMALIZED_PATHS) { "registration number normalization path" }
+        registry.counter(REGISTRATION_NUMBER_NORMALIZED, "path", path).increment()
+    }
+
     override fun targetLabels(result: String) {
         require(result in TARGET_LABEL_RESULTS) { "target label result class" }
         registry.counter(TARGET_LABELS, "result", result).increment()
@@ -56,6 +62,8 @@ class MicrometerMerchantOpsMetrics(private val registry: MeterRegistry) : Mercha
         const val BUSINESS_LOOKUP = "paycore.admin.merchant_ops.business_lookup"
         const val BUSINESS_RULE_DRIFT = "paycore.admin.merchant_ops.business_rule_drift"
         const val BUSINESS_LIST_RAW_NAMES = "paycore.admin.ops.business_list_raw_names_returned"
+        const val REGISTRATION_NUMBER_NORMALIZED = "paycore.admin.ops.registration_number_normalized"
+        val NORMALIZED_PATHS = setOf("create", "lookup", "merchant_search")
         val BUSINESS_LOOKUP_RESULTS = setOf("FORBIDDEN_FRONT", "FORBIDDEN", "INVALID_INPUT", "RATE_LIMITED", "OK", "UNAVAILABLE", "AUDIT_UNAVAILABLE")
         // MERCHANT-FLOW-001 FLOW-2b: 계약 접수 건 명령 3개(MASTER operation 이름 — ContractIntakeOperation.masterOperation).
         val BUSINESS_OPERATIONS = setOf(

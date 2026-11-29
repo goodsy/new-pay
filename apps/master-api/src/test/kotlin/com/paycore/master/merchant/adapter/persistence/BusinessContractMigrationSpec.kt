@@ -207,7 +207,7 @@ class BusinessContractMigrationSpec : FunSpec({
                 "nonmigrated_completed",
                 listOf(
                     "INSERT INTO business (business_id, registration_number, display_name, lifecycle, created_at, created_by, version, registration_status, " +
-                        "verification_status, updated_at, updated_by) VALUES ('$extra', '9999999999', 'Later business', 'ACTIVE', '2026-11-20 00:00:00', 'x', 0, 'DRAFT', " +
+                        "verification_status, updated_at, updated_by) VALUES ('$extra', '9999999997', 'Later business', 'ACTIVE', '2026-11-20 00:00:00', 'x', 0, 'DRAFT', " +
                         "'NOT_CHECKED', '2026-11-20 00:00:00', 'x')",
                     "INSERT INTO contract_intake (business_id, intake_seq, status, migrated, received_on, intake_channel, contract_manager, desires_card_auth, " +
                         "desires_card_keyin, created_at, created_by, updated_at, updated_by, version) VALUES ('$extra', 1, 'COMPLETED', 0, '2026-11-20', 'PHONE', " +

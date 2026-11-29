@@ -1,6 +1,5 @@
 package com.paycore.master.merchant.domain
 
-import java.security.SecureRandom
 import java.time.Instant
 import java.time.LocalDate
 
@@ -10,19 +9,18 @@ import java.time.LocalDate
  * migration 행 = 구분 NULL)이 이름에 드러난다. 독립 random은 사업자등록번호·ID뿐이다(관련 금액·상태 없음). 모든 값은 시험 값이며 실제 사업자·개인이 아니다.
  */
 object BusinessFixtures {
-    private val random = SecureRandom()
 
     val t0: Instant = Instant.parse("2026-11-17T01:00:00.000Z")
     val operator = ActorRef("admin:adm_01JCBZ0000000000000000OP01")
 
     // 명세 §9 캔어리(대조 값) — 원문이 이력·지문·Outbox·로그에 나오지 않음을 시험한다.
-    const val CANARY_NUMBER = "7319024865"
+    const val CANARY_NUMBER = "7319024863"
     const val CANARY_REPRESENTATIVE = "캔어리대표"
     const val CANARY_EMAIL = "canary.person@example.test"
     const val CANARY_PHONE = "01073190248"
     const val CANARY_DETAIL_ADDRESS = "캔어리동 101호"
 
-    fun registrationNumber() = BusinessRegistrationNumber((1..10).map { random.nextInt(10) }.joinToString(""))
+    fun registrationNumber() = BusinessRegistrationNumber(TestRegistrationNumbers.random())
 
     fun registration(
         corporate: String? = null,

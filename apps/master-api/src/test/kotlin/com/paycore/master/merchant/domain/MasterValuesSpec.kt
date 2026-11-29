@@ -47,17 +47,17 @@ class MasterValuesSpec : BehaviorSpec({
 
     Given("a domestic business registration number (D-MD-008)") {
         Then("only 10 ASCII digits are accepted; hyphenated or full-width forms are rejected (no implicit normalization)") {
-            BusinessRegistrationNumber("1234567890").value shouldBe "1234567890"
-            listOf("123-45-67890", "123456789", "12345678901", "１２３４５６７８９０", "12345 7890").forEach {
+            BusinessRegistrationNumber("1234567891").value shouldBe "1234567891"
+            listOf("123-45-67891", "123456789", "12345678901", "１２３４５６７８９０", "12345 7890").forEach {
                 shouldThrow<IllegalArgumentException> { BusinessRegistrationNumber(it) }
             }
         }
 
         Then("toString and masked() never reveal more than the first 3 digits; the Business toString is masked too") {
-            val number = BusinessRegistrationNumber("1234567890")
+            val number = BusinessRegistrationNumber("1234567891")
             number.masked() shouldBe "123*******"
-            number.toString() shouldNotContain "4567890"
-            BusinessFixtures.legacyDraft(number).toString() shouldNotContain "4567890"
+            number.toString() shouldNotContain "4567891"
+            BusinessFixtures.legacyDraft(number).toString() shouldNotContain "4567891"
         }
     }
 

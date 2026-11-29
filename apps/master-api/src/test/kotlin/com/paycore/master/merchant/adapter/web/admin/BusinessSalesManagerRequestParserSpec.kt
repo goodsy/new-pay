@@ -18,7 +18,7 @@ import io.kotest.matchers.types.shouldBeInstanceOf
  */
 class BusinessSalesManagerRequestParserSpec : BehaviorSpec({
 
-    val number = "1234567890"
+    val number = "1234567891"
     val id = "biz_01JC0000000000000000000001"
     val manager = BusinessBodies.DEMO_SALES_MANAGER
     fun create(map: Map<String, Any?>) = BusinessProfileRequestParser.create(BusinessBodies.json(map).toByteArray(Charsets.UTF_8))

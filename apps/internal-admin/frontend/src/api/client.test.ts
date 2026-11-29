@@ -99,13 +99,13 @@ describe('readCookie', () => {
 describe('createAdminApi — MERCHANT-OPS-001 §4.1 merchant lookup calls', () => {
   it('search is a POST with the criteria in the JSON body and the CSRF header (the registration number never goes to the URL, R-3)', async () => {
     const d = deps(jsonResponse(200, { items: [], nextCursor: null }), `${XSRF_COOKIE}=tok-m`)
-    await createAdminApi(d).merchantSearch({ registrationNumber: '1234567890', lifecycle: 'ACTIVE' })
+    await createAdminApi(d).merchantSearch({ registrationNumber: '1234567891', lifecycle: 'ACTIVE' })
     const [path, init] = d.fetch.mock.calls[0] as [string, RequestInit]
     expect(path).toBe('/api/merchant-searches')
     expect(init.method).toBe('POST')
-    expect(JSON.parse(init.body as string)).toEqual({ registrationNumber: '1234567890', lifecycle: 'ACTIVE' })
+    expect(JSON.parse(init.body as string)).toEqual({ registrationNumber: '1234567891', lifecycle: 'ACTIVE' })
     expect(headersOf(d.fetch).get(XSRF_HEADER)).toBe('tok-m')
-    expect(path).not.toContain('1234567890')
+    expect(path).not.toContain('1234567891')
   })
 
   it('detail and history are GETs; history sends after only for later pages; the id is one encoded path segment', async () => {

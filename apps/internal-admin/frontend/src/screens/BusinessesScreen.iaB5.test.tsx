@@ -22,7 +22,7 @@ const DRAFT = draftMinimalDetail(2)
 const pageOf = (details: BusinessDetail[]) => ({ items: details.map(listItemOf), next: null })
 const merchantId = (n: number) => `mer_${String(n).padStart(26, '0')}`
 const merchant = (n: number, name: string): MerchantListItem => ({
-  merchantId: merchantId(n), merchantCode: `shop${String(n).padStart(6, '0')}`, merchantName: name, businessId: bizId(1), businessName: '데모 사업자', registrationNumber: '7781234567',
+  merchantId: merchantId(n), merchantCode: `shop${String(n).padStart(6, '0')}`, merchantName: name, businessId: bizId(1), businessName: '데모 사업자', registrationNumber: '7781234571',
   lifecycle: 'ACTIVE', entitlementRevision: 1, midCount: n, createdAt: '2026-11-18T00:00:00.000Z',
 })
 
@@ -54,7 +54,7 @@ describe('MERCHANT-IA-001 B5 — 사업자 상세 편집 폼', () => {
     expect(Array.from(form.querySelectorAll('section[aria-label]')).map((s) => s.getAttribute('aria-label'))).toEqual(['회사', '대표자', '사업자 담당자'])
     const company = within(form).getByRole('region', { name: '회사' })
     expect(company.querySelector('.lg\\:grid-cols-2')).not.toBeNull()
-    expect(within(company).getByRole('group', { name: '사업자등록번호' })).toHaveTextContent('778-12-34567')
+    expect(within(company).getByRole('group', { name: '사업자등록번호' })).toHaveTextContent('778-12-34571')
     expect(within(form).queryByLabelText('국가')).toBeNull()
     expect(within(company).getByLabelText('상호')).toHaveValue('데모 사업자')
     const save = within(form).getByRole('button', { name: '저장' })

@@ -17,13 +17,13 @@ const id = (prefix: string, n: number) => `${prefix}_${String(n).padStart(26, '0
 const MER1 = id('mer', 1)
 const CODE1 = 'shop000001'
 const ITEM: MerchantListItem = {
-  merchantId: MER1, merchantCode: CODE1, merchantName: '데모 가맹점', businessId: id('biz', 1), businessName: '데모 사업자', registrationNumber: '1234567890', lifecycle: 'ACTIVE',
+  merchantId: MER1, merchantCode: CODE1, merchantName: '데모 가맹점', businessId: id('biz', 1), businessName: '데모 사업자', registrationNumber: '1234567891', lifecycle: 'ACTIVE',
   entitlementRevision: 7, midCount: 0, createdAt: '2026-11-01T00:00:00.000Z',
 }
 /** Named Fixture: 권리 revision 7 발행, 결제 서비스 수신 6, 효력 확인 전. */
 const DETAIL: MerchantDetail = {
   merchant: { merchantId: MER1, merchantCode: CODE1, name: '데모 가맹점', lifecycle: 'ACTIVE', entitlementRevision: 7, createdAt: '2026-11-01T00:00:00.000Z' },
-  business: { businessId: id('biz', 1), name: '데모 사업자', registrationNumber: '1234567890', lifecycle: 'ACTIVE' },
+  business: { businessId: id('biz', 1), name: '데모 사업자', registrationNumber: '1234567891', lifecycle: 'ACTIVE' },
   sites: [], contracts: [], accounts: [], limits: [],
   propagation: {
     latestRevision: 7, latestRevisionIssuedAt: '2026-11-02T00:00:00.000Z', latestAckRevision: 6, latestAckAt: '2026-11-02T00:01:00.000Z',

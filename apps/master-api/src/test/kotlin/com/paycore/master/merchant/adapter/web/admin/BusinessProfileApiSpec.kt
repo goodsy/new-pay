@@ -619,7 +619,7 @@ class BusinessProfileApiSpec(
             val missing = post(BusinessBodies.LOOKUPS, """{"registrationNumber":"${number()}"}""").tree()
             missing.keys() shouldBe listOf("items")
             missing.get("items").size() shouldBe 0
-            post(BusinessBodies.LOOKUPS, """{"registrationNumber":"123-45-67890"}""").body() shouldBe """{"error":"REQUEST_MALFORMED"}"""
+            post(BusinessBodies.LOOKUPS, """{"registrationNumber":"123-45-67891"}""").body() shouldBe """{"error":"REQUEST_MALFORMED"}"""
 
             val d = get(BusinessBodies.detail(id)).tree()
             // 기대값 변경(ADMIN-BIZ-UI-FB-001 B4 §4.7 — 추가형, 골든 v3 갱신): 등록 담당자 원 참조 registeredBy, 영업 담당자·최신 배정 순번·필수 표시.
@@ -781,7 +781,7 @@ class BusinessProfileApiSpec(
         }
 
         Then("control: only BusinessProfileRuleViolation becomes 400 — another IllegalArgumentException from the use case stays 503 TEMPORARILY_UNAVAILABLE (message never logged)") {
-            val canary = "9988776655"
+            val canary = "9988776659"
             fun controller(e: RuntimeException) = BusinessCommandController(
                 object : BusinessProfileCommandUseCase {
                     override fun create(command: CreateBusinessCommand): AdminCommandResult = throw e

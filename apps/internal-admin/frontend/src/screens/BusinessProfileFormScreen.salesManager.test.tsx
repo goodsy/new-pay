@@ -16,7 +16,7 @@ import { adminManager, bizId, commandRejected, commandSucceeded, draftMinimalDet
  * - 사업자 담당자 1명: 2명 입력은 화면 검사 TOO_MANY와 같은 규칙(서버 복제), 1명은 늘 기본 담당자(본문 primary true).
  */
 const user = userEvent.setup({ delay: null })
-const BRN = '7781234560'
+const BRN = '7781234566'
 const press = async (name: string) => user.click(screen.getByRole('button', { name }))
 const paste = async (label: string, value: string) => {
   const input = screen.getByLabelText(label)

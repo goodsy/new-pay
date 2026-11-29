@@ -181,7 +181,7 @@ describe('BIZ-NORM-002 용어 화면 문구(D-GOV-008, BIZ.md §0)', () => {
       onSessionEnded={vi.fn()} newSubmissionId={() => '0'.repeat(32)} />)
     const form = screen.getByRole('form', { name: '등록 여부 확인' })
     await user.click(within(form).getByLabelText('사업자등록번호'))
-    await user.paste('7781234567')
+    await user.paste('7781234571')
     await user.click(within(form).getByRole('button', { name: '등록 여부 확인' }))
     expect(await screen.findByRole('status', { name: '등록 여부 확인 결과' })).toHaveTextContent('이미 등록한 사업자입니다.')
     expect(screen.getByText(/먼저 등록 여부 확인으로/)).toBeInTheDocument()

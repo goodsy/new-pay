@@ -34,9 +34,13 @@ class BusinessLookupService(
 
     private val audit = BusinessAudit(transactionManager, sessions, recorder)
 
-    override fun lookup(actorId: String, registrationNumber: String?, context: AdminRequestContext): BusinessQueryResult {
+    // BIZ-GUIDE-ALIGN-001 §3.1(D-GOV-030 ⑨, r1 MAJOR-4): 정규화는 진입 직후 — 모든 감사 행·버킷·MASTER 인자가 정규화 값. 검증번호는 Q-GUIDE-14 답 전 적용하지 않는다(S1-3b).
+    override fun lookup(actorId: String, registrationNumber: String?, context: AdminRequestContext): BusinessQueryResult =
+        lookupNormalized(actorId, registrationNumber?.let { raw -> RegistrationNumberInput.normalizedOrRaw(raw).also { if (it != raw) metrics.registrationNumberNormalized(NORMALIZED_PATH) } }, context)
+
+    private fun lookupNormalized(actorId: String, registrationNumber: String?, context: AdminRequestContext): BusinessQueryResult {
         val view = audit.frontGate(actorId) ?: return BusinessQueryResult.Forbidden.also { finish("FORBIDDEN_FRONT", it) }
-        val masked = BusinessAudit.maskedNumber(registrationNumber)
+        val masked = BusinessAudit.maskedNumber(registrationNumber, checksum = false)
         fun audited(resultCode: String, outcome: BusinessQueryResult, detail: String = masked, targetRef: String? = null): BusinessQueryResult {
             val result = if (audit.record(view, context, context.correlationId, ACTION, resultCode, detail, targetRef)) outcome else BusinessQueryResult.AuditUnavailable
             return finish(if (result == BusinessQueryResult.AuditUnavailable) "AUDIT_UNAVAILABLE" else resultCode, result)
@@ -76,6 +80,7 @@ class BusinessLookupService(
     private companion object {
         val log = LoggerFactory.getLogger(BusinessLookupService::class.java)
         const val ACTION = "BUSINESS_BRN_LOOKUP"
+        const val NORMALIZED_PATH = "lookup"
         const val REGISTRATION_NUMBER = "REGISTRATION_NUMBER"
         const val BUSINESS_READ = "BUSINESS_READ"
         const val UNEXPECTED_NOT_FOUND = "UNEXPECTED_NOT_FOUND"

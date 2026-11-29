@@ -77,7 +77,7 @@ class BusinessListAuditHttpSpec(
     fun loggedIn(account: LoginReadyAccounts.LoginReady) = AdminHttpClient(mockMvc).also { it.login(account.loginName, account.password, account.secret).status shouldBe 200 }
     fun search(client: AdminHttpClient, body: String) = client.perform(post("/api/businesses/searches").contentType(MediaType.APPLICATION_JSON).content(body), true)
     fun item(id: String, name: String?, count: Int = if (name == null) 0 else 1) =
-        """{"businessId":"$id","businessName":"${canaryPrefix}호","registrationNumber":"9120000001","businessType":"INDIVIDUAL","registrationStatus":"REGISTERED",""" +
+        """{"businessId":"$id","businessName":"${canaryPrefix}호","registrationNumber":"9120000004","businessType":"INDIVIDUAL","registrationStatus":"REGISTERED",""" +
             """"verificationStatus":"NOT_CHECKED","representativeName":${if (name == null) "null" else "\"$name\""},"representativeCount":$count,"merchantCount":0,""" +
             """"contractSummary":{"kind":"NONE","status":null},"createdAt":"2026-11-17T00:30:00.000Z","updatedAt":"2026-11-17T01:00:00.000Z"}"""
     fun page(ids: List<String>, next: String?, name: (String) -> String? = { canaryRepresentative }) =

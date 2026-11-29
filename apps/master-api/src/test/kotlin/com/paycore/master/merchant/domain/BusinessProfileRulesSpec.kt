@@ -36,7 +36,7 @@ import io.kotest.matchers.string.shouldNotContain
  */
 class BusinessProfileRulesSpec : BehaviorSpec({
 
-    val number = BusinessRegistrationNumber("1234567890")
+    val number = BusinessRegistrationNumber("1234567891")
     val name = DisplayName("상호")
 
     fun errors(type: BusinessType?, profile: BusinessProfile, target: BusinessRegistrationStatus, n: BusinessRegistrationNumber? = number, d: DisplayName? = name) =
@@ -237,7 +237,7 @@ class BusinessProfileRulesSpec : BehaviorSpec({
             val result = BusinessProfileRules.validate(INDIVIDUAL, number, name, many, REGISTERED)
             result.map { it.path } shouldBe result.map { it.path }.sorted()
             (result.size <= BusinessProfileRules.MAX_ERRORS) shouldBe true
-            result.joinToString().let { text -> listOf("대표", "중복", "담당", "1234567890").filter { text.contains(it) } }.shouldBeEmpty()
+            result.joinToString().let { text -> listOf("대표", "중복", "담당", "1234567891").filter { text.contains(it) } }.shouldBeEmpty()
         }
 
         Then("the cap keeps the first 50 in path order (deterministic)") {
@@ -255,7 +255,7 @@ class BusinessProfileRulesSpec : BehaviorSpec({
                 )
             }
             failure.errors.map { it.path } shouldBe errors(INDIVIDUAL, BusinessProfile.EMPTY, REGISTERED).map { it.first }
-            (failure.message ?: "") shouldNotContain "1234567890"
+            (failure.message ?: "") shouldNotContain "1234567891"
         }
     }
 })

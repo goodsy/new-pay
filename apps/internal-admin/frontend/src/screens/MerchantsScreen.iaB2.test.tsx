@@ -18,12 +18,12 @@ const MER1 = id('mer', 1)
 const MER2 = id('mer', 2)
 const MER3 = id('mer', 3)
 const item = (merchantId: string, name: string): MerchantListItem => ({
-  merchantId, merchantCode: codeOf(merchantId), merchantName: name, businessId: id('biz', 1), businessName: '데모 사업자', registrationNumber: '1234567890', lifecycle: 'ACTIVE',
+  merchantId, merchantCode: codeOf(merchantId), merchantName: name, businessId: id('biz', 1), businessName: '데모 사업자', registrationNumber: '1234567891', lifecycle: 'ACTIVE',
   entitlementRevision: 4, midCount: 1, createdAt: '2026-10-01T00:00:00.000Z',
 })
 const detail: MerchantDetail = {
   merchant: { merchantId: MER1, merchantCode: codeOf(MER1), name: '데모 가맹점', lifecycle: 'ACTIVE', entitlementRevision: 4, createdAt: '2026-10-01T00:00:00.000Z' },
-  business: { businessId: id('biz', 1), name: '데모 사업자', registrationNumber: '1234567890', lifecycle: 'ACTIVE' },
+  business: { businessId: id('biz', 1), name: '데모 사업자', registrationNumber: '1234567891', lifecycle: 'ACTIVE' },
   sites: [], contracts: [], accounts: [], limits: [], propagation: null, pendingApprovals: [],
 }
 const search = () => userEvent.click(screen.getByRole('button', { name: '검색' }))

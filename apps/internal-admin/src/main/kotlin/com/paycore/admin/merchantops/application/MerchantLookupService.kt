@@ -50,7 +50,11 @@ class MerchantLookupService(
     private val transactions = LocalTransactions(transactionManager, maxAttempts = 1)
     private val lookupWindows = ConcurrentHashMap<String, LongArray>()
 
-    override fun search(viewerActorId: String, criteria: MerchantSearchCriteria, context: AdminRequestContext): MerchantLookupResult {
+    // BIZ-GUIDE-ALIGN-001 §3.1(D-GOV-030 ⑨, r1 MAJOR-4): 번호는 진입 직후 정규화하고 **정규화 값으로 criteria를 다시 만든다** — 감사·버킷·MASTER 본문(gateway.search)이 원 입력을 쓰지 않는다.
+    override fun search(viewerActorId: String, criteria: MerchantSearchCriteria, context: AdminRequestContext): MerchantLookupResult =
+        searchNormalized(viewerActorId, normalized(criteria), context)
+
+    private fun searchNormalized(viewerActorId: String, criteria: MerchantSearchCriteria, context: AdminRequestContext): MerchantLookupResult {
         val viewer = viewer(viewerActorId) ?: return MerchantLookupResult.Forbidden
         if (criteria.registrationNumber != null) return searchByRegistrationNumber(viewer, criteria, context)
         if (!wellFormed(criteria)) return MerchantLookupResult.InvalidInput
@@ -71,6 +75,14 @@ class MerchantLookupService(
         return audited(viewer, context, BRN_SEARCHED, resultCode, INVALID_NUMBER, null, null) { outcome }.also {
             log.info("operation=merchant-brn-search result={} audit={} body=MALFORMED", it.javaClass.simpleName, resultCode)
         }
+    }
+
+    private fun normalized(criteria: MerchantSearchCriteria): MerchantSearchCriteria {
+        val raw = criteria.registrationNumber ?: return criteria
+        val number = RegistrationNumberInput.normalizedOrRaw(raw)
+        if (number == raw) return criteria
+        metrics.registrationNumberNormalized(NORMALIZED_PATH)
+        return criteria.copy(registrationNumber = number)
     }
 
     private fun searchByRegistrationNumber(viewer: AdminSessionView, criteria: MerchantSearchCriteria, context: AdminRequestContext): MerchantLookupResult {
@@ -224,6 +236,7 @@ class MerchantLookupService(
         const val MINUTE_MS = 60_000L
         const val VIEWED = "MERCHANT_VIEWED"
         const val BRN_SEARCHED = "MERCHANT_BRN_SEARCHED"
+        const val NORMALIZED_PATH = "merchant_search"
         const val INVALID_NUMBER = "brn=INVALID"
         const val LOOKUP = "LOOKUP"
         const val REGISTRATION_NUMBER_KIND = "REGISTRATION_NUMBER"

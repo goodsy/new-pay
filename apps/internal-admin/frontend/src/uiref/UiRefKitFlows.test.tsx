@@ -68,12 +68,12 @@ describe('사업자 등록 위저드 4단계 (SCREENS §4)', () => {
     await next()
     expect(current()).toEqual(['1. 사업자 정보'])
     await user.keyboard('{Escape}')
-    await openWizardAndFillStep1('1234567890')
+    await openWizardAndFillStep1('1234567891')
     await next()
     expect(current()).toEqual(['1. 사업자 정보'])
     expect(screen.getByLabelText('사업자등록번호 *')).toBeInvalid()
     await user.clear(screen.getByLabelText('사업자등록번호 *'))
-    await user.type(screen.getByLabelText('사업자등록번호 *'), '123-45-67890')
+    await user.type(screen.getByLabelText('사업자등록번호 *'), '123-45-67891')
     await next()
     expect(current()).toEqual(['1. 사업자 정보', '2. 계약·원천사'])
   })
@@ -81,7 +81,7 @@ describe('사업자 등록 위저드 4단계 (SCREENS §4)', () => {
   it('validates the fee, keeps answers across 이전, and registers a demo MID row with a toast', async () => {
     vi.spyOn(Date, 'now').mockReturnValue(1_700_000_123_456)
     renderApp('#home')
-    await openWizardAndFillStep1('123-45-67890')
+    await openWizardAndFillStep1('123-45-67891')
     await next()
 
     // 2단계
@@ -119,13 +119,13 @@ describe('사업자 등록 위저드 4단계 (SCREENS §4)', () => {
     // 4단계 검토
     expect(current()).toHaveLength(4)
     const grid = [...document.querySelectorAll('.drawer .detailgrid > div')].map((d) => `${d.querySelector('label')!.textContent}=${d.querySelector('strong')!.textContent}`)
-    expect(grid).toEqual(['사업자명=테스트상점', '사업자번호=123-45-67890', '원천사=키움페이', '정산 주기=반월', '서비스명=테스트상점', '수수료=2.4% · VAT 별도'])
+    expect(grid).toEqual(['사업자명=테스트상점', '사업자번호=123-45-67891', '원천사=키움페이', '정산 주기=반월', '서비스명=테스트상점', '수수료=2.4% · VAT 별도'])
     await user.click(inDrawer().getByRole('button', { name: '등록하고 데모 MID 발급' }))
 
     // 등록: merchant 맨 앞 [사업자명, demo######, 사업자번호, 원천사, 심사 중, 담당자] → /merchant → 토스트
     expect(overlay()).toBeNull()
     expect(window.location.hash).toBe('#merchant')
-    expect(cellTexts(bodyRows()[0]!)).toEqual(['테스트상점demo123456', '123-45-67890', '키움페이', '심사 중', '김 운영', '›'])
+    expect(cellTexts(bodyRows()[0]!)).toEqual(['테스트상점demo123456', '123-45-67891', '키움페이', '심사 중', '김 운영', '›'])
     expect(bodyRows()).toHaveLength(5)
     expect(toastEl()).toHaveTextContent('사업자를 등록하고 데모 MID demo123456를 발급했어요')
     expect(toastEl()).toHaveClass('show')

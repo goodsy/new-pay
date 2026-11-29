@@ -135,7 +135,7 @@ class MerchantNameSearchSpec : BehaviorSpec({
             listOf("""{"displayNamePrefix":12345}""", """{"displayNamePrefix":null}""", """{"displayNamePrefix":["Demo"]}""", """{"displayNamePrefix":{"v":"Demo"}}""").forEach { body ->
                 withClue(body) { MerchantSearchBodyParser.parse(body.toByteArray()) shouldBe MerchantSearchBodyParser.Parsed.Malformed(false) }
             }
-            MerchantSearchBodyParser.parse("""{"registrationNumber":"1234567890","displayNamePrefix":1}""".toByteArray()) shouldBe MerchantSearchBodyParser.Parsed.Malformed(true)
+            MerchantSearchBodyParser.parse("""{"registrationNumber":"1234567891","displayNamePrefix":1}""".toByteArray()) shouldBe MerchantSearchBodyParser.Parsed.Malformed(true)
         }
     }
 
@@ -173,8 +173,8 @@ class MerchantNameSearchSpec : BehaviorSpec({
         }
         Then("MNS-2 with a registration number it follows the audited number path: a good name is OK (masked number only), a bad name is INVALID_INPUT before MASTER") {
             val f = Fixture(setOf("OPERATOR"))
-            f.service.search(f.view.actorId, MerchantSearchCriteria(registrationNumber = "1234567890", displayNamePrefix = canary), ctx).shouldBeInstanceOf<MerchantLookupResult.Found>()
-            f.service.search(f.view.actorId, MerchantSearchCriteria(registrationNumber = "1234567890", displayNamePrefix = " $canary"), ctx) shouldBe MerchantLookupResult.InvalidInput
+            f.service.search(f.view.actorId, MerchantSearchCriteria(registrationNumber = "1234567891", displayNamePrefix = canary), ctx).shouldBeInstanceOf<MerchantLookupResult.Found>()
+            f.service.search(f.view.actorId, MerchantSearchCriteria(registrationNumber = "1234567891", displayNamePrefix = " $canary"), ctx) shouldBe MerchantLookupResult.InvalidInput
             f.audits.map { listOf(it.action, it.resultCode, it.detail) } shouldBe listOf(
                 listOf("MERCHANT_BRN_SEARCHED", "OK", "brn=123*******;results=0"),
                 listOf("MERCHANT_BRN_SEARCHED", "INVALID_INPUT", "brn=123*******"),
@@ -213,7 +213,7 @@ class MerchantNameSearchSpec : BehaviorSpec({
                 viewer.service.search(viewer.view.actorId, MerchantSearchCriteria(displayNamePrefix = canary), ctx).shouldBeInstanceOf<MerchantLookupResult.Found>()
                 viewer.service.search(viewer.view.actorId, MerchantSearchCriteria(displayNamePrefix = "$canary "), ctx) shouldBe MerchantLookupResult.InvalidInput
                 viewer.service.search(viewer.view.actorId, MerchantSearchCriteria(merchantCode = "shopabcd12", displayNamePrefix = canary), ctx) shouldBe MerchantLookupResult.InvalidInput
-                operator.service.search(operator.view.actorId, MerchantSearchCriteria(registrationNumber = "1234567890", displayNamePrefix = canary), ctx)
+                operator.service.search(operator.view.actorId, MerchantSearchCriteria(registrationNumber = "1234567891", displayNamePrefix = canary), ctx)
                     .shouldBeInstanceOf<MerchantLookupResult.Found>()
                 gateway.search(MerchantSearchCriteria(displayNamePrefix = canary)).shouldBeInstanceOf<MasterCallResult.Found>()
             }

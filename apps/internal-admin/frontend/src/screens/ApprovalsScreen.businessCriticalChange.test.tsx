@@ -77,7 +77,7 @@ describe('ApprovalsScreen — 사업자 중요정보 변경(BIZ-CRIT-APPROVAL-00
     const r = await row()
     expect(within(r).getByText('사업자 중요정보 변경')).toBeInTheDocument()
     const panel = await openPanel()
-    expect(await within(panel).findByText('대상: 데모 사업자 · 778-12-34567')).toBeInTheDocument()
+    expect(await within(panel).findByText('대상: 데모 사업자 · 778-12-34571')).toBeInTheDocument()
     // 기대값 변경(ADMIN-BIZ-UI-FB-001 ⑨ — 사용자 Demo 검토 2026-11-29 "항목·변경 전·변경 후 표, 중요 강조"): 목록 줄 '(중요)/(일반)' → 표 행(중요 = '중요' 배지 + 먼저, 일반 = 배지 없음).
     // 값(서버 마스킹 값)·서버 분류(DRAFT 대표자 추가 = 일반)는 그대로.
     const table = await within(panel).findByRole('table', { name: '변경 항목' })

@@ -35,7 +35,7 @@ import java.time.Duration
  */
 class MerchantLookupServiceSpec : BehaviorSpec({
 
-    val brn = "1234567890"
+    val brn = "1234567891"
     val mer = "mer_01JC0000000000000000000001"
     val biz = "biz_01JC0000000000000000000001"
     val ctx = AdminRequestContext("corr-1", "127.0.0.1")
@@ -102,11 +102,11 @@ class MerchantLookupServiceSpec : BehaviorSpec({
 
     Given("BRN-UNMASK-001 M-2 the lookup result carries the raw registration number (D-BIZ-007)") {
         Then("Found.toString hides the document (Found(***)) — the raw number never reaches a log line or exception text; the value itself is unchanged") {
-            val document = linkedMapOf<String, Any?>("items" to listOf(linkedMapOf("businessName" to "Demo Business", "registrationNumber" to "7781234560")))
+            val document = linkedMapOf<String, Any?>("items" to listOf(linkedMapOf("businessName" to "Demo Business", "registrationNumber" to "7781234566")))
             val found = MerchantLookupResult.Found(document)
             found.toString() shouldBe "Found(***)"
-            "$found" shouldNotContain "7781234560"
-            listOf(found).toString() shouldNotContain "7781234560"
+            "$found" shouldNotContain "7781234566"
+            listOf(found).toString() shouldNotContain "7781234566"
             found.document shouldBe document
         }
     }
@@ -198,7 +198,7 @@ class MerchantLookupServiceSpec : BehaviorSpec({
         }
         Then("not found is audited too (results=0, no target); malformed numbers are audited as INVALID without any digits and never reach MASTER") {
             val f = Fixture()
-            f.service.search(f.actor, MerchantSearchCriteria(registrationNumber = "0000000001"), ctx).shouldBeInstanceOf<MerchantLookupResult.Found>()
+            f.service.search(f.actor, MerchantSearchCriteria(registrationNumber = "0000000015"), ctx).shouldBeInstanceOf<MerchantLookupResult.Found>()
             listOf("123456789", "12345678901", "123-45-6789", "12345678９0").forEach {
                 f.service.search(f.actor, MerchantSearchCriteria(registrationNumber = it), ctx) shouldBe MerchantLookupResult.InvalidInput
             }
@@ -207,7 +207,7 @@ class MerchantLookupServiceSpec : BehaviorSpec({
             f.auditRows() shouldBe listOf(listOf("MERCHANT_BRN_SEARCHED", "OK", "000*******;results=0".let { "brn=$it" }, null)) +
                 List(4) { listOf("MERCHANT_BRN_SEARCHED", "INVALID_INPUT", "brn=INVALID", null) } +
                 listOf(listOf("MERCHANT_BRN_SEARCHED", "INVALID_INPUT", "brn=123*******", null))
-            f.audits.forEach { it.toString() + it.detail shouldNotContain "4567890" }
+            f.audits.forEach { it.toString() + it.detail shouldNotContain "4567891" }
         }
         Then("MASTER unavailable is audited as UNAVAILABLE; the dedicated per-minute limit is audited as RATE_LIMITED and counted") {
             val f = Fixture(brnPerMinute = 1)

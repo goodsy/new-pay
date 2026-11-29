@@ -24,7 +24,7 @@ import {
   type BusinessForm,
 } from '../lib/businessProfile'
 import { defaultSubmissionId } from '../lib/registration'
-import { displayRegistrationNumber, isRegistrationNumber } from '../lib/registrationNumber'
+import { displayRegistrationNumber, isNewRegistrationNumber, newRegistrationNumberMessage } from '../lib/registrationNumber'
 import { createScreenMemory, useRemembered, type ScreenMemory } from '../lib/screenMemory'
 import { sendUnknownLocked } from '../lib/useUnknownLockedSubmission'
 
@@ -361,7 +361,8 @@ export function BusinessProfileFormScreen({
 
   const checkDuplicate = async () => {
     if (dupBusy) return
-    if (!isRegistrationNumber(number)) {
+    // BIZ-GUIDE-ALIGN-001 §3.4(D-GOV-030 ⑩ P-3): 새 입력 칸 — 형식 + 검증번호가 맞을 때만 번호 조회를 부른다(감사·버킷 소모 없음).
+    if (!isNewRegistrationNumber(number)) {
       setNumberFormatError(true)
       return
     }
@@ -411,7 +412,9 @@ export function BusinessProfileFormScreen({
 
   const existingText = (item: BusinessLookupItem) => `${item.businessName} · ${displayRegistrationNumber(item.registrationNumber)}`
   const title = !detail ? '사업자 등록' : detail.business.registrationStatus === 'DRAFT' ? '사업자 이어서 입력' : '사업자 수정'
-  const numberError = numberFormatError ? '사업자등록번호는 숫자 10자리입니다.' : err('registrationNumber')
+  // BIZ-GUIDE-ALIGN-001 §3.4(제안 BR-BIZ-441): 10자리가 아니면 형식 문구, 10자리인데 검증번호 불일치면 검증번호 문구(화면이 입력을 안다 — 서버 400 FORMAT도 같은 규칙).
+  const numberError = numberFormatError ? newRegistrationNumberMessage(number) : err('registrationNumber')
+  const createNumberError = errors.registrationNumber === 'FORMAT' && createNumber !== null ? newRegistrationNumberMessage(createNumber) : err('registrationNumber')
 
   // ── 목록 행 갱신 ──
   const setRow = <K extends 'businessTypes' | 'businessItems'>(list: K, index: number, value: string) =>
@@ -566,6 +569,8 @@ export function BusinessProfileFormScreen({
                   <span className="flex min-h-9 items-center rounded-md border border-dashed px-3 font-mono">{createNumber === null ? '' : displayRegistrationNumber(createNumber)}</span>
                   <ActionButton workspace={workspace} type="button" variant="outline" className="h-9 py-0" disabled={locked} onClick={() => { dupGeneration.current += 1; setConfirmed(null); setDupCheck(null) }}>번호 다시 입력</ActionButton>
                 </div>
+                {/* BIZ-GUIDE-ALIGN-001 §3.4: 저장 시 서버가 번호를 거절하면(400 FORMAT — 화면 검사와 어긋난 경우) 이 줄에 문구를 보인다. */}
+                {createNumberError && <p className="fieldnote text-xs text-destructive">{createNumberError}</p>}
                 <p className="fieldnote text-xs text-muted-foreground">{DRAFT_HINT}</p>
               </div>
             )}

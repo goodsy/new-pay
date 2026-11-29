@@ -15,7 +15,7 @@ const REG = individualRegisteredDetail(1)
 const MER = `mer_${'0'.repeat(25)}9`
 const MERCHANT: MerchantDetail = {
   merchant: { merchantId: MER, merchantCode: 'shop000009', name: '연결 가맹점', lifecycle: 'ACTIVE', entitlementRevision: 1, createdAt: '2026-11-18T00:00:00.000Z' },
-  business: { businessId: bizId(1), name: '데모 사업자', registrationNumber: '7781234567', lifecycle: 'ACTIVE' },
+  business: { businessId: bizId(1), name: '데모 사업자', registrationNumber: '7781234571', lifecycle: 'ACTIVE' },
   sites: [], contracts: [], accounts: [], limits: [], propagation: null, pendingApprovals: [],
 }
 
@@ -27,7 +27,7 @@ describe('App — 사업자 상세 연결 가맹점 → 가맹점 상세(B5)', (
       approvals: vi.fn(async () => ({ approvals: [] })),
       searchBusinesses: vi.fn(async () => ({ items: [listItemOf(REG)], next: null })),
       businessDetail: vi.fn(async () => REG),
-      merchantSearch: vi.fn(async () => ({ items: [{ merchantId: MER, merchantCode: 'shop000009', merchantName: '연결 가맹점', businessId: bizId(1), businessName: '데모 사업자', registrationNumber: '7781234567', lifecycle: 'ACTIVE', entitlementRevision: 1, midCount: 0, createdAt: '2026-11-18T00:00:00.000Z' }], nextCursor: null })),
+      merchantSearch: vi.fn(async () => ({ items: [{ merchantId: MER, merchantCode: 'shop000009', merchantName: '연결 가맹점', businessId: bizId(1), businessName: '데모 사업자', registrationNumber: '7781234571', lifecycle: 'ACTIVE', entitlementRevision: 1, midCount: 0, createdAt: '2026-11-18T00:00:00.000Z' }], nextCursor: null })),
       merchantDetail,
       merchantHistory: vi.fn(async () => ({ items: [], nextCursor: null })),
     } as Partial<AdminApi>)

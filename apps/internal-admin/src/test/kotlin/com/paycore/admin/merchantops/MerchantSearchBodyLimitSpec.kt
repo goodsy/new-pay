@@ -25,9 +25,9 @@ class MerchantSearchBodyLimitSpec : BehaviorSpec({
 
     val limit = MerchantController.MAX_SEARCH_BODY_BYTES
 
-    /** 무한히 `{"registrationNumber":"1234567890","pad":"aaaa…`를 내주며 읽은 바이트를 센다. */
+    /** 무한히 `{"registrationNumber":"1234567891","pad":"aaaa…`를 내주며 읽은 바이트를 센다. */
     class CountingStream : ServletInputStream() {
-        private val head = """{"registrationNumber":"1234567890","pad":"""".toByteArray(Charsets.UTF_8)
+        private val head = """{"registrationNumber":"1234567891","pad":"""".toByteArray(Charsets.UTF_8)
         var read = 0L
         override fun read(): Int = (if (read < head.size) head[read.toInt()].toInt() else 'a'.code).also { read++ }
         override fun isFinished() = false

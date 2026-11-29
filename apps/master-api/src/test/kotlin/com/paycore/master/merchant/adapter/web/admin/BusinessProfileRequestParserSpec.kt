@@ -32,7 +32,7 @@ import java.time.LocalDate
  */
 class BusinessProfileRequestParserSpec : BehaviorSpec({
 
-    val number = "1234567890"
+    val number = "1234567891"
     fun create(map: Map<String, Any?>) = BusinessProfileRequestParser.create(BusinessBodies.json(map).toByteArray(Charsets.UTF_8))
     fun update(map: Map<String, Any?>) = BusinessProfileRequestParser.update(BusinessBodies.json(map).toByteArray(Charsets.UTF_8))
     fun complete(map: Map<String, Any?>) = BusinessProfileRequestParser.completeRegistration(BusinessBodies.json(map).toByteArray(Charsets.UTF_8))
@@ -104,6 +104,22 @@ class BusinessProfileRequestParserSpec : BehaviorSpec({
             BusinessProfileRequestParser.create("$raw {}".toByteArray()) shouldBe BusinessCommandParse.Malformed
             BusinessProfileRequestParser.create("[]".toByteArray()) shouldBe BusinessCommandParse.Malformed
             BusinessProfileRequestParser.create(ByteArray(0)) shouldBe BusinessCommandParse.Malformed
+        }
+    }
+
+    // BIZ-GUIDE-ALIGN-001 T1-03(§3.2 — D-GOV-030 ⑩ P-3): 새 번호(생성 본문)는 검증번호까지 본다 — 불일치는 기존 registrationNumber FORMAT(새 code 없음, 값 없음).
+    // 하이픈 본문은 지금처럼 FORMAT(MASTER 계약 불변 — P-1). 조회 parser는 Q-GUIDE-14 답 전까지 형식만(아래 번호 조회 Given의 `0123456789`).
+    Given("T1-03 a create body whose registration number fails the check digit") {
+        Then("DRAFT and REGISTERED alike → registrationNumber FORMAT only; a hyphenated number stays FORMAT") {
+            listOf("DRAFT" to BusinessBodies.draftMinimal(), "REGISTERED" to BusinessBodies.individual()).forEach { (status, content) ->
+                withClue(status) {
+                    val errs = errors(create(BusinessBodies.createMap(status = status, number = com.paycore.master.merchant.domain.TestRegistrationNumbers.LEGACY_CHECKSUM_INVALID,
+                        content = content)))
+                    errs shouldBe listOf(BusinessFieldError("registrationNumber", BusinessFieldErrorCode.FORMAT))
+                    errs.toString() shouldNotContain com.paycore.master.merchant.domain.TestRegistrationNumbers.LEGACY_CHECKSUM_INVALID
+                }
+            }
+            errors(create(BusinessBodies.createMap(number = "123-45-67891"))) shouldBe listOf(BusinessFieldError("registrationNumber", BusinessFieldErrorCode.FORMAT))
         }
     }
 
@@ -229,7 +245,7 @@ class BusinessProfileRequestParserSpec : BehaviorSpec({
         }
         Then("a registrationNumber field, unknown values, bad dates, from > to, bad cursor, limit out of range, wrong types are rejected") {
             listOf(
-                """{"registrationNumber":"1234567890"}""", """{"businessType":"FOREIGN"}""", """{"registrationStatus":"draft"}""",
+                """{"registrationNumber":"1234567891"}""", """{"businessType":"FOREIGN"}""", """{"registrationStatus":"draft"}""",
                 """{"createdFrom":"2026-02-30"}""", """{"createdFrom":"2026-11-18","createdTo":"2026-11-17"}""", """{"createdFrom":"20261117"}""",
                 """{"after":"mer_01JC0000000000000000000001"}""", """{"limit":0}""", """{"limit":51}""", """{"limit":"20"}""", """{"displayNamePrefix":""}""",
                 """{"displayNamePrefix":" a"}""", """{"limit":1,"limit":2}""", """{} []""", "[]",
@@ -242,9 +258,9 @@ class BusinessProfileRequestParserSpec : BehaviorSpec({
         Then("only {\"registrationNumber\":\"<10 digits>\"} parses") {
             parse("""{"registrationNumber":"0123456789"}""")!!.value shouldBe "0123456789"
             listOf(
-                """{"registrationNumber":"123-45-67890"}""", """{"registrationNumber":"123456789"}""", """{"registrationNumber":1234567890}""",
-                """{"registrationNumber":"1234567890","x":1}""", """{"registrationNumber":"1234567890","registrationNumber":"1234567890"}""",
-                """{"registrationNumber":"1234567890"} {}""", """{}""", """{"registrationNumber":null}""",
+                """{"registrationNumber":"123-45-67891"}""", """{"registrationNumber":"123456789"}""", """{"registrationNumber":1234567891}""",
+                """{"registrationNumber":"1234567891","x":1}""", """{"registrationNumber":"1234567891","registrationNumber":"1234567891"}""",
+                """{"registrationNumber":"1234567891"} {}""", """{}""", """{"registrationNumber":null}""",
             ).forEach { withClue(it) { parse(it) shouldBe null } }
         }
     }

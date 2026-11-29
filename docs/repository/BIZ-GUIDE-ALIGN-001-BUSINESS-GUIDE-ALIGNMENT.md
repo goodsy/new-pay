@@ -612,3 +612,13 @@ r1 MINOR-11(Coordinator 결정): 지금 묻는 질문은 Q-GUIDE-14 하나다. �
 | ⑤ | 후보 재수신 뒤 재선택 기준 | 같은 표시명 정확히 1명일 때만 재선택, 0명·동명이인이면 '전체' + 안내(§4.2, T2-12 동명이인 경우) |
 | ⑥ | 점검과 배포 사이 공백 | 배포 직전 재실행·0건 확인, 가능하면 등록 작업 멈춤 공지 뒤(§3.7 4단계) |
 | ⑦ | 점검 세부 | ADMIN 마지막 행 순서 = 발생 시각 ms → PK, MASTER 분류 = 행 있음(SUCCESS/REJECTED)/없음(PENDING은 같은 TX라 커밋되지 않음), §12 번호 순서 정정(10을 9 뒤로)(§3.7, §12) |
+
+## 16. S1 구현 기록 (2026-11-30, 구현 리뷰 APPROVED)
+
+- **편차 1 (리뷰 MINOR-1, Coordinator 수용):** S1-1에서 시험의 무효 번호 약 74개 파일은 리터럴 값만 유효 번호로 교체했다. `TestRegistrationNumbers` 상수는 새 시험·생성기·Invalid Fixture에만 쓴다.
+  - 이유: JSON 문자열 안 리터럴까지 상수로 바꾸면 변경량과 위험이 크다.
+  - 남는 위험: 무효 리터럴이 다시 들어오는 것을 막는 장치가 없다. 생성 경로에서는 RED가 난다.
+  - 후속 후보: 상수 전환을 정리 작업으로 둔다.
+- **편차 2 (리뷰 MINOR-6):** T1-10은 두 시험의 합으로 증명한다. ADMIN `BusinessProfileServiceSpec`은 하이픈 유무와 관계없이 같은 본문·키·correlation이 만들어짐을 보이고, 기존 MASTER `BusinessProfileConcurrencySpec`은 같은 번호 동시 생성이 1건만 되는 것을 보인다(BR-BIZ-003).
+- **편차 3:** T1-15(Demo e2e)와 §3.7 점검 1~4단계는 Demo 반영 때 실행하고, 결과를 tasks.json에 기록한다.
+- 리뷰 후속(MINOR-2·3·4·7, NIT-3)은 반영했다. NIT-1(`maskedNumber` 기본값 제거)은 S1-3b에서 한다.

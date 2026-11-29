@@ -19,8 +19,8 @@ object MasterSchemaRows {
 
     fun id(prefix: String): String = prefix + "_" + (1..26).map { CROCKFORD[random.nextInt(CROCKFORD.length)] }.joinToString("")
 
-    /** 10자리 숫자 등록번호(시험 값, 실제 사업자 아님). */
-    fun registrationNumber(): String = (1..10).map { random.nextInt(10) }.joinToString("")
+    /** 10자리 숫자 등록번호(시험 값, 실제 사업자 아님 — 검증번호가 맞는 값, BIZ-GUIDE-ALIGN-001 §3.6). */
+    fun registrationNumber(): String = com.paycore.master.merchant.domain.TestRegistrationNumbers.random()
 
     fun channel(): String = "shop-" + id("x").substring(2).lowercase() + ".example.test"
 

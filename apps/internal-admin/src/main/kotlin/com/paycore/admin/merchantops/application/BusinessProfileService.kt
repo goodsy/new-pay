@@ -52,7 +52,11 @@ class BusinessProfileService(
     private val audit = BusinessAudit(transactionManager, sessions, recorder)
     private val registrations = ActorMinuteWindows({ limits.registrationsPerMinute })
 
-    override fun execute(actorId: String, request: BusinessProfileRequest, context: AdminRequestContext): BusinessProfileResult {
+    // BIZ-GUIDE-ALIGN-001 §3.1(D-GOV-030 ⑨ P-1·P-2, r1 MAJOR-4): 번호 정규화는 Use Case 진입 직후 — 감사 detail(PreDetail)·역할·형식 검사·MASTER 본문이 모두 정규화 값을 쓴다.
+    override fun execute(actorId: String, request: BusinessProfileRequest, context: AdminRequestContext): BusinessProfileResult =
+        executeNormalized(actorId, normalized(request), context)
+
+    private fun executeNormalized(actorId: String, request: BusinessProfileRequest, context: AdminRequestContext): BusinessProfileResult {
         val operation = request.operation
         val view = audit.frontGate(actorId) ?: return finish(operation, "FORBIDDEN", BusinessProfileResult.Forbidden, context.correlationId)
         val pre = PreDetail(request)
@@ -223,6 +227,15 @@ class BusinessProfileService(
         else -> "-"
     }
 
+    /** 생성의 번호만 정규화한다(실패면 원 값 — 기존 형식 오류 경로). 수정·등록 완료에는 번호가 없다(BR-BIZ-004). */
+    private fun normalized(request: BusinessProfileRequest): BusinessProfileRequest {
+        if (request !is BusinessProfileRequest.Create) return request
+        val number = RegistrationNumberInput.normalizedOrRaw(request.registrationNumber)
+        if (number == request.registrationNumber) return request
+        metrics.registrationNumberNormalized(NORMALIZED_PATH)
+        return request.withRegistrationNumber(number)
+    }
+
     private fun finish(operation: BusinessProfileOperation, resultCode: String, outcome: BusinessProfileResult, correlationId: String): BusinessProfileResult {
         metrics.command(operation.masterOperation, if (outcome == BusinessProfileResult.AuditUnavailable) "AUDIT_UNAVAILABLE" else resultCode)
         log.info("operation=business-profile kind={} correlationId={} result={}", operation, correlationId, outcome.javaClass.simpleName)
@@ -235,7 +248,8 @@ class BusinessProfileService(
         private val tail: List<String> = when (request) {
             is BusinessProfileRequest.Create -> listOfNotNull(
                 request.registrationStatus.takeIf { it in BusinessProfileInputRules.CREATE_STATUSES }?.let { "status=$it" },
-                BusinessAudit.maskedNumber(request.registrationNumber),
+                // BIZ-GUIDE-ALIGN-001 BR-BIZ-442: 생성은 검증번호 적용 경로 — 불일치 번호는 역할 거절·한도 초과 행도 brn=INVALID(판정 전 번호를 남기지 않는다).
+                BusinessAudit.maskedNumber(request.registrationNumber, checksum = true),
                 // ADMIN-BIZ-UI-FB-001 B4: 영업 담당자 지정은 있음 표시만(계정 키·표시명 없음 — 값은 MASTER 배정 이력).
                 request.salesManager?.let { "salesManager=PRESENT" },
             )
@@ -266,6 +280,7 @@ class BusinessProfileService(
         const val REGISTRATION = "REGISTRATION"
         const val REGISTRATION_NUMBER = "REGISTRATION_NUMBER"
         const val SUB_PREFIX = 8
+        const val NORMALIZED_PATH = "create"
         const val CHANGE_PENDING = "BUSINESS_CHANGE_PENDING"
         val CONFLICT_REJECTIONS = setOf("BUSINESS_CRITICAL_CHANGE_APPROVAL_REQUIRED", "BUSINESS_SUBJECT_CHANGE_NOT_ALLOWED")
     }

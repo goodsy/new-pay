@@ -58,12 +58,16 @@ class BusinessQueryServiceSpec : BehaviorSpec({
     val biz = "biz_01JC0000000000000000000001"
     val ctx = AdminRequestContext("req-q", "127.0.0.1")
     val found = linkedMapOf<String, Any?>(
-        "items" to listOf(linkedMapOf("businessId" to biz, "businessName" to "시험 사업자", "registrationNumber" to "9120000001", "registrationStatus" to "DRAFT")),
+        "items" to listOf(linkedMapOf("businessId" to biz, "businessName" to "시험 사업자", "registrationNumber" to "9120000004", "registrationStatus" to "DRAFT")),
     )
 
     class Fixture(roles: Set<String> = setOf("OPERATOR"), status: String = "ACTIVE", businessReads: Int = 30, brnPerMinute: Int = 10, merchantLookups: Int = 30) {
         val audits: MutableList<AuditRecord> = Collections.synchronizedList(mutableListOf())
         val calls: MutableList<String> = Collections.synchronizedList(mutableListOf())
+        /** BIZ-GUIDE-ALIGN-001 T1-06b·T1-08: MASTER에 넘긴 번호·criteria·명령(정규화 값인지 대조). */
+        val lookedUpNumbers: MutableList<String> = Collections.synchronizedList(mutableListOf())
+        val merchantCriteria: MutableList<MerchantSearchCriteria> = Collections.synchronizedList(mutableListOf())
+        val businessCommands: MutableList<MasterBusinessCommand> = Collections.synchronizedList(mutableListOf())
         val metrics: MutableList<String> = Collections.synchronizedList(mutableListOf())
         var failAudit = false
         var detailReply: MasterCallResult = MasterCallResult.Found(linkedMapOf("business" to linkedMapOf("businessId" to "biz_01JC0000000000000000000001")))
@@ -99,6 +103,9 @@ class BusinessQueryServiceSpec : BehaviorSpec({
             }
             override fun command(operation: String, result: String) = Unit
             override fun commandUnknown(operation: String) = Unit
+            override fun registrationNumberNormalized(path: String) {
+                metrics += "normalized:$path"
+            }
         }
         val businessMetrics = object : BusinessOpsMetrics {
             override fun lookup(result: String) {
@@ -111,7 +118,7 @@ class BusinessQueryServiceSpec : BehaviorSpec({
         }
         val gateway = object : MasterBusinessGateway {
             override fun search(criteria: BusinessSearchCriteria): MasterCallResult = searchReply.also { calls += "search" }
-            override fun lookup(registrationNumber: String): MasterCallResult = lookupReply.also { calls += "lookup" }
+            override fun lookup(registrationNumber: String): MasterCallResult = lookupReply.also { calls += "lookup"; lookedUpNumbers += registrationNumber }
             override fun detail(businessId: String): MasterCallResult = detailReply.also { calls += "detail" }
             // MERCHANT-FLOW-001 FLOW-1: 상세가 섹션도 함께 부른다 — 이 Spec의 기존 호출 순서 기대값은 섹션을 세지 않는다(섹션 동작은 BusinessContractProgressSpec).
             override fun contractIntakes(businessId: String): MasterCallResult = MasterCallResult.NotFound
@@ -123,10 +130,11 @@ class BusinessQueryServiceSpec : BehaviorSpec({
             override fun proposalOriginal(businessId: String, proposalId: String): MasterCallResult = error("not used")
             override fun changeEvidence(businessId: String, historyId: Long): MasterCallResult = error("not used")
             override fun command(command: MasterBusinessCommand): MasterBusinessCommandResult =
-                MasterBusinessCommandResult.Decided(false, null, "BUSINESS_REGISTRATION_NUMBER_DUPLICATE", false, null).also { calls += "command" }
+                MasterBusinessCommandResult.Decided(false, null, "BUSINESS_REGISTRATION_NUMBER_DUPLICATE", false, null).also { calls += "command"; businessCommands += command }
         }
         val merchantGateway = object : MasterOpsGateway {
-            override fun search(criteria: MerchantSearchCriteria): MasterCallResult = MasterCallResult.Found(linkedMapOf("items" to emptyList<Any>(), "nextCursor" to null)).also { calls += "merchant-search" }
+            override fun search(criteria: MerchantSearchCriteria): MasterCallResult =
+                MasterCallResult.Found(linkedMapOf("items" to emptyList<Any>(), "nextCursor" to null)).also { calls += "merchant-search"; merchantCriteria += criteria }
             override fun detail(merchantId: String): MasterCallResult = error("not used")
             override fun history(merchantId: String, afterSeq: Long): MasterCallResult = error("not used")
             override fun command(command: MasterCommand): MasterCommandResult = error("not used")
@@ -160,7 +168,7 @@ class BusinessQueryServiceSpec : BehaviorSpec({
                     f.query.search(actorId, BusinessSearchCriteria(), ctx) shouldBe BusinessQueryResult.Forbidden
                     f.query.detail(actorId, biz, ctx) shouldBe BusinessQueryResult.Forbidden
                     f.query.history(actorId, biz, null) shouldBe BusinessQueryResult.Forbidden
-                    f.lookup.lookup(actorId, "9120000001", ctx) shouldBe BusinessQueryResult.Forbidden
+                    f.lookup.lookup(actorId, "9120000004", ctx) shouldBe BusinessQueryResult.Forbidden
                     f.query.rejectMalformedSearch(actorId, ctx) shouldBe BusinessQueryResult.Forbidden
                     f.calls.shouldBeEmpty()
                     // 감사 대상 action(상세·번호 조회 + B3 목록)만 FORBIDDEN 1행씩 — 앞단 밖(UNMASK 단독)은 감사 없음.
@@ -180,7 +188,7 @@ class BusinessQueryServiceSpec : BehaviorSpec({
                     f.query.search(actorId, BusinessSearchCriteria(limit = 20), ctx).shouldBeInstanceOf<BusinessQueryResult.Found>()
                     f.query.detail(actorId, biz, ctx).shouldBeInstanceOf<BusinessQueryResult.Found>()
                     f.query.history(actorId, biz, 41).shouldBeInstanceOf<BusinessQueryResult.Found>()
-                    f.lookup.lookup(actorId, "9120000001", ctx).shouldBeInstanceOf<BusinessQueryResult.Found>()
+                    f.lookup.lookup(actorId, "9120000004", ctx).shouldBeInstanceOf<BusinessQueryResult.Found>()
                     f.calls shouldBe listOf("search", "detail", "history:41", "lookup")
                 }
             }
@@ -188,7 +196,7 @@ class BusinessQueryServiceSpec : BehaviorSpec({
         Then("an inactive account → 403 with no audit") {
             val f = Fixture(status = "LOCKED")
             f.query.detail(actorId, biz, ctx) shouldBe BusinessQueryResult.Forbidden
-            f.lookup.lookup(actorId, "9120000001", ctx) shouldBe BusinessQueryResult.Forbidden
+            f.lookup.lookup(actorId, "9120000004", ctx) shouldBe BusinessQueryResult.Forbidden
             f.audits.shouldBeEmpty()
         }
     }
@@ -236,14 +244,14 @@ class BusinessQueryServiceSpec : BehaviorSpec({
             repeat(8) { f.query.search(actorId, BusinessSearchCriteria(), ctx).shouldBeInstanceOf<BusinessQueryResult.Found>() }
             repeat(8) { f.query.detail(actorId, biz, ctx).shouldBeInstanceOf<BusinessQueryResult.Found>() }
             repeat(7) { f.query.history(actorId, biz, null).shouldBeInstanceOf<BusinessQueryResult.Found>() }
-            repeat(7) { f.lookup.lookup(actorId, "9120000001", ctx).shouldBeInstanceOf<BusinessQueryResult.Found>() }
+            repeat(7) { f.lookup.lookup(actorId, "9120000004", ctx).shouldBeInstanceOf<BusinessQueryResult.Found>() }
             val masterCalls = f.calls.size
             masterCalls shouldBe 30
             val audited = f.audits.size
             f.query.search(actorId, BusinessSearchCriteria(), ctx) shouldBe BusinessQueryResult.RateLimited
             f.query.history(actorId, biz, null) shouldBe BusinessQueryResult.RateLimited
             f.query.detail(actorId, biz, ctx) shouldBe BusinessQueryResult.RateLimited
-            f.lookup.lookup(actorId, "9120000001", ctx) shouldBe BusinessQueryResult.RateLimited
+            f.lookup.lookup(actorId, "9120000004", ctx) shouldBe BusinessQueryResult.RateLimited
             f.calls.size shouldBe 30
             // 기대값 변경(ADMIN-BIZ-UI-FB-001 B3 T3-07 — D-GOV-028 ①): 목록 창 초과도 RATE_LIMITED 1행.
             f.audits.drop(audited).map { "${it.action}|${it.resultCode}" } shouldBe
@@ -265,7 +273,7 @@ class BusinessQueryServiceSpec : BehaviorSpec({
     Given("ADMIN-BIZ-UI-FB-001 B3 list audit and representative projection (D-GOV-028 ①·D-GOV-029 ①③ — 명세 §3.4~§3.7)") {
         fun key(i: Int) = "biz_01JD" + i.toString().padStart(22, '0')
         fun item(i: Int, name: String?) = linkedMapOf<String, Any?>(
-            "businessId" to key(i), "businessName" to "DEMO 상호 $i", "registrationNumber" to "9120000001", "businessType" to "INDIVIDUAL", "registrationStatus" to "REGISTERED",
+            "businessId" to key(i), "businessName" to "DEMO 상호 $i", "registrationNumber" to "9120000004", "businessType" to "INDIVIDUAL", "registrationStatus" to "REGISTERED",
             "verificationStatus" to "NOT_CHECKED", "representativeName" to name, "representativeCount" to (if (name == null) 0L else 2L), "merchantCount" to 0L,
             "contractSummary" to linkedMapOf("kind" to "NONE", "status" to null), "createdAt" to "2026-11-17T00:30:00.000Z", "updatedAt" to "2026-11-17T01:00:00.000Z",
         )
@@ -401,59 +409,142 @@ class BusinessQueryServiceSpec : BehaviorSpec({
         Then("found → OK `brn=912*******;results=1` with targetRef = businessId; the document keeps businessId and registrationStatus (D-BIZLOOKUP-001·D-BIZ-006 ③); not found → results=0 without target") {
             val f = Fixture(roles = setOf("APPROVER"))
             f.lookupReply = MasterCallResult.Found(found)
-            f.lookup.lookup(actorId, "9120000001", ctx) shouldBe BusinessQueryResult.Found(found)
+            f.lookup.lookup(actorId, "9120000004", ctx) shouldBe BusinessQueryResult.Found(found)
             f.lookupReply = MasterCallResult.Found(linkedMapOf("items" to emptyList<Any>()))
-            f.lookup.lookup(actorId, "9120000002", ctx)
+            f.lookup.lookup(actorId, "9120000019", ctx)
             f.row(0) shouldBe "BUSINESS_BRN_LOOKUP|OK|brn=912*******;results=1|$biz"
             f.row(1) shouldBe "BUSINESS_BRN_LOOKUP|OK|brn=912*******;results=0|null"
             // BRN-UNMASK-001(D-BIZ-007): 결과 문서는 원문 번호를 담아도(화면 표시용) 감사 detail에는 마스킹만 — 원문 0건.
-            f.audits.forEach { a -> withClue(a.detail) { (a.detail ?: "").contains("9120000001") shouldBe false } }
+            f.audits.forEach { a -> withClue(a.detail) { (a.detail ?: "").contains("9120000004") shouldBe false } }
             f.metrics.count { it == "lookup:OK" } shouldBe 2
         }
         Then("malformed body (null) and wrong formats are attempts: INVALID_INPUT `brn=INVALID`, before any bucket use; MASTER failure → UNAVAILABLE row; audit failure → no result") {
             val f = Fixture(brnPerMinute = 1)
             f.lookup.lookup(actorId, null, ctx) shouldBe BusinessQueryResult.InvalidInput
-            f.lookup.lookup(actorId, "912-00-00001", ctx) shouldBe BusinessQueryResult.InvalidInput
+            // 기대값 변경(BIZ-GUIDE-ALIGN-001 P-1 — D-GOV-030 ⑨): ASCII 하이픈은 이제 정규화된다 → 형식 오류 사례를 다른 대시(U+2010 — 정규화 대상 아님, BR-BIZ-439)로 바꿨다.
+            f.lookup.lookup(actorId, "912\u201000\u201000004", ctx) shouldBe BusinessQueryResult.InvalidInput
             f.lookup.lookup(actorId, "91200000011", ctx) shouldBe BusinessQueryResult.InvalidInput
             f.audits.map { it.detail } shouldBe listOf("brn=INVALID", "brn=INVALID", "brn=INVALID")
             f.calls.shouldBeEmpty()
             f.lookupReply = MasterCallResult.Unavailable("RESPONSE_UNREADABLE")
-            f.lookup.lookup(actorId, "9120000001", ctx).shouldBeInstanceOf<BusinessQueryResult.Unavailable>()
+            f.lookup.lookup(actorId, "9120000004", ctx).shouldBeInstanceOf<BusinessQueryResult.Unavailable>()
             f.row(3) shouldBe "BUSINESS_BRN_LOOKUP|UNAVAILABLE|brn=912*******|null"
             val g = Fixture()
             g.failAudit = true
             g.lookupReply = MasterCallResult.Found(found)
-            g.lookup.lookup(actorId, "9120000001", ctx) shouldBe BusinessQueryResult.AuditUnavailable
+            g.lookup.lookup(actorId, "9120000004", ctx) shouldBe BusinessQueryResult.AuditUnavailable
         }
         Then("shared bucket (C-3): 10 lookups → the 11th is 429 RATE_LIMITED; in the same minute a merchant BRN search and a business create are also refused by the bucket") {
             val f = Fixture(brnPerMinute = 10, businessReads = 100)
-            repeat(10) { f.lookup.lookup(actorId, "9120000001", ctx).shouldBeInstanceOf<BusinessQueryResult.Found>() }
-            f.lookup.lookup(actorId, "9120000001", ctx) shouldBe BusinessQueryResult.RateLimited
+            repeat(10) { f.lookup.lookup(actorId, "9120000004", ctx).shouldBeInstanceOf<BusinessQueryResult.Found>() }
+            f.lookup.lookup(actorId, "9120000004", ctx) shouldBe BusinessQueryResult.RateLimited
             f.audits.last().let { "${it.resultCode}|${it.detail}" } shouldBe "RATE_LIMITED|brn=912*******"
             f.metrics shouldContain "rate:REGISTRATION_NUMBER"
-            f.merchants.search(actorId, MerchantSearchCriteria(registrationNumber = "9120000001"), ctx) shouldBe MerchantLookupResult.RateLimited
+            f.merchants.search(actorId, MerchantSearchCriteria(registrationNumber = "9120000004"), ctx) shouldBe MerchantLookupResult.RateLimited
             f.profiles.execute(actorId, BusinessInputFixture.create("%032x".format(1)), ctx) shouldBe BusinessProfileResult.RateLimited
             f.calls.count { it == "lookup" } shouldBe 10
             f.calls.none { it == "command" || it == "merchant-search" } shouldBe true
         }
         Then("control: merchant BRN searches and business creates drain the same bucket the lookup uses") {
             val f = Fixture(brnPerMinute = 3, businessReads = 100)
-            f.merchants.search(actorId, MerchantSearchCriteria(registrationNumber = "9120000001"), ctx).shouldBeInstanceOf<MerchantLookupResult.Found>()
+            f.merchants.search(actorId, MerchantSearchCriteria(registrationNumber = "9120000004"), ctx).shouldBeInstanceOf<MerchantLookupResult.Found>()
             f.profiles.execute(actorId, BusinessInputFixture.create("%032x".format(2)), ctx).shouldBeInstanceOf<BusinessProfileResult.Decided>() // 중복 → 확정
-            f.lookup.lookup(actorId, "9120000001", ctx).shouldBeInstanceOf<BusinessQueryResult.Found>()
-            f.lookup.lookup(actorId, "9120000001", ctx) shouldBe BusinessQueryResult.RateLimited
+            f.lookup.lookup(actorId, "9120000004", ctx).shouldBeInstanceOf<BusinessQueryResult.Found>()
+            f.lookup.lookup(actorId, "9120000004", ctx) shouldBe BusinessQueryResult.RateLimited
         }
         Then("twenty concurrent lookups against a bucket of 10 → exactly 10 reach MASTER; every attempt has one audit row") {
             val f = Fixture(brnPerMinute = 10, businessReads = 100)
             val pool = Executors.newFixedThreadPool(20)
             val barrier = CyclicBarrier(20)
-            val results = (1..20).map { pool.submit<BusinessQueryResult> { barrier.await(10, TimeUnit.SECONDS); f.lookup.lookup(actorId, "9120000001", ctx) } }
+            val results = (1..20).map { pool.submit<BusinessQueryResult> { barrier.await(10, TimeUnit.SECONDS); f.lookup.lookup(actorId, "9120000004", ctx) } }
                 .map { it.get(30, TimeUnit.SECONDS) }
             pool.shutdown()
             results.count { it is BusinessQueryResult.Found } shouldBe 10
             results.count { it == BusinessQueryResult.RateLimited } shouldBe 10
             f.calls.count { it == "lookup" } shouldBe 10
             f.audits.size shouldBe 20
+        }
+    }
+    // ---- BIZ-GUIDE-ALIGN-001 S1-3a(§3.1 — D-GOV-030 ⑨ P-1·P-2, r1 MAJOR-4): 세 경로(생성·번호 조회·가맹점 번호 검색)는 Use Case 진입 직후 정규화한다 ----
+    Given("T1-06b·T1-08 a hyphenated / spaced registration number on the three paths") {
+        val raw = "123-45-67891"
+        val spaced = " 123 45\t67891 "
+        val normalized = "1234567891"
+        var subSeq = 0
+        fun sub() = "%032x".format(++subSeq)
+        fun noRawInput(f: Fixture) = f.audits.forEach { a -> withClue(a.detail) { listOf(raw, spaced, "123-45", "45-67891").none { (a.detail ?: "").contains(it) } shouldBe true } }
+
+        Then("a role outside VIEW / CREATE → FORBIDDEN rows with the normalized mask (brn=123*******), no MASTER call") {
+            val f = Fixture(roles = setOf("VIEWER"))
+            f.lookup.lookup(actorId, raw, ctx) shouldBe BusinessQueryResult.Forbidden
+            f.merchants.search(actorId, MerchantSearchCriteria(registrationNumber = spaced), ctx) shouldBe MerchantLookupResult.Forbidden
+            val s = sub()
+            f.profiles.execute(actorId, BusinessInputFixture.create(s, number = raw), ctx) shouldBe BusinessProfileResult.Forbidden
+            f.audits.map { "${it.action}|${it.resultCode}|${it.detail}" } shouldBe listOf(
+                "BUSINESS_BRN_LOOKUP|FORBIDDEN|brn=123*******", "MERCHANT_BRN_SEARCHED|FORBIDDEN|brn=123*******",
+                "BUSINESS_CREATE|FORBIDDEN|sub=${s.take(8)};status=REGISTERED;brn=123*******",
+            )
+            f.calls shouldBe emptyList()
+            noRawInput(f)
+        }
+
+        Then("a create whose normalized number fails the checksum is FORBIDDEN with brn=INVALID (the number is not kept before judgement — fail-closed)") {
+            val f = Fixture(roles = setOf("VIEWER"))
+            val s = sub()
+            f.profiles.execute(actorId, BusinessInputFixture.create(s, number = "123-45-67890"), ctx) shouldBe BusinessProfileResult.Forbidden
+            f.audits.single().detail shouldBe "sub=${s.take(8)};status=REGISTERED;brn=INVALID"
+        }
+
+        Then("the shared number bucket exhausted → RATE_LIMITED rows with the normalized mask on all three paths") {
+            val f = Fixture(brnPerMinute = 1)
+            f.lookup.lookup(actorId, TestRegistrationNumbers.random(), ctx).shouldBeInstanceOf<BusinessQueryResult.Found>()
+            f.audits.clear()
+            f.lookup.lookup(actorId, raw, ctx) shouldBe BusinessQueryResult.RateLimited
+            f.merchants.search(actorId, MerchantSearchCriteria(registrationNumber = spaced), ctx) shouldBe MerchantLookupResult.RateLimited
+            val s = sub()
+            f.profiles.execute(actorId, BusinessInputFixture.create(s, number = raw), ctx) shouldBe BusinessProfileResult.RateLimited
+            f.audits.map { "${it.action}|${it.resultCode}|${it.detail}" } shouldBe listOf(
+                "BUSINESS_BRN_LOOKUP|RATE_LIMITED|brn=123*******", "MERCHANT_BRN_SEARCHED|RATE_LIMITED|brn=123*******",
+                "BUSINESS_CREATE|RATE_LIMITED|sub=${s.take(8)};status=REGISTERED;brn=123*******",
+            )
+            noRawInput(f)
+        }
+
+        Then("OK: MASTER receives only the normalized 10 digits (lookup argument, merchant criteria, create body); audits use the normalized mask; normalization is counted per path") {
+            val f = Fixture()
+            f.lookup.lookup(actorId, raw, ctx).shouldBeInstanceOf<BusinessQueryResult.Found>()
+            f.merchants.search(actorId, MerchantSearchCriteria(registrationNumber = spaced, limit = 5), ctx).shouldBeInstanceOf<MerchantLookupResult.Found>()
+            f.profiles.execute(actorId, BusinessInputFixture.create(sub(), number = raw), ctx) // 이 대역 MASTER는 중복 거절을 돌려준다 — 결과 분류는 이 시험 대상 아님
+            f.lookedUpNumbers shouldBe listOf(normalized)
+            f.merchantCriteria.map { it.registrationNumber to it.limit } shouldBe listOf(normalized to 5)
+            f.businessCommands.map { it.body["registrationNumber"] } shouldBe listOf(normalized)
+            f.audits.take(3).map { "${it.action}|${it.resultCode}|${it.detail?.substringAfter("status=REGISTERED;")}" } shouldBe listOf(
+                "BUSINESS_BRN_LOOKUP|OK|brn=123*******;results=0", "MERCHANT_BRN_SEARCHED|OK|brn=123*******;results=0", "BUSINESS_CREATE|REQUESTED|brn=123*******",
+            )
+            f.audits.drop(2).forEach { withClue(it.resultCode) { it.detail!!.endsWith(";brn=123*******") shouldBe true } } // 생성 최종 행도 정규화 값 마스킹
+            f.metrics.filter { it.startsWith("normalized:") } shouldBe listOf("normalized:lookup", "normalized:merchant_search", "normalized:create")
+            noRawInput(f)
+        }
+
+        Then("an already-normalized number is not counted; a number that is still not 10 digits after normalization is INVALID_INPUT brn=INVALID without using the bucket") {
+            val f = Fixture(brnPerMinute = 2)
+            f.lookup.lookup(actorId, normalized, ctx).shouldBeInstanceOf<BusinessQueryResult.Found>()
+            f.metrics.filter { it.startsWith("normalized:") } shouldBe emptyList()
+            f.lookup.lookup(actorId, "123-45-6789", ctx) shouldBe BusinessQueryResult.InvalidInput
+            f.merchants.search(actorId, MerchantSearchCriteria(registrationNumber = "123\u201045\u201067891"), ctx) shouldBe MerchantLookupResult.InvalidInput
+            f.audits.drop(1).map { "${it.action}|${it.resultCode}|${it.detail}" } shouldBe listOf(
+                "BUSINESS_BRN_LOOKUP|INVALID_INPUT|brn=INVALID", "MERCHANT_BRN_SEARCHED|INVALID_INPUT|brn=INVALID",
+            )
+            f.lookup.lookup(actorId, normalized, ctx).shouldBeInstanceOf<BusinessQueryResult.Found>() // 버킷 2 중 1만 썼다
+            f.lookedUpNumbers shouldBe listOf(normalized, normalized)
+        }
+
+        Then("Q-GUIDE-14 not answered yet: lookups and merchant number searches stay format-only — a stored checksum-mismatch number is still looked up (S1-3b adds the checksum)") {
+            val f = Fixture()
+            f.lookup.lookup(actorId, TestRegistrationNumbers.LEGACY_CHECKSUM_INVALID, ctx).shouldBeInstanceOf<BusinessQueryResult.Found>()
+            f.merchants.search(actorId, MerchantSearchCriteria(registrationNumber = TestRegistrationNumbers.LEGACY_CHECKSUM_INVALID), ctx)
+                .shouldBeInstanceOf<MerchantLookupResult.Found>()
+            f.audits.map { it.detail } shouldBe listOf("brn=123*******;results=0", "brn=123*******;results=0")
         }
     }
 })

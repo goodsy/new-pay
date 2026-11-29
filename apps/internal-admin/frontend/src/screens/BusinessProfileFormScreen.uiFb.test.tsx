@@ -16,7 +16,7 @@ import { bizId, commandSucceeded, draftMinimalDetail, individualRegisteredDetail
  * ⑥ 칸을 고치면 그 칸 오류를 바로 지우고, 목록 오류(섹션)도 그 목록 행이 바뀌면 지운다. 칸 오류가 하나도 남지 않으면 요약 오류도 지운다.
  */
 const user = userEvent.setup({ delay: null })
-const BRN = '7781234560'
+const BRN = '7781234566'
 const field = (label: string) => screen.getByLabelText(label)
 const paste = async (label: string, value: string) => {
   const input = field(label)

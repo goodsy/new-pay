@@ -158,7 +158,7 @@ class BusinessProfileServiceSpec : BehaviorSpec({
         fun brnLeft(actor: String = "adm_01JC00000000000000000000V1"): Int = generateSequence { budget.admit(actor) }.takeWhile { it }.count()
     }
 
-    val existing = linkedMapOf<String, Any?>("businessId" to existingBiz, "businessName" to "기존 사업자", "registrationNumber" to "9120000001", "registrationStatus" to "DRAFT")
+    val existing = linkedMapOf<String, Any?>("businessId" to existingBiz, "businessName" to "기존 사업자", "registrationNumber" to "9120000004", "registrationStatus" to "DRAFT")
 
     Given("BIZ-3-2 permission constants (D-BIZ-006 ① — 사용자 결정 2026-11-17, m-6 four separate constants)") {
         Then("VIEW = {OPERATOR, APPROVER}, CREATE = UPDATE = COMPLETE = {OPERATOR}") {
@@ -223,7 +223,8 @@ class BusinessProfileServiceSpec : BehaviorSpec({
             val bad = BusinessInputFixture.individualRegistered(name = " 앞공백")
             f.service.execute(operatorId, BusinessInputFixture.create(sub(), number = number, content = bad), ctx) shouldBe
                 BusinessProfileResult.InvalidInput(listOf(BusinessFieldError("displayName", "FORMAT")))
-            f.service.execute(operatorId, BusinessInputFixture.create(sub(), number = "123-45-67890"), ctx) shouldBe
+            // 기대값 변경(BIZ-GUIDE-ALIGN-001 P-1 — D-GOV-030 ⑨): ASCII 하이픈은 이제 정규화된다 → 형식 오류 사례를 정규화 뒤에도 9자리인 번호로 바꿨다.
+            f.service.execute(operatorId, BusinessInputFixture.create(sub(), number = "123-45-6789"), ctx) shouldBe
                 BusinessProfileResult.InvalidInput(listOf(BusinessFieldError("registrationNumber", "FORMAT")))
             f.audits.map { "${it.action}|${it.resultCode}|${it.detail!!.substringAfterLast(';')}" } shouldBe listOf(
                 "BUSINESS_CREATE|INVALID_INPUT|brn=${number.take(3)}*******", "BUSINESS_CREATE|INVALID_INPUT|brn=INVALID",
@@ -556,6 +557,8 @@ class BusinessProfileServiceSpec : BehaviorSpec({
         }
     }
 
+    val hyphenCanary = "123-45-67891"
+
     Given("BIZ-3-6 service logs") {
         Then("no canary value (number, names, email, phone, address, reason, 상호) and no MASTER key in any log line of a full command cycle") {
             val root = LoggerFactory.getLogger(org.slf4j.Logger.ROOT_LOGGER_NAME) as Logger
@@ -569,6 +572,10 @@ class BusinessProfileServiceSpec : BehaviorSpec({
                 f.service.execute(operatorId, BusinessInputFixture.update(sub(), biz, reason = BusinessInputFixture.CANARY_REASON, content = BusinessInputFixture.canaryRegistered()), ctx)
                 f.service.execute(operatorId, BusinessInputFixture.create(sub(), number = BusinessInputFixture.CANARY_NUMBER,
                     content = BusinessInputFixture.individualRegistered(name = " " + BusinessInputFixture.CANARY_NAME)), ctx)
+                // BIZ-GUIDE-ALIGN-001 T1-13(리뷰 MINOR-2): 하이픈 원 입력·정규화 값 모두 로그에 없다(성공·체크섬 거절 경로).
+                f.reply = { MasterBusinessCommandResult.Decided(true, "biz_01JC0000000000000000000009", null, false, null) }
+                f.service.execute(operatorId, BusinessInputFixture.create(sub(), number = hyphenCanary), ctx)
+                f.service.execute(operatorId, BusinessInputFixture.create(sub(), number = "123-45-67890"), ctx)
             } finally {
                 root.detachAppender(appender)
             }
@@ -578,8 +585,57 @@ class BusinessProfileServiceSpec : BehaviorSpec({
                 listOf(
                     BusinessInputFixture.CANARY_NUMBER, BusinessInputFixture.CANARY_REPRESENTATIVE, BusinessInputFixture.CANARY_EMAIL, BusinessInputFixture.CANARY_PHONE,
                     BusinessInputFixture.CANARY_DETAIL_ADDRESS, BusinessInputFixture.CANARY_REASON, BusinessInputFixture.CANARY_NAME, "mo1.",
+                    hyphenCanary, "1234567891", "123-45-67890", "1234567890", "45-678",
                 ).forEach { canary -> withClue(line) { line.contains(canary) shouldBe false } }
             }
+        }
+    }
+    // ---- BIZ-GUIDE-ALIGN-001 S1-3a(§3.1·§3.2·§3.4 — D-GOV-030 ⑨⑩) ----
+    Given("T1-07 a create whose (normalized) number fails the check digit") {
+        Then("400 fieldErrors registrationNumber FORMAT, audit INVALID_INPUT brn=INVALID, no bucket use, no MASTER call — for raw and hyphenated input alike") {
+            val f = Fixture(brnPerMinute = 3)
+            listOf(TestRegistrationNumbers.LEGACY_CHECKSUM_INVALID, "123-45-67890", " 123 45 67890 ").forEach { number ->
+                withClue(number) {
+                    f.service.execute(operatorId, BusinessInputFixture.create(sub(), number = number), ctx) shouldBe
+                        BusinessProfileResult.InvalidInput(listOf(BusinessFieldError("registrationNumber", "FORMAT")))
+                }
+            }
+            f.audits.map { "${it.action}|${it.resultCode}|${it.detail!!.substringAfterLast(';')}" } shouldBe List(3) { "BUSINESS_CREATE|INVALID_INPUT|brn=INVALID" }
+            f.commands.size shouldBe 0
+            f.brnLeft() shouldBe 3
+        }
+        Then("a DRAFT creation is checked the same way (a new temporary save is a new number — P-3)") {
+            val f = Fixture()
+            f.service.execute(operatorId, BusinessInputFixture.create(sub(), status = "DRAFT", number = TestRegistrationNumbers.LEGACY_CHECKSUM_INVALID), ctx) shouldBe
+                BusinessProfileResult.InvalidInput(listOf(BusinessFieldError("registrationNumber", "FORMAT")))
+            f.commands.size shouldBe 0
+        }
+        Then("update and registration completion carry no number — the checksum never runs on them (stored number accepted — P-4)") {
+            val f = Fixture()
+            f.reply = { MasterBusinessCommandResult.Decided(true, biz, null, false, null) }
+            f.service.execute(operatorId, BusinessInputFixture.complete(sub(), biz), ctx).shouldBeInstanceOf<BusinessProfileResult.Decided>()
+            f.commands.single().body.containsKey("registrationNumber") shouldBe false
+        }
+    }
+
+    Given("T1-06·T1-11·T1-13 a hyphenated create number is normalized before anything else") {
+        Then("the MASTER body carries the 10 digits, audits mask the normalized value, and the raw input appears nowhere") {
+            val f = Fixture()
+            val s = sub()
+            f.service.execute(operatorId, BusinessInputFixture.create(s, number = "123-45-67891"), ctx).shouldBeInstanceOf<BusinessProfileResult.Decided>()
+            f.commands.single().body["registrationNumber"] shouldBe "1234567891"
+            f.audits.map { it.detail } shouldBe listOf("sub=${s.take(8)};status=REGISTERED;brn=123*******", "sub=${s.take(8)};replayed=false;status=REGISTERED;brn=123*******")
+            f.audits.forEach { a -> (a.toString() + a.detail).contains("123-45") shouldBe false }
+            f.commands.single().toString().contains("123") shouldBe false
+        }
+        Then("the same submissionId with and without hyphens sends byte-identical MASTER commands (same key, same body → MASTER replays, never 409 — P-2)") {
+            val f = Fixture()
+            val s = sub()
+            f.reply = { MasterBusinessCommandResult.Decided(true, "biz_01JC0000000000000000000009", null, f.commands.size > 1, null) }
+            f.service.execute(operatorId, BusinessInputFixture.create(s, number = "123-45-67891"), ctx).shouldBeInstanceOf<BusinessProfileResult.Decided>()
+            f.service.execute(operatorId, BusinessInputFixture.create(s, number = "1234567891"), ctx).shouldBeInstanceOf<BusinessProfileResult.Decided>()
+            val (first, second) = f.commands
+            listOf(first.idempotencyKey == second.idempotencyKey, first.body == second.body, first.correlationId == second.correlationId) shouldBe listOf(true, true, true)
         }
     }
 })

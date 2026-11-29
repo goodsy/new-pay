@@ -55,7 +55,7 @@ class MerchantCodeParserSpec : BehaviorSpec({
                 """{"merchantCode":"shopabcd12","merchantId":"mer_01JC0000000000000000000001"}""",
                 """{"merchantCode":"shopabcd12","businessId":"$biz"}""",
                 """{"merchantCode":"shopabcd12","lifecycle":"ACTIVE"}""",
-                """{"merchantCode":"shopabcd12","registrationNumber":"7781234560"}""",
+                """{"merchantCode":"shopabcd12","registrationNumber":"7781234566"}""",
                 """{"merchantCode":"shopabcd12","after":"mer_01JC0000000000000000000001"}""",
             ).forEach { body -> withClue(body) { MerchantSearchRequestParser.parse(bytes(body)).shouldBeNull() } }
         }

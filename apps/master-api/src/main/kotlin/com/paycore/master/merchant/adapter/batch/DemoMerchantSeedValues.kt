@@ -36,7 +36,7 @@ import java.time.LocalDate
  * (Test Fixture Policy와 구별하려고 "Fixture" 이름을 쓰지 않는다).
  * - 한도: D-DEMO-003(KRW CSA 기본 1건 1,000,000원·1일 5,000,000원).
  * - 정책: 내용 없는 DEMO 버전(D-MS2-003 — 요율 숫자 없음, LIVE Gate 차단 조건).
- * - 등록번호 `0000000000`: 형식만 검사된다(실제 세무서 코드는 101 이상이라 실제 사업자와 겹치지 않는다).
+ * - 등록번호 `0000000000`: 형식·검증번호 검사를 통과한다(가중합 0 → 검증번호 0 — BIZ-GUIDE-ALIGN-001 §3.2, 진위 확인 아님). 실제 세무서 코드는 101 이상이라 실제 사업자와 겹치지 않는다.
  * - host: RFC 2606 예약 TLD `.test`. 카드사 개통: Simulator 가상 카드 카탈로그 전부의 매입사 `SIMACQA`, payment-api Demo Route `SIMVAN01`
  *   (기관 코드 공통 형식 `^[A-Z0-9]{1,32}$` — D-INST-CODE-001). 카탈로그·Route 등록부와의 일치는 harness `test_demo_seed_golden.py`가 파일로 교차 확인한다.
  */

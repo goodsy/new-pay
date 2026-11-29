@@ -54,7 +54,7 @@ export function MerchantWizard() {
               required
               pattern="[0-9]{3}-[0-9]{2}-[0-9]{5}"
               defaultValue={form.biz ?? ''}
-              placeholder="123-45-67890"
+              placeholder="123-45-67891"
             />
             <TextField label="담당자 *" name="owner" required defaultValue={form.owner ?? ''} />
           </>

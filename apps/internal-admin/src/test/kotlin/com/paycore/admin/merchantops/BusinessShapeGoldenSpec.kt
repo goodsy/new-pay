@@ -107,7 +107,23 @@ class BusinessShapeGoldenSpec : BehaviorSpec({
                     parses(MasterResponseShape.BUSINESS_DUPLICATE_REJECTED, copy("duplicateRejected").also { (it.get("existing") as ObjectNode).put("registrationNumber", v) }) shouldBe false
                 }
             }
-            parses(MasterResponseShape.BUSINESS_LIST, copy("list").also { firstItem(it).put("registrationNumber", "7319024865") }) shouldBe true
+            parses(MasterResponseShape.BUSINESS_LIST, copy("list").also { firstItem(it).put("registrationNumber", "7319024863") }) shouldBe true
+        }
+
+        Then("BIZ-GUIDE-ALIGN-001 T1-17 (BR-BIZ-455): a stored checksum-mismatch number passes every shape that reads stored numbers — list, lookup, detail, duplicate existing (format only, never 503)") {
+            val stored = TestRegistrationNumbers.LEGACY_CHECKSUM_INVALID // 의도된 Invalid Fixture: 체크섬 규칙 전에 저장된 행의 번호
+            TestRegistrationNumbers.isChecksumValid(stored) shouldBe false
+            golden.get("list").get("items").get(1).get("registrationNumber").asString() shouldBe "9999999999" // 골든 v3의 옛 사업자 행도 체크섬 불일치 번호다
+            parses(MasterResponseShape.BUSINESS_LIST, copy("list").also { firstItem(it).put("registrationNumber", stored) }) shouldBe true
+            parses(MasterResponseShape.BUSINESS_LOOKUP, copy("lookupFound").also { firstItem(it).put("registrationNumber", stored) }) shouldBe true
+            parses(MasterResponseShape.BUSINESS_DETAIL, copy("detail").also { (it.get("business") as ObjectNode).put("registrationNumber", stored) }) shouldBe true
+            parses(MasterResponseShape.BUSINESS_DUPLICATE_REJECTED, copy("duplicateRejected").also { (it.get("existing") as ObjectNode).put("registrationNumber", stored) }) shouldBe true
+            // 리뷰 MINOR-3: 가맹점 목록(DIRECTORY)·가맹점 상세(등록 뒤 화면이 읽는 응답 — DETAIL)도 같은 REGISTRATION_NUMBER 모양을 공유한다(골든 v2 사본에서 번호만 바꿈).
+            val merchantGolden = mapper.readTree(BusinessShapeGoldenSpec::class.java.getResource("/contracts/merchant-ops-response-shapes-v2.golden.json")!!.readText(Charsets.UTF_8))
+            fun merchantCopy(name: String) = merchantGolden.get(name).deepCopy() as ObjectNode
+            parses(MasterResponseShape.DIRECTORY, merchantCopy("list").also { firstItem(it).put("registrationNumber", stored) }) shouldBe true
+            parses(MasterResponseShape.DETAIL, merchantCopy("detail").also { (it.get("business") as ObjectNode).put("registrationNumber", stored) }) shouldBe true
+            parses(MasterResponseShape.DIRECTORY, merchantCopy("list").also { firstItem(it).put("registrationNumber", "123-45-67890") }) shouldBe false // 대조: 형식은 여전히 본다
         }
 
         Then("MERCHANT-FLOW-001 FLOW-2d (Coordinator 결정 (a)): the lookup item carries businessContractStatus (null or one of the five contract statuses); missing or unknown fails; the duplicate existing keeps its 4 keys") {
@@ -172,7 +188,7 @@ class BusinessShapeGoldenSpec : BehaviorSpec({
             parses(MasterResponseShape.BUSINESS_VALIDATION_FAILED, withErrors()) shouldBe false
             parses(
                 MasterResponseShape.BUSINESS_VALIDATION_FAILED,
-                copy("validationFailed").also { ((it.get("fieldErrors") as ArrayNode).get(0) as ObjectNode).put("value", "7319024865") },
+                copy("validationFailed").also { ((it.get("fieldErrors") as ArrayNode).get(0) as ObjectNode).put("value", "7319024863") },
             ) shouldBe false
         }
 

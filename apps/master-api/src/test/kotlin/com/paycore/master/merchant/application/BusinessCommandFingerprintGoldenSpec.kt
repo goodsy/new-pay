@@ -47,6 +47,7 @@ class BusinessCommandFingerprintGoldenSpec : FunSpec({
         "20:contact@example.test|11:01012345678|4:true|"
     val manager = com.paycore.master.merchant.domain.BusinessSalesManagerFixtures.DEMO_OPERATOR_REF
     fun canonical(operation: AdminOperation, fields: List<String?>) = String(AdminCommandExecutor.canonicalOf(operation, fields), Charsets.UTF_8)
+    // BIZ-GUIDE-ALIGN-001 §2.6 ①: 의도된 Invalid Fixture — `1234567890`(검증번호 불일치)은 배포 전 저장된 요청 지문 바이트라 교체하지 않는다(명령 객체만 만들고 생성 factory는 부르지 않는다).
     fun create(salesManager: com.paycore.master.merchant.domain.SalesManagerRef?) = com.paycore.master.merchant.application.provided.CreateBusinessCommand(
         OnboardingFixture.request(), com.paycore.master.merchant.domain.BusinessRegistrationStatus.REGISTERED, BusinessType.INDIVIDUAL,
         com.paycore.master.merchant.domain.BusinessRegistrationNumber("1234567890"), DisplayName("상호"), BusinessFixtures.individualProfile(), salesManager,

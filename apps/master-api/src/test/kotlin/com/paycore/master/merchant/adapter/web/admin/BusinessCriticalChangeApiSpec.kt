@@ -112,7 +112,7 @@ class BusinessCriticalChangeApiSpec(
             val id = created()
             val s = Submission(account = requester.actor.removePrefix("admin:"))
             listOf(
-                post(proposals, proposalBody(id, s = s, extra = mapOf("registrationNumber" to "1234567890"))).body(),
+                post(proposals, proposalBody(id, s = s, extra = mapOf("registrationNumber" to "1234567891"))).body(),
                 post(proposals, proposalBody(id, s = s, evidence = BusinessBodies.REMOVE)).body(),
                 post(proposals, proposalBody(id, s = Submission(account = "operator-1"))).body(),
             ).toSet() shouldBe setOf("""{"error":"REQUEST_MALFORMED"}""")
@@ -142,7 +142,7 @@ class BusinessCriticalChangeApiSpec(
             val other = Approval()
             val tampered = applyFields(id, "1", pid, digest, other).map { (k, v) -> if (k == "baseVersion") k to str("0") else k to v }
             post(apply, raw(tampered)).body() shouldBe """{"error":"REQUEST_MALFORMED"}"""
-            post(apply, raw(applyFields(id, "1", pid, digest, Approval()) + ("registrationNumber" to str("1234567890")))).body() shouldBe """{"error":"REQUEST_MALFORMED"}"""
+            post(apply, raw(applyFields(id, "1", pid, digest, Approval()) + ("registrationNumber" to str("1234567891")))).body() shouldBe """{"error":"REQUEST_MALFORMED"}"""
         }
     }
 

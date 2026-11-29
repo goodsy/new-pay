@@ -26,7 +26,7 @@ object MasterFixture {
     fun assignmentId() = SiteAssignmentId("asg_${ulid()}")
     fun activationId() = PaymentMethodActivationId("act_${ulid()}")
 
-    fun registrationNumber() = BusinessRegistrationNumber((1..10).map { random.nextInt(10) }.joinToString(""))
+    fun registrationNumber() = BusinessRegistrationNumber(TestRegistrationNumbers.random())
 
     fun webChannel(host: String = "shop-${ulid().lowercase()}.example.test") = SiteChannel(ChannelType.WEB, host)
 

@@ -1206,13 +1206,21 @@
         "docs/DECISIONS.md"
       ],
       "maxRepairAttempts": 3,
-      "lastGate": null,
+      "lastGate": {
+        "kind": "SCOPED",
+        "batch": "S1(S1-1·S1-2·S1-3a·S1-4)",
+        "verdict": "PASS",
+        "fingerprint": "sha256:6637d194565ce6ae586837fd4fc0480245f1b91bfab341bfe69dc9860ce54b70",
+        "evidence": "build/harness-evidence/BIZ-GUIDE-ALIGN-001-2026-11-29T180602Z.json",
+        "units": "MASTER-API,INTERNAL-ADMIN,ADMIN-FRONTEND",
+        "review": "spec r2 APPROVED, impl APPROVED(MINOR 반영)"
+      },
       "openItems": [
         "Q-GUIDE-14(조회 체크섬) 아침 질문",
         "Q-GUIDE-15~17 S4 시작 시",
         "Q-GUIDE-8 문서 체계 분석안 사용자 검토(docs/governance/GUIDE-DOC-STRUCTURE-ANALYSIS.md)"
       ],
-      "nextResumeAction": "S1-1(시험 번호 교체) → S1-2 → S1-3a → S1-4 → 리뷰 → SCOPED → 커밋 → Demo. S1-3b는 Q-GUIDE-14 답 뒤, S4는 시작 시 Q-GUIDE-15~17",
+      "nextResumeAction": "S1 Demo 반영(§3.7 점검 → master+admin 재빌드 → T1-15 e2e) → S2+S3(V31·골든 v4) 구현. S1-3b는 Q-GUIDE-14 답 뒤",
       "detail": "D-GOV-030 ⑦⑨⑩⑫⑬. 유지 항목(①~⑥·⑪)은 코드 변경 없음."
     }
   ]

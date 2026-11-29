@@ -20,8 +20,8 @@ import { draftMinimalDetail, individualRegisteredDetail, listItemOf, lookupItemO
  */
 const user = userEvent.setup({ delay: null })
 const id = (prefix: string, n: number) => `${prefix}_${String(n).padStart(26, '0')}`
-const BRN = '1234567890'
-const SHOWN = '123-45-67890'
+const BRN = '1234567891'
+const SHOWN = '123-45-67891'
 const merchantRow = (n: number, name: string): MerchantListItem => ({
   merchantId: id('mer', n), merchantCode: `demoshop${String(n).padStart(2, '0')}`, merchantName: name, businessId: id('biz', 1), businessName: '데모 사업자',
   registrationNumber: BRN, lifecycle: 'ACTIVE', entitlementRevision: 1, midCount: 1, createdAt: '2026-10-01T00:00:00.000Z',

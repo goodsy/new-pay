@@ -1,5 +1,6 @@
 import type { BusinessDetail, BusinessHistoryChange, BusinessProfileContent, BusinessRegistrationStatus, InternalManagerView } from '../api/adminApi'
 import type { FieldError } from '../errors/fieldErrors'
+import { isNewRegistrationNumber } from './registrationNumber'
 
 /**
  * 사업자 기본정보 화면 공용 규칙(BUSINESS-PROFILE-001 §4.2·§4.3·§4.5·§8 — BIZ-4).
@@ -247,7 +248,6 @@ export function evidenceError(value: string, required: boolean): string | null {
 }
 
 const DIGITS = (n: string) => new RegExp(`^[0-9]{${n}}$`)
-const REGISTRATION_NUMBER = DIGITS('10')
 const CORPORATE_NUMBER = DIGITS('13')
 const POSTAL_CODE = DIGITS('5')
 const PHONE = /^[01][0-9]{7,11}$/
@@ -281,7 +281,8 @@ export function validateForm(form: BusinessForm, registrationNumber: string | nu
     if (value !== '') add(path, check(value))
   }
   if (form.businessType === '') add('businessType', 'REQUIRED')
-  if (registrationNumber !== null) add('registrationNumber', registrationNumber === '' ? 'REQUIRED' : formatOrNull(REGISTRATION_NUMBER.test(registrationNumber)))
+  // BIZ-GUIDE-ALIGN-001 §3.2(D-GOV-030 ⑩ P-3): 생성 번호는 새 입력 — 형식 + 검증번호(불일치도 FORMAT, 문구는 화면이 고른다 — BR-BIZ-441).
+  if (registrationNumber !== null) add('registrationNumber', registrationNumber === '' ? 'REQUIRED' : formatOrNull(isNewRegistrationNumber(registrationNumber)))
   add('displayName', textError(form.displayName, 100))
   if (form.businessType === 'CORPORATION') optional('registration.corporateRegistrationNumber', form.corporateRegistrationNumber, (v) => formatOrNull(CORPORATE_NUMBER.test(v)))
   optional('registration.openingDate', form.openingDate, (v) => formatOrNull(isCalendarDate(v)))

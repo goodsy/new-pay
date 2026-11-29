@@ -174,7 +174,7 @@ F-001 목록/검색, F-002 신규등록/임시저장, F-003 등록 완료, F-004
 
 | 값 객체 | 규칙 | 근거 |
 |---|---|---|
-| `BusinessRegistrationNumber` | 기존 그대로(ASCII 숫자 10자리, 체크섬 없음) | D-MD-008 |
+| `BusinessRegistrationNumber` | 기존 그대로(ASCII 숫자 10자리, 체크섬 없음) **[변경: D-GOV-030 ⑨⑩ — BIZ-GUIDE-ALIGN-001 §3.1·§3.2]** 생성자·`errorOf`·DB CHECK는 형식만(저장 행 복원·조회 — 이미 저장된 번호 인정, BR-BIZ-455). **새 번호**(생성 parser `newInputErrorOf`·생성 factory 재검사, ADMIN·화면 사전 검사)는 형식 뒤 검증번호(국세청 검증식 — 불일치는 `FORMAT`, 진위 확인 아님 — BR-BIZ-429·440·441). ADMIN 입구는 하이픈·공백·탭을 지운 뒤 10자리로 MASTER에 보낸다(BR-BIZ-427·439 — MASTER 경계는 여전히 숫자 10자리만, BR-BIZ-002 부분 대체). 번호 조회의 검증번호는 Q-GUIDE-14 답 뒤(S1-3b) | D-MD-008, D-GOV-030 ⑨⑩ |
 | `DisplayName`(상호) | 기존 그대로(1~100 code point) | 기존 열 |
 | `CorporateRegistrationNumber` | ASCII 숫자 13자리, 체크섬 없음, `toString`·`masked()` = 앞 6자리 + `*******` | 정책 §5 "13자리 형식" |
 | `EnglishBusinessName` | 1~100자, 출력 가능 ASCII(`0x20..0x7E`), 앞뒤 공백 금지 | 정책 §5 "해외 연동 필요 시" |

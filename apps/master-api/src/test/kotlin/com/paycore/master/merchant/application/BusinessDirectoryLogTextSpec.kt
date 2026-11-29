@@ -18,7 +18,7 @@ class BusinessDirectoryLogTextSpec : BehaviorSpec({
 
     val at = Instant.parse("2026-11-29T00:00:00Z")
     fun row(name: String?) = BusinessDirectoryRow(
-        "biz_01JC0000000000000000000001", "DEMO 상호", "7319024865", "INDIVIDUAL", "REGISTERED", "NOT_CHECKED", name, 1, 0, at, at,
+        "biz_01JC0000000000000000000001", "DEMO 상호", "7319024863", "INDIVIDUAL", "REGISTERED", "NOT_CHECKED", name, 1, 0, at, at,
     )
 
     Given("a directory row and item holding a raw representative name") {
@@ -31,7 +31,7 @@ class BusinessDirectoryLogTextSpec : BehaviorSpec({
                     withClue(text) {
                         text shouldContain "representativeName=${BusinessPiiMask.name(name)}"
                         if (name.codePointCount(0, name.length) > 1) text shouldNotContain name
-                        text shouldNotContain "7319024865"
+                        text shouldNotContain "7319024863"
                     }
                 }
             }

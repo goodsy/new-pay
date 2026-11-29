@@ -20,7 +20,7 @@ import {
 
 // 부하 대응: 등록 완료 시험은 필수 칸을 모두 채운다 — 전체 게이트 부하에서 기본 5초를 넘지 않게 시간 상한만 20초(단언 불변).
 const user = userEvent.setup({ delay: null })
-const BRN = '7781234560'
+const BRN = '7781234566'
 const BIZ = bizId(1)
 const region = (name: string) => screen.getByRole('region', { name })
 const field = (label: string) => screen.getByLabelText(label)
@@ -115,7 +115,7 @@ describe('BusinessProfileFormScreen — 등록(생성) 모드 (BIZ-4-2, §8.3)',
     expect(field('국가')).toHaveValue('KR')
     expect(field('국가')).toHaveAttribute('readonly')
     // D-BIZ-005: 번호 줄 아래 고정 문구 + 저장 버튼 근처 같은 뜻 한 줄(확인 대화상자 없음). 기대값 변경(MERCHANT-IA-001 B5b — 사용자 결정 D-ADMIN-UI-011 ① "사업자 등록 = 사업자등록번호 먼저 확인"): 2단계 번호는 읽기 전용 줄(원문 하이픈).
-    expect(screen.getByRole('group', { name: '사업자등록번호' })).toHaveTextContent('778-12-34560')
+    expect(screen.getByRole('group', { name: '사업자등록번호' })).toHaveTextContent('778-12-34566')
     expect(screen.getByRole('group', { name: '사업자등록번호' })).toHaveTextContent('사업자등록번호는 저장 후 변경할 수 없습니다. 저장 전에 번호를 확인하세요.')
     expect(within(screen.getByRole('group', { name: '저장' }).parentElement!).getByText('사업자등록번호는 저장 후 변경할 수 없습니다.')).toBeInTheDocument()
     expect(screen.queryByRole('dialog')).toBeNull()
@@ -126,7 +126,7 @@ describe('BusinessProfileFormScreen — 등록(생성) 모드 (BIZ-4-2, §8.3)',
     const { api } = renderCreate({ createBusiness: vi.fn(async () => commandSucceeded(BIZ)) })
     // 기대값 변경(MERCHANT-IA-001 B5b — 사용자 결정 D-ADMIN-UI-011 ① "사업자 등록 = 사업자등록번호 먼저 확인"): 번호 하이픈 표시는 1단계 입력에서 본다.
     await paste('사업자등록번호', BRN)
-    expect(field('사업자등록번호')).toHaveValue('778-12-34560')
+    expect(field('사업자등록번호')).toHaveValue('778-12-34566')
     await press('등록 여부 확인')
     await screen.findByRole('region', { name: '사업자 기본' })
     expect(screen.queryByLabelText('법인등록번호')).toBeNull()
@@ -208,7 +208,7 @@ describe('BusinessProfileFormScreen — 등록(생성) 모드 (BIZ-4-2, §8.3)',
     expect(lookup).toHaveBeenCalledWith(BRN)
     const result = await screen.findByRole('status', { name: '등록 여부 확인 결과' })
     expect(result).toHaveTextContent('이미 등록한 사업자입니다.')
-    expect(result).toHaveTextContent('이미 있는 사업자 · 778-12-34567 (등록 완료)')
+    expect(result).toHaveTextContent('이미 있는 사업자 · 778-12-34571 (등록 완료)')
     expect(domOccurrences(view.container, 'biz_')).toEqual([])
     expect(screen.queryByRole('region', { name: '사업자 기본' })).toBeNull()
     await user.click(within(result).getByRole('button', { name: '정보 보기' }))
@@ -218,10 +218,10 @@ describe('BusinessProfileFormScreen — 등록(생성) 모드 (BIZ-4-2, §8.3)',
     // 번호가 바뀌면 결과 즉시 무효(지침서 §3).
     await user.type(field('사업자등록번호'), '7')
     expect(screen.queryByRole('status', { name: '등록 여부 확인 결과' })).toBeNull()
-    await user.type(field('사업자등록번호'), '781234560')
+    await user.type(field('사업자등록번호'), '781234566')
     await press('등록 여부 확인')
     expect(await screen.findByRole('region', { name: '사업자 기본' })).toBeInTheDocument()
-    expect(screen.getByRole('group', { name: '사업자등록번호' })).toHaveTextContent('778-12-34560')
+    expect(screen.getByRole('group', { name: '사업자등록번호' })).toHaveTextContent('778-12-34566')
     // 리뷰 MINOR-3: 정보 보기·그 밖 호출 인수에 원문 번호 없음(번호 조회만).
     expect(leakedCalls(api, BRN)).toEqual([])
     expect(leakedCalls(api, '778123456')).toEqual([])
@@ -235,12 +235,43 @@ describe('BusinessProfileFormScreen — 등록(생성) 모드 (BIZ-4-2, §8.3)',
     await press('등록 여부 확인')
     expect(lookup).not.toHaveBeenCalled()
     expect(field('사업자등록번호')).toHaveAccessibleDescription('사업자등록번호는 숫자 10자리입니다.')
-    await paste('사업자등록번호', '34560')
+    await paste('사업자등록번호', '34566')
     await press('등록 여부 확인')
     expect(await screen.findByText(/사업자등록번호 10회\/분/)).toHaveTextContent('Demo 값')
   })
 
-  // 리뷰 NIT-1: 제목 "masked" → 원문 하이픈 번호(D-BIZ-007·D-PII-001 ① — 기대값은 이미 원문 하이픈 '778-12-34567').
+  // BIZ-GUIDE-ALIGN-001 T1-14(§3.4 — D-GOV-030 ⑩ P-3, 제안 BR-BIZ-441): 새 입력 칸은 형식 + 검증번호. 문구는 10자리 여부로 나눈다(진위 확인 아님 — '유효'·'확인됨' 없음).
+  it('T1-14 step 1: a 10-digit number with a wrong check digit shows the check-digit wording and is not looked up; 9 digits keep the format wording', async () => {
+    const lookup = vi.fn(async () => ({ items: [] }))
+    const { view } = renderCreate({ lookupBusinessByRegistrationNumber: lookup })
+    await paste('사업자등록번호', '7781234560')
+    await press('등록 여부 확인')
+    expect(lookup).not.toHaveBeenCalled()
+    expect(field('사업자등록번호')).toHaveAccessibleDescription('사업자등록번호의 검증번호가 맞지 않습니다. 번호를 다시 확인하세요.')
+    for (const word of ['유효', '확인됨']) expect(view.container.textContent).not.toContain(word)
+    await user.clear(field('사업자등록번호'))
+    await paste('사업자등록번호', '778123456')
+    await press('등록 여부 확인')
+    expect(lookup).not.toHaveBeenCalled()
+    expect(field('사업자등록번호')).toHaveAccessibleDescription('사업자등록번호는 숫자 10자리입니다.')
+    await user.clear(field('사업자등록번호'))
+    await paste('사업자등록번호', BRN)
+    await press('등록 여부 확인')
+    await screen.findByRole('region', { name: '사업자 기본' })
+    expect(lookup).toHaveBeenCalledWith(BRN)
+  })
+
+  it('T1-14 save: a server 400 registrationNumber FORMAT on the confirmed 10-digit number shows the check-digit wording on the number line', async () => {
+    const error = new ApiError(400, 'INVALID_INPUT', undefined, [{ path: 'registrationNumber', code: 'FORMAT' }])
+    renderCreate({ createBusiness: vi.fn(async () => { throw error }) })
+    await confirmNumber()
+    await fillRegisteredIndividual()
+    await press('등록 완료')
+    expect(await screen.findByRole('alert')).toHaveTextContent('입력을 확인하세요')
+    expect(screen.getByRole('group', { name: '사업자등록번호' })).toHaveTextContent('사업자등록번호의 검증번호가 맞지 않습니다. 번호를 다시 확인하세요.')
+  })
+
+  // 리뷰 NIT-1: 제목 "masked" → 원문 하이픈 번호(D-BIZ-007·D-PII-001 ① — 기대값은 이미 원문 하이픈 '778-12-34571').
   it('a duplicate on save (D-BIZ-003) shows the existing business name · number (원문 하이픈) with 상세 보기; DOM has no biz_', async () => {
     const existing = individualRegisteredDetail(9, '먼저 있던 사업자')
     const { onOpenBusiness, onSaved, view } = renderCreate({
@@ -253,7 +284,7 @@ describe('BusinessProfileFormScreen — 등록(생성) 모드 (BIZ-4-2, §8.3)',
     await press('임시저장')
     const alert = await screen.findByRole('alert')
     expect(alert).toHaveTextContent('이미 등록된 사업자등록번호입니다')
-    expect(alert).toHaveTextContent('먼저 있던 사업자 · 778-12-34567')
+    expect(alert).toHaveTextContent('먼저 있던 사업자 · 778-12-34571')
     await user.click(within(alert).getByRole('button', { name: '기존 사업자 상세 보기' }))
     expect(onOpenBusiness).toHaveBeenCalledWith(bizId(9))
     expect(onSaved).not.toHaveBeenCalled()
@@ -332,13 +363,13 @@ describe('BusinessProfileFormScreen — 등록(생성) 모드 (BIZ-4-2, §8.3)',
 })
 
 describe('BusinessProfileFormScreen — 수정·등록 완료 모드 (BIZ-4-2, §4.5·§8.3)', { timeout: 20_000 }, () => {
-  // 리뷰 NIT-1: 제목 "masked" → 원문 하이픈(기대값 '778-12-34567'은 그대로).
+  // 리뷰 NIT-1: 제목 "masked" → 원문 하이픈(기대값 '778-12-34571'은 그대로).
   it('the number is read-only (원문 하이픈) with the TBD-04 notice and no 중복 확인; REGISTERED has 저장·취소; the update body has every key, version from the detail, reason null, no registrationNumber/registrationStatus', async () => {
     const detail = individualRegisteredDetail()
     const { api, onSaved, view } = renderEdit(detail, { updateBusiness: vi.fn(async () => commandSucceeded(BIZ)) })
     expect(screen.getByRole('heading', { name: '사업자 수정' })).toBeInTheDocument()
     expect(screen.queryByRole('textbox', { name: '사업자등록번호' })).toBeNull()
-    expect(screen.getByRole('group', { name: '사업자등록번호' })).toHaveTextContent('778-12-34567')
+    expect(screen.getByRole('group', { name: '사업자등록번호' })).toHaveTextContent('778-12-34571')
     expect(screen.getByText('사업자등록번호 변경은 정책 미정으로 지원하지 않습니다.')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: '중복 확인' })).toBeNull()
     expect(within(screen.getByRole('group', { name: '저장' })).getAllByRole('button').map((b) => b.textContent)).toEqual(['저장', '취소'])

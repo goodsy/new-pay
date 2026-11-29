@@ -86,7 +86,7 @@ class MerchantLookupHttpSpec(
         }
     }
 
-    val brn = "7781234560"
+    val brn = "7781234566"
     val mer = merchantId()
     val biz = "biz_" + mer.removePrefix("mer_")
     StubMasterOpsServer.reply(StubMasterOpsServer.SEARCH, StubMasterOpsServer.Reply(200, StubMasterOpsServer.directoryJson(mer, biz, brn)))

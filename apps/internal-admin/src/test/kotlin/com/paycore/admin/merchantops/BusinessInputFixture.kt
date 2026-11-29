@@ -8,14 +8,13 @@ import com.paycore.admin.merchantops.application.provided.BusinessProfileOperati
 import com.paycore.admin.merchantops.application.provided.BusinessProfileRequest
 import com.paycore.admin.merchantops.application.provided.BusinessRegistrationInput
 import com.paycore.admin.merchantops.application.provided.BusinessRepresentativeInput
-import java.security.SecureRandom
 
 /**
  * 사업자 명령 입력 Named Fixture(BUSINESS-PROFILE-001 §14 Test Fixture Policy — 업무 조건이 이름에 드러남, 정상 Fixture는 §4.2·§4.3 규칙 만족). 독립 random은 사업자등록번호뿐
  * (저장소 관례 `SecureRandom` — 공유 DB·공유 대역에서 고정 번호 충돌을 피한다). 값은 Demo 시험 값(운영값 아님). 캔어리 값은 §9 BIZ-3-6 대조 값(MASTER `BusinessFixtures.CANARY_*`와 같다).
  */
 object BusinessInputFixture {
-    const val CANARY_NUMBER = "7319024865"
+    const val CANARY_NUMBER = "7319024863"
     const val CANARY_REPRESENTATIVE = "캔어리대표"
     const val CANARY_EMAIL = "canary.person@example.test"
     const val CANARY_PHONE = "01073190248"
@@ -23,10 +22,9 @@ object BusinessInputFixture {
     const val CANARY_REASON = "캔어리사유"
     const val CANARY_NAME = "캔어리상호"
 
-    private val random = SecureRandom()
 
-    /** 다른 시험과 겹치지 않는 10자리 번호(앞자리 9 — Demo 번호 `0000000000`·캔어리와 다름). */
-    fun randomNumber(): String = "9" + (1..9).joinToString("") { random.nextInt(10).toString() }
+    /** 다른 시험과 겹치지 않는 10자리 번호(앞자리 9 — Demo 번호 `0000000000`·캔어리와 다름, 검증번호가 맞는 값 — BIZ-GUIDE-ALIGN-001 §3.6). */
+    fun randomNumber(): String = TestRegistrationNumbers.random("9")
 
     /** REGISTERED 필수를 모두 채운 개인사업자(대표 SOLE 1·업태/종목·사업장·기본 담당자). */
     fun individualRegistered(name: String = "시험 사업자", representative: String = "홍길동", contactEmail: String = "op@paycore.test", contactPhone: String = "01012345678",

@@ -57,8 +57,15 @@ internal class BusinessAudit(transactionManager: PlatformTransactionManager, pri
         val REGISTRATION_NUMBER = Regex("^[0-9]{10}$")
         val BUSINESS_ID = Regex("^biz_[0-9A-HJKMNP-TV-Z]{26}$")
 
-        /** 감사 detail의 번호 표기(§9 — `brn=123*******`, 형식 위반 `brn=INVALID`). */
-        fun maskedNumber(number: String?): String =
-            if (number != null && REGISTRATION_NUMBER.matches(number)) "brn=" + number.take(VISIBLE_DIGITS) + "*".repeat(MASKED_DIGITS) else INVALID_NUMBER
+        /**
+         * 감사 detail의 번호 표기(§9 — `brn=123*******`, 형식 위반 `brn=INVALID`). 호출자는 **정규화한 값**을 넘긴다(BIZ-GUIDE-ALIGN-001 §3.1).
+         * [checksum] = 이 경로가 검증번호를 적용하는가(제안 BR-BIZ-442 — 생성 true, 번호 조회·가맹점 번호 검색은 Q-GUIDE-14 답 전 false): 적용 경로에서 불일치면 `brn=INVALID`.
+         */
+        fun maskedNumber(number: String?, checksum: Boolean = false): String =
+            if (number != null && REGISTRATION_NUMBER.matches(number) && (!checksum || RegistrationNumberInput.hasValidCheckDigit(number))) {
+                "brn=" + number.take(VISIBLE_DIGITS) + "*".repeat(MASKED_DIGITS)
+            } else {
+                INVALID_NUMBER
+            }
     }
 }
