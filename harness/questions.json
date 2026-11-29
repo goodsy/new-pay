@@ -7082,6 +7082,54 @@
       "humanAnswer": "APPROVER도 영업 담당자별 검색 가능: 전체·내 담당·특정 영업 담당자, 선택 가능한 담당자는 로그인 사용자 조회 권한 범위로 제한, 검색 조건으로 조회 권한 확대 금지, 조회 권한·검색 조건·수정/승인 권한 분리, 서버에서도 조회 권한 검증",
       "humanEvidence": "사용자 메시지 (2026-11-30)",
       "appliedSpec": "D-GOV-032"
+    },
+    {
+      "id": "Q-AID-1",
+      "question": "영업대행사(SALES_AGENCY, BR-BIZ-284·288)와 대리점(Agency)은 같은 대상인가",
+      "recommended": "같음 — 영업대행사 목록을 Agency 도메인 첫 단계로 만들고 접수 건은 유입 대리점 AgencyId 참조(수수료·정산 없음 유지, SALES_AGENCY 값 유지)",
+      "alternative": "B 별도 목록 / C FLOW-4 착수 때 결정",
+      "impact": "FLOW-4 migration 열 이름(agency_id vs sales_agency_id), 대리점 도메인 경계",
+      "status": "PROPOSED",
+      "dependentTasks": [
+        "STD-NAMING-001"
+      ],
+      "askedAt": "2026-11-30",
+      "origin": "docs/governance/AGENCY-AID-NAMING-ANALYSIS.md (D-GOV-034)",
+      "humanAnswer": null,
+      "humanEvidence": null,
+      "appliedSpec": null
+    },
+    {
+      "id": "Q-AID-2",
+      "question": "AID를 수수료·정산 정책 우선순위 체인(MID→GID→AID→사업자)에 넣는가 — 현재 PayCore는 숨은 우선순위 금지(BR-FIN-070, SCP §28)",
+      "recommended": "체인 채택 안 함 — BR-FIN-070 유지, 대리점 수수료는 별도 정산 대상(AgencyFeePolicy·AgencySettlement)으로 후속 결정",
+      "alternative": "B Assignment 범위에 AID 포함(정확히 하나 규칙 유지) / C 체인 채택(BR-FIN-070·SCP §28 대체)",
+      "impact": "수수료·정산 정책 적용 규칙(금융)",
+      "status": "PROPOSED",
+      "dependentTasks": [
+        "STD-NAMING-001"
+      ],
+      "askedAt": "2026-11-30",
+      "origin": "docs/governance/AGENCY-AID-NAMING-ANALYSIS.md (D-GOV-034)",
+      "humanAnswer": null,
+      "humanEvidence": null,
+      "appliedSpec": null
+    },
+    {
+      "id": "Q-AID-3",
+      "question": "대리점 명명 규칙·가드를 지금 넣을지",
+      "recommended": "지금 — ARCHITECTURE-CONVENTIONS §14 명명 행, 앱별 소스 검사 가드(대리점 뜻 VID/Vendor 금지, vendorCode 허용 목록), uiref 샘플 VID→AID(시험 3곳), DB·API 변경 없음",
+      "alternative": "B 문서 규칙만, 가드는 대리점 도메인 작업 때 / C 가드는 넣되 uiref 제외",
+      "impact": "소스 검사 가드·화면 샘플",
+      "status": "PROPOSED",
+      "dependentTasks": [
+        "STD-NAMING-001"
+      ],
+      "askedAt": "2026-11-30",
+      "origin": "docs/governance/AGENCY-AID-NAMING-ANALYSIS.md (D-GOV-034)",
+      "humanAnswer": null,
+      "humanEvidence": null,
+      "appliedSpec": null
     }
   ]
 }

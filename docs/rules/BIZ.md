@@ -3,7 +3,7 @@
 - 작성: 2026-11-25, RULE-GOV-001 2단계 추출(문서만 — 코드·DECISIONS·questions·명세 변경 없음). 사용자 확인 전 초안이며, `확정` 표시는 "근거 결정이 사용자 답(또는 baseline 확정 문서)"이라는 뜻이다.
 - 형식: `docs/rules/README.md`. 원천: `docs/DECISIONS.md`(D-MD·MS·MS2·MOPS·MCODE·BIZ·BIZLOOKUP·FLOW·ADMIN-UI 업무 의미 부분·PII-001), `harness/questions.json`, baseline(도메인구조-Seed-MID-Site 확정본 = "구조", 초기-확정사항 = "초기", 사업자관리 정책서 PC-BIZ-POL-001 = "POL", 개발지침서 PC-BIZ-DEV-001 = "DEV"), 명세, `apps/master-api`·`apps/internal-admin`·`apps/payment-api` 시험.
 - 검증 열: `시험파일::시험 요약`. 파일 위치는 각 앱 `src/test`(화면 시험은 `apps/internal-admin/frontend/src`). (M)=master-api, (A)=internal-admin, (P)=payment-api, (F)=frontend. 같은 이름 파일이 두 앱에 있으면 표시.
-- 번호(BIZ-CRIT-APPROVAL-001 S5 반영, 2026-11-29): 최대 사용 BR-BIZ-400(373~400 = BIZ-CRIT-APPROVAL-001 §14). **348~372는 SITE-CHANNEL-POL-001 예약**(대장 미반영 — 다른 작업이 쓰지 않음). ADMIN-BIZ-UI-FB-001 B3 반영(2026-11-29): BR-BIZ-401·402·406·408~413(§15). **401~426은 ADMIN-BIZ-UI-FB-001 B3·B4 명세 몫 — B4 반영(2026-11-29): BR-BIZ-403~405·407·414~426(§16).** **427~455는 BIZ-GUIDE-ALIGN-001 명세 몫 — S1 반영(2026-11-30): BR-BIZ-427~431·439~443·455(§17), S2·S3 반영(2026-11-30): BR-BIZ-432~437·444~454(§18), 438은 S4 때.** **456~468도 BIZ-GUIDE-ALIGN-001 S4 예약**(명세 rev 0.3 §11 — 대장 미반영). **다음 사용 ID(다른 작업): BR-BIZ-469.**
+- 번호(BIZ-CRIT-APPROVAL-001 S5 반영, 2026-11-29): 최대 사용 BR-BIZ-400(373~400 = BIZ-CRIT-APPROVAL-001 §14). **348~372는 SITE-CHANNEL-POL-001 예약**(대장 미반영 — 다른 작업이 쓰지 않음). ADMIN-BIZ-UI-FB-001 B3 반영(2026-11-29): BR-BIZ-401·402·406·408~413(§15). **401~426은 ADMIN-BIZ-UI-FB-001 B3·B4 명세 몫 — B4 반영(2026-11-29): BR-BIZ-403~405·407·414~426(§16).** **427~455는 BIZ-GUIDE-ALIGN-001 명세 몫 — S1 반영(2026-11-30): BR-BIZ-427~431·439~443·455(§17), S2·S3 반영(2026-11-30): BR-BIZ-432~437·444~454(§18), 438은 S4 때.** **456~468도 BIZ-GUIDE-ALIGN-001 S4 예약**(명세 rev 0.3 §11 — 대장 미반영). BR-BIZ-469 = BIZ-GUIDE-ALIGN-001 S3-3(D-GOV-032, §18 — S4 예약 456~468이 모두 차 있어 그 뒤 번호). **다음 사용 ID(다른 작업): BR-BIZ-470.**
 - 결제 허용 판정(§9)은 PAYMENT가 판정하지만 입력 조건이 D-MD/D-MS 결정이라 여기에 둔다. PAY 대장과 중복 정리는 진단 (b)-7 참고.
 
 ## 0. 용어 (사업자)
@@ -445,7 +445,7 @@ BR-BIZ-430 적용 범위는 **D-GOV-031 ①(Q-GUIDE-14 대안, 2026-11-30)**로 
 ## 18. 사업자 목록 정렬·검색 조건 / 등록 화면 보완(BIZ-GUIDE-ALIGN-001 S2·S3)
 
 BIZ-GUIDE-ALIGN-001 명세 rev 0.2a §11.1(확정 행 — 사용자 결정 원문, D-GOV-030 ⑫⑬)·§11.2(제안 행 — Coordinator 해석·구현 관례, D-GOV-005 ④ 일괄 확인 대상) 중 **S2·S3 범위 행**을 옮겼다. 규칙·상태·출처·근거 열은 명세 표 원문 그대로다.
-S2·S3는 한 배포 단위(골든 `business-profile-response-shapes-v4` 하나 — 목록 `next` 값 커서·요약 `merchantCount`). BR-BIZ-438(마스킹 엑셀)은 S4(Q-GUIDE-15~17 답 뒤)에 옮긴다.
+S2·S3는 한 배포 단위(골든 `business-profile-response-shapes-v4` 하나 — 목록 `next` 값 커서·요약 `merchantCount`). BR-BIZ-438(마스킹 엑셀)은 S4(Q-GUIDE-15~17 답 뒤)에 옮긴다. BR-BIZ-469(APPROVER 영업 담당자 조건 — D-GOV-032)는 S3-3(2026-11-30)에서 더했다.
 
 | ID | 규칙 | 상태 | 출처 | 근거 | 적용 명세 | 검증 |
 |---|---|---|---|---|---|---|
@@ -459,13 +459,59 @@ S2·S3는 한 배포 단위(골든 `business-profile-response-shapes-v4` 하나 
 | BR-BIZ-445 | 목록 기본 정렬은 최초 저장일 최신순(최초 저장일, 사업자 키 내림차순)이다 | 제안 | 적용 | [해석] §4.1 | BIZ-GUIDE-ALIGN-001 §4.1 | BusinessReaderSpec(M)::T2-13 기본 정렬 기대값(이의 시 되돌림); BusinessDirectoryFilterSortSpec(M)::기본 정렬 |
 | BR-BIZ-446 | 계약 상태 검색 조건은 목록 '계약 상태' 칸 값 하나(계약 없음·접수 4상태·사업자 계약 5상태)이고, 조회 시각 MASTER 시계로 판정하며 SQL 판정은 Domain 판정과 같음을 시험으로 고정한다 | 제안 | 적용 | [해석] §4.4 | BIZ-GUIDE-ALIGN-001 §4.4 | BusinessDirectoryFilterSortSpec(M)::T2-06 10개 조건 중 정확히 하나 = Domain 칸 값(±1ms·늦은 사건·세션 시간대 3종); BusinessDirectoryJudgementTimeSpec(M)::T2-07 조회 전 판정 시각 1회·어긋남 지표 |
 | BR-BIZ-447 | 목록 '수정일'(칸·검색 조건)은 사업자 기본정보 반영 시각이며 영업 담당자 배정·계약 접수/계약 사건은 포함하지 않는다 | 제안 | 적용 | [해석] §4.3 | BIZ-GUIDE-ALIGN-001 §4.3 | BusinessDirectoryFilterSortSpec(M)::T2-04 배정 뒤 updated_at 불변 |
-| BR-BIZ-448 | 영업 담당자 검색 조건은 현재 배정만 보고, '내 담당'은 조회자 계정, 다른 운영자는 영업 담당자 후보(활성 OPERATOR)의 별도 불투명 참조로 고르며 계정 키를 화면에 보내지 않는다 [비고: 후보 API는 OPERATOR 전용 그대로라 APPROVER는 '전체'·'내 담당'만 — 사용자 확인 대상, BIZ-GUIDE-ALIGN-001 S2·S3 구현 기록 ①] | 제안 | 적용 | [해석] + [구현 관례] §4.3, BR-BIZ-421 | BIZ-GUIDE-ALIGN-001 §4.3 | BusinessDirectoryFilterSortSpec(M)::T2-05; SalesManagerListFilterReferencesSpec(A)::T2-09; MasterBusinessGatewaySpec(A)::MASTER 본문 admin:계정; BusinessesScreen.listSort.test.tsx(F)::불투명 참조·DOM 계정 키 0건·'더 보기'·다시 읽기 400 재선택; BusinessSalesManagerHttpSpec(A)::LIST_FILTER 배선·REGISTRATION/다른 세션 참조 400 |
+| BR-BIZ-448 | 영업 담당자 검색 조건은 현재 배정만 보고, '내 담당'은 조회자 계정, 다른 운영자는 영업 담당자 후보(활성 OPERATOR)의 별도 불투명 참조로 고르며 계정 키를 화면에 보내지 않는다(목록 조회 역할 OPERATOR·APPROVER 모두 — BR-BIZ-469) | 제안 | 적용 | [해석] + [구현 관례] §4.3, BR-BIZ-421, D-GOV-032 | BIZ-GUIDE-ALIGN-001 §4.3·S3-3 | BusinessDirectoryFilterSortSpec(M)::T2-05; SalesManagerListFilterReferencesSpec(A)::T2-09; MasterBusinessGatewaySpec(A)::MASTER 본문 admin:계정; BusinessesScreen.listSort.test.tsx(F)::불투명 참조·DOM 계정 키 0건·'더 보기'·다시 읽기 400 재선택; BusinessSalesManagerHttpSpec(A)::LIST_FILTER 배선·REGISTRATION/다른 세션 참조 400·S3-3 APPROVER 특정 담당자 MASTER 본문 admin:계정; BusinessesScreen.listSort.test.tsx(F)::S3-3 APPROVER 후보 드롭다운 |
 | BR-BIZ-449 | 목록 감사 detail에 수정일 기간·계약 상태·영업 담당자(`MINE` 또는 계정 키)·정렬·방향을 더하고, `after`는 커서의 사업자 키만 기록한다(상호 원문 없음) | 제안 | 적용 | [해석] §4.6, BR-BIZ-410 | BIZ-GUIDE-ALIGN-001 §4.6 | BusinessQueryServiceSpec(A)::T2-10 키 순서·after 사업자 키만·canary·500자 이하; BusinessListAuditHttpSpec(A)::감사 행 |
 | BR-BIZ-450 | 중복 안내의 가맹점 수는 종료된 가맹점을 포함한 전체 수이며(목록 기준), 번호 조회 결과와 저장 시 중복 거절 모두에 보인다 | 제안 | 적용 | [해석] §5.3, BR-BIZ-312 | BIZ-GUIDE-ALIGN-001 §5.3 | BusinessReaderSpec(M)::T3-03; BusinessProfileApiSpec(M)::existing·번호 조회 merchantCount |
 | BR-BIZ-451 | 중복 안내의 '이 사업자로 가맹점 등록'은 기존 사업자가 등록 완료이고 조회자가 OPERATOR일 때만 보이며, 상세 화면과 같은 이관 경로를 쓰고 자격 판정은 MASTER 등록 관문이 한다 | 제안 | 적용 | [해석] §5.3, BR-BIZ-022·320 | BIZ-GUIDE-ALIGN-001 §5.3 | BusinessProfileFormScreen.guideAlign.test.tsx(F)::T3-06 REGISTERED만·DRAFT 안내·진행 중 확인·잠김 안내 |
 | BR-BIZ-452 | 누락 칸 이동은 화면 검사 실패와 서버 입력 오류 모두에서 화면 순서상 첫 오류 칸으로 하며, 칸이 없는 오류는 요약으로 초점을 옮긴다 | 제안 | 적용 | [구현 관례] §5.1 | BIZ-GUIDE-ALIGN-001 §5.1 | BusinessProfileFormScreen.guideAlign.test.tsx(F)::T3-01 |
 | BR-BIZ-453 | 법인→개인 전환은 등록·수정 모두 법인등록번호 칸을 비우고, 다시 법인으로 바꿔도 되살리지 않는다(수정 모드 삭제는 중요정보 변경 판정 그대로) | 제안 | 적용 | [구현 관례] §5.2 | BIZ-GUIDE-ALIGN-001 §5.2 | BusinessProfileFormScreen.guideAlign.test.tsx(F)::T3-02 승인 요청 경로 유지 |
 | BR-BIZ-454 | 다음 업무 안내는 그 화면에서 등록 완료 전이가 성공한 직후 상세에 한 번 보이고 닫을 수 있으며, 계약 접수 → 계약 완료 → 가맹점 등록 순서를 안내한다 | 제안 | 적용 | [구현 관례] §5.4 | BIZ-GUIDE-ALIGN-001 §5.4 | BusinessProfileFormScreen.guideAlign.test.tsx(F)::T3-07; BusinessProfileFormScreen.test.tsx(F)::onSaved 전이 여부(임시저장·수정 false) |
+| BR-BIZ-469 | APPROVER도 사업자 목록에서 영업 담당자별 검색(전체·내 담당·특정 영업 담당자)을 할 수 있다. 선택 가능한 담당자는 로그인 사용자의 조회 권한 범위로 제한하고, 검색 조건 추가로 기존 데이터 조회 권한이 확대되지 않으며, 조회 권한·검색 조건·수정/승인 권한은 각각 분리 관리하고(목록 조건 후보만 APPROVER에 열고 등록·배정 후보는 OPERATOR 전용), 서버에서도 조회 권한을 검증한다 | 확정 | 사용자 | D-GOV-032 | BIZ-GUIDE-ALIGN-001 S3-3 | BusinessSalesManagerServiceSpec(A)::S3-3 목록 조건 후보 = 조회 범위 함수·APPROVER 후보·VIEW 밖 null·등록/배정 후보 null; BusinessSalesManagerHttpSpec(A)::S3-3 APPROVER LIST_FILTER 200·REGISTRATION/ASSIGN 403·VIEWER/SECURITY_ADMIN 403·위조/다른 세션/다른 쓰임새 참조 400 MASTER 미호출·VIEWER 403 먼저; BusinessQueryServiceSpec(A)::S3-3 APPROVER 특정 담당자 = 무조건 조건 + 계정만(좁히기)·Unresolved 400·VIEWER 403; BusinessDirectoryFilterSortSpec(M)::T2-05 담당자 조건 결과 ⊆ 무조건 결과; BusinessesScreen.listSort.test.tsx(F)::S3-3 APPROVER 후보 드롭다운·DOM 계정 키 0건·후보 실패 → 전체 |
+
+## 지침 대응표 (PC-BIZ-GUIDE-001 → BR-BIZ)
+
+[PC-BIZ-GUIDE-001](../baseline/PayCore-사업자관리-개선지침서-v1.0.md) 번호를 이 대장 ID로 찾는 표다(D-GOV-033 ③). 규칙 행이 아니다 — 규칙은 각 BR 행에서 읽는다. 관계: **일치** · **부분** · **유지(다름)**(기존 결정 유지 — BASELINE-INDEX BI-BIZ-11~17) · **새 채택** · **미구현(대장에 없음)**. 범위: D-GOV-030·D-GOV-031·D-GOV-032. 요약(BIZ-POL 20개): 일치 11 · 부분 3 · 부분 / 유지(다름) 2 · 새 채택 2 · 미구현 2.
+
+| 지침 | 뜻 | 대장 | 관계 | 비고 |
+|---|---|---|---|---|
+| GUIDE BIZ-POL-001 | 번호 정규화 | BR-BIZ-427·428·439, BR-BIZ-002 | 새 채택 | D-GOV-030 ⑨. 002는 MASTER 경계 유지(부분 대체 표기) |
+| GUIDE BIZ-POL-002 | 중복 등록 방지 | BR-BIZ-003·044 | 일치 | 중복 안내 보완은 아래 GUIDE §5.12 |
+| GUIDE BIZ-POL-003 | 사업자 1 : MID N | BR-BIZ-001·060·131 | 일치 | |
+| GUIDE BIZ-POL-004 | 유형별 필수값 | BR-BIZ-009~012 | 부분 / 유지(다름) | '기타' 유형 후속(D-GOV-030 ⑪ — BI-BIZ-17) |
+| GUIDE BIZ-POL-005 | 형식·검증번호 | BR-BIZ-429·430·431·440~443·455 | 새 채택 | D-GOV-030 ⑩, 적용 경로 D-GOV-031 ①(찾기 경로는 형식만) |
+| GUIDE BIZ-POL-006 | 상태 조회와 진위 확인 분리 | BR-BIZ-013·008 | 부분 | 운영 상태(휴·폐업) 미구현 |
+| GUIDE BIZ-POL-007 | 등록과 거래 활성화 분리 | BR-BIZ-008·021·022·139 | 일치 | |
+| GUIDE BIZ-POL-008 | KYC·계약을 등록 상태와 분리 | BR-BIZ-007·008·296·313 | 일치 | KYC 기능 미구현 |
+| GUIDE BIZ-POL-009 | 중요정보 변경 승인 | BR-BIZ-373·375·377·389 | 일치 | 상태 명칭 대응 BI-BIZ-15 |
+| GUIDE BIZ-POL-010 | 기본계좌와 MID 계좌 구분 | 없음(참고 BR-FIN-105) | 미구현(대장에 없음) | MASTER-PAYOUT-ACCOUNT-001 BACKLOG |
+| GUIDE BIZ-POL-011 | 기본계좌 변경의 MID 비반영 | 없음(참고 BR-BIZ-380) | 미구현(대장에 없음) | 같음 |
+| GUIDE BIZ-POL-012 | 변경 전후·작업자 기록 | BR-BIZ-016·379·043·032 | 일치 | |
+| GUIDE BIZ-POL-013 | 물리 삭제 제한 | BR-BIZ-020 | 일치 | 현행이 더 엄격 |
+| GUIDE BIZ-POL-014 | 거래중지·정산보류 독립 | BR-BIZ-061·140·015(참고 BR-FIN-107·108) | 부분 | 사업자 단위 중지·보류 없음 |
+| GUIDE BIZ-POL-015 | 외부 검증 장애 처리 | BR-BIZ-013 | 일치 | 외부 연동 없음 |
+| GUIDE BIZ-POL-016 | 임시저장의 거래 기준 제외 | BR-BIZ-022·320·008 | 일치 | DRAFT 계약 접수는 허용(BR-BIZ-278·332) |
+| GUIDE BIZ-POL-017 | 동시·중복 요청 방지 | BR-BIZ-003·237 | 일치 | |
+| GUIDE BIZ-POL-018 | 개인정보 권한·마스킹 | BR-BIZ-030·041·042·401·402·297·032 | 부분 / 유지(다름) | 목록 대표자 원문 유지(BI-BIZ-12). 엑셀은 아래 GUIDE §5.4 엑셀. 계좌정보 부분은 미구현(GUIDE BIZ-POL-010 행) |
+| GUIDE BIZ-POL-019 | 신규 거래 제한과 기존 취소·정산 구분 | BR-BIZ-061·321·323·212 | 일치 | |
+| GUIDE BIZ-POL-020 | 변경 시 검증 재평가 | BR-BIZ-378·383·013 | 부분 | 진위 확인 연동 때 행 추가 |
+| GUIDE §5.4 목록 컬럼 | 대표자 표시·'등록일' 명칭 | BR-BIZ-401·402, §0 '최초 저장일' | 부분 / 유지(다름) | BI-BIZ-12·13. 지침의 다른 칸(사업자 ID·MID·GID·AID·유형·등록 상태·운영 상태·고객확인 상태)은 결정 없음. 지침 원문 VID → AID로 재정의(D-GOV-034) |
+| GUIDE §5.4 정렬·검색 | 목록 정렬·검색 조건 | BR-BIZ-432·433·444~449 | 부분 / 새 채택 | D-GOV-030 ⑫. 대표자명 검색 없음. 지침의 다른 조건(사업자 ID·MID·GID·AID·유형·등록 상태·운영 상태·고객확인 상태·등록 기간)은 결정 없음. 지침 원문 VID → AID로 재정의(D-GOV-034) |
+| GUIDE §5.4 엑셀 | 마스킹 엑셀 내보내기 | BR-BIZ-438·456~468(반영 대기) | 새 채택 | D-GOV-030 ⑦, D-GOV-031 ②~④. S4 — 파일 키 기록은 Q-GUIDE-18 대기 |
+| GUIDE §5.5 | 누락 칸 자동 이동 | BR-BIZ-434·452 | 새 채택 | D-GOV-030 ⑬ |
+| GUIDE §5.6 | 법인→개인 전환 | BR-BIZ-435·453 | 새 채택 | D-GOV-030 ⑬ |
+| GUIDE §5.7 | 사업장 홈페이지 | 없음 | 유지(다름) | BI-BIZ-14. Site 쪽은 SITE-CHANNEL-POL-001 |
+| GUIDE §5.8 | 담당자 복수 행 | BR-BIZ-403·414 | 유지(다름) | BI-BIZ-11 |
+| GUIDE §5.12 | 중복 등록 안내 | BR-BIZ-044, BR-BIZ-436·450·451 | 일치 / 새 채택 | 044 일치(기존 안내 기반), 436·450·451 새 채택(D-GOV-030 ⑬). 진위 확인 단계 미구현 |
+| GUIDE §5.14 | 등록 완료 뒤 안내 | BR-BIZ-437·454 | 새 채택 | D-GOV-030 ⑬. 별도 완료 화면 없음 |
+| GUIDE §6.2 BusinessType | 유형 '기타' | BR-BIZ-012 | 유지(다름) | BI-BIZ-17 |
+| GUIDE §6.2 ApprovalStatus | 승인 상태 명칭 | BR-BIZ-373·377·379 | 유지(다름) | BI-BIZ-15 |
+| GUIDE §7.1·§7.2 | 임시저장 별도 표·API | BR-BIZ-007·009·014 | 유지(다름) | BI-BIZ-16 |
+| GUIDE §8.1 | 권한 관리 — 조회·등록·수정·심사·승인·다운로드 권한 구분, 서버 권한 검증, 객체 수준 인가 | BR-BIZ-041·469 | 부분 | 041 일치. 469 새 채택(D-GOV-032). 객체 수준 인가는 대장에 없음. 다운로드 권한은 S4 반영 대기(GUIDE §5.4 엑셀 행) |
+| GUIDE §5.10 | 기본 정산계좌 | 없음 | 미구현(대장에 없음) | GUIDE BIZ-POL-010·011 행 |
+| GUIDE §5.11 | 증빙서류 | 없음 | 미구현(대장에 없음) | 기능 작업 카드가 생길 때 행 추가 |
+| GUIDE §4.1·§5.13 | 고객확인·심사 | 없음(참고 BR-BIZ-294·296·297 — 수집 범위만) | 미구현(대장에 없음) | 심사 기능 없음 |
+| GUIDE §5.4·§5.6·§6.2 | 사업자 운영 상태 | 없음 | 미구현(대장에 없음) | 휴·폐업 속성 없음 |
+| GUIDE §3.2·§4.1 | GID·대리점(Agency, AID) | 없음 | 미구현(대장에 없음) | 지침 원문 VID → AID로 재정의(D-GOV-034). 대리점 도메인과 AID 식별자 형식은 미구현·미정 |
 
 ## 진단
 
