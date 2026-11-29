@@ -7066,6 +7066,22 @@
       "humanAnswer": null,
       "humanEvidence": null,
       "appliedSpec": null
+    },
+    {
+      "id": "Q-GUIDE-19",
+      "status": "ANSWERED",
+      "question": "APPROVER의 사업자 목록 영업 담당자 조건 — 후보 API가 OPERATOR 전용이라 APPROVER는 전체·내 담당만(BR-BIZ-448 비고)",
+      "recommended": "(사용자 지시로 확정)",
+      "alternative": "현행 유지",
+      "impact": "조회 권한·검색 조건·수정 권한 분리",
+      "dependentTasks": [
+        "BIZ-GUIDE-ALIGN-001"
+      ],
+      "askedAt": "2026-11-30",
+      "origin": "BIZ-GUIDE-ALIGN-001 S2·S3 구현 기록 ①, 아침 보고",
+      "humanAnswer": "APPROVER도 영업 담당자별 검색 가능: 전체·내 담당·특정 영업 담당자, 선택 가능한 담당자는 로그인 사용자 조회 권한 범위로 제한, 검색 조건으로 조회 권한 확대 금지, 조회 권한·검색 조건·수정/승인 권한 분리, 서버에서도 조회 권한 검증",
+      "humanEvidence": "사용자 메시지 (2026-11-30)",
+      "appliedSpec": "D-GOV-032"
     }
   ]
 }
