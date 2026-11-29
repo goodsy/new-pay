@@ -12,6 +12,7 @@ import com.paycore.admin.merchantops.application.BusinessQueryService
 import com.paycore.admin.merchantops.application.BusinessReadWindow
 import com.paycore.admin.merchantops.application.MerchantLookupService
 import com.paycore.admin.merchantops.application.RegistrationNumberBudget
+import com.paycore.admin.merchantops.application.RegistrationNumberInput
 import com.paycore.admin.merchantops.application.provided.BusinessProfileResult
 import com.paycore.admin.merchantops.application.provided.BusinessQueryResult
 import com.paycore.admin.merchantops.application.provided.BusinessListSalesManagerFilter
@@ -637,12 +638,29 @@ class BusinessQueryServiceSpec : BehaviorSpec({
             f.lookedUpNumbers shouldBe listOf(normalized, normalized)
         }
 
-        Then("Q-GUIDE-14 not answered yet: lookups and merchant number searches stay format-only — a stored checksum-mismatch number is still looked up (S1-3b adds the checksum)") {
+        // T1-08b·T1-17(D-GOV-031 ① — Q-GUIDE-14 대안): 찾기 경로(번호 조회·가맹점 번호 검색)는 형식만. 검증번호는 생성 경로와 화면 등록 1단계 사전 검사뿐이다.
+        Then("T1-08b find paths are format only: a stored checksum-invalid number (hyphenated too) is looked up and searched; MASTER gets the normalized number; audits are masked, not INVALID") {
             val f = Fixture()
-            f.lookup.lookup(actorId, TestRegistrationNumbers.LEGACY_CHECKSUM_INVALID, ctx).shouldBeInstanceOf<BusinessQueryResult.Found>()
-            f.merchants.search(actorId, MerchantSearchCriteria(registrationNumber = TestRegistrationNumbers.LEGACY_CHECKSUM_INVALID), ctx)
-                .shouldBeInstanceOf<MerchantLookupResult.Found>()
-            f.audits.map { it.detail } shouldBe listOf("brn=123*******;results=0", "brn=123*******;results=0")
+            val stored = TestRegistrationNumbers.LEGACY_CHECKSUM_INVALID // 의도된 Invalid Fixture: 체크섬 규칙 전에 저장된 행의 번호
+            RegistrationNumberInput.hasValidCheckDigit(stored) shouldBe false
+            f.lookup.lookup(actorId, stored, ctx).shouldBeInstanceOf<BusinessQueryResult.Found>()
+            f.lookup.lookup(actorId, "123-45-67890", ctx).shouldBeInstanceOf<BusinessQueryResult.Found>()
+            f.merchants.search(actorId, MerchantSearchCriteria(registrationNumber = stored), ctx).shouldBeInstanceOf<MerchantLookupResult.Found>()
+            f.merchants.search(actorId, MerchantSearchCriteria(registrationNumber = " 123 45 67890 "), ctx).shouldBeInstanceOf<MerchantLookupResult.Found>()
+            f.lookedUpNumbers shouldBe listOf(stored, stored)
+            f.merchantCriteria.map { it.registrationNumber } shouldBe listOf(stored, stored)
+            f.audits.map { "${it.action}|${it.resultCode}|${it.detail}" } shouldBe listOf(
+                "BUSINESS_BRN_LOOKUP|OK|brn=123*******;results=0", "BUSINESS_BRN_LOOKUP|OK|brn=123*******;results=0",
+                "MERCHANT_BRN_SEARCHED|OK|brn=123*******;results=0", "MERCHANT_BRN_SEARCHED|OK|brn=123*******;results=0",
+            )
+        }
+
+        Then("T1-08b a role outside VIEW on a find path with a stored checksum-invalid number → FORBIDDEN masked (brn=123*******), unlike create (brn=INVALID)") {
+            val f = Fixture(roles = setOf("VIEWER"))
+            f.lookup.lookup(actorId, TestRegistrationNumbers.LEGACY_CHECKSUM_INVALID, ctx) shouldBe BusinessQueryResult.Forbidden
+            f.merchants.search(actorId, MerchantSearchCriteria(registrationNumber = TestRegistrationNumbers.LEGACY_CHECKSUM_INVALID), ctx) shouldBe MerchantLookupResult.Forbidden
+            f.audits.map { "${it.action}|${it.resultCode}|${it.detail}" } shouldBe listOf("BUSINESS_BRN_LOOKUP|FORBIDDEN|brn=123*******", "MERCHANT_BRN_SEARCHED|FORBIDDEN|brn=123*******")
+            f.calls shouldBe emptyList()
         }
     }
 })

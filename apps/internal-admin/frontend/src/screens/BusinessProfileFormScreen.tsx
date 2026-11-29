@@ -431,7 +431,8 @@ export function BusinessProfileFormScreen({
 
   const checkDuplicate = async () => {
     if (dupBusy) return
-    // BIZ-GUIDE-ALIGN-001 §3.4(D-GOV-030 ⑩ P-3): 새 입력 칸 — 형식 + 검증번호가 맞을 때만 번호 조회를 부른다(감사·버킷 소모 없음).
+    // BIZ-GUIDE-ALIGN-001 §3.4(D-GOV-030 ⑩ P-3, D-GOV-031 ①): 새 입력 칸 — 형식 + 검증번호가 맞을 때만 번호 조회를 부른다(감사·버킷 소모 없음).
+    // 검증번호는 이 화면 사전 검사뿐이다 — 같은 번호 조회 API는 찾기 경로와 공용이라 서버는 형식만 본다(BR-BIZ-430).
     if (!isNewRegistrationNumber(number)) {
       setNumberFormatError(true)
       return

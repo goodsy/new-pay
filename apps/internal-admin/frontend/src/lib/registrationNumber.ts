@@ -23,7 +23,7 @@ export function hasValidCheckDigit(digits: string): boolean {
   return (10 - (sum % 10)) % 10 === d[9]
 }
 
-/** **새 입력** 칸(등록 1단계·등록 폼)의 사전 검사 — 형식 + 검증번호(D-GOV-030 ⑩ P-3). 찾기 칸·표시는 [isRegistrationNumber](Q-GUIDE-14 답 전). */
+/** **새 입력** 칸(등록 1단계·등록 폼)의 사전 검사 — 형식 + 검증번호(D-GOV-030 ⑩ P-3). 찾기 칸(사업자 목록 번호 조회·가맹점 번호 검색·가맹점 등록 ①)·표시는 [isRegistrationNumber] — 형식만(D-GOV-031 ①, BR-BIZ-430). */
 export const isNewRegistrationNumber = (digits: string) => isRegistrationNumber(digits) && hasValidCheckDigit(digits)
 
 export const REGISTRATION_NUMBER_FORMAT_MESSAGE = '사업자등록번호는 숫자 10자리입니다.'

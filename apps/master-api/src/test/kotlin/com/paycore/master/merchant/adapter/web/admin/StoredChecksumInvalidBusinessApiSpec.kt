@@ -32,7 +32,7 @@ import tools.jackson.databind.json.JsonMapper
  * BIZ-GUIDE-ALIGN-001 S1-2 MASTER 통합(실제 보안 필터 체인 + MVC + MySQL 8.4 — §3.2 불변식 BR-BIZ-455, D-GOV-030 ⑩ P-3·P-4):
  * - T1-03: 생성 본문의 검증번호 불일치 → 400 `BUSINESS_VALIDATION_FAILED` `registrationNumber FORMAT`(값 없음), `admin_request` 0행. 하이픈 본문도 FORMAT(MASTER 계약 불변 — P-1).
  * - T1-04·T1-17: **이미 저장된 체크섬 불일치 번호 행**(의도된 Invalid Fixture — 공식 경로로 만든 뒤 SQL로 번호만 바꿔 체크섬 규칙 전 저장 행을 흉내 낸다)은 등록 완료·상세·목록·
- *   번호 조회·가맹점 번호 검색(Q-GUIDE-14 답 전 = 형식만)·가맹점 등록·중요정보 변경 제안/승인 실행이 모두 된다. 번호는 바뀌지 않는다.
+ *   번호 조회·가맹점 번호 검색(찾기 경로 = 형식만 — D-GOV-031 ①, T1-08b)·가맹점 등록·중요정보 변경 제안/승인 실행이 모두 된다. 번호는 바뀌지 않는다.
  * 공유 DB라 시험마다 새 번호·키.
  */
 @MasterDbTest
@@ -107,7 +107,7 @@ class StoredChecksumInvalidBusinessApiSpec(
         val id = created("REGISTERED", BusinessBodies.individual(), name)
         val invalid = storedWithInvalidNumber(id)
 
-        Then("detail, the business list and the number lookup (format only until Q-GUIDE-14) return the raw stored number") {
+        Then("detail, the business list and the number lookup (find path = format only, D-GOV-031 ①) return the raw stored number") {
             get(BusinessBodies.detail(id)).tree().get("business").get("registrationNumber").asString() shouldBe invalid
             val list = post(BusinessBodies.SEARCHES, """{"displayNamePrefix":"$name"}""").tree().get("items")
             list.size() shouldBe 1

@@ -243,7 +243,7 @@ describe('BusinessProfileFormScreen — 등록(생성) 모드 (BIZ-4-2, §8.3)',
     expect(await screen.findByText(/사업자등록번호 10회\/분/)).toHaveTextContent('Demo 값')
   })
 
-  // BIZ-GUIDE-ALIGN-001 T1-14(§3.4 — D-GOV-030 ⑩ P-3, 제안 BR-BIZ-441): 새 입력 칸은 형식 + 검증번호. 문구는 10자리 여부로 나눈다(진위 확인 아님 — '유효'·'확인됨' 없음).
+  // BIZ-GUIDE-ALIGN-001 T1-14(§3.4 — D-GOV-030 ⑩ P-3, D-GOV-031 ① 등록 1단계 = 화면 사전 검사, 제안 BR-BIZ-441): 새 입력 칸은 형식 + 검증번호. 문구는 10자리 여부로 나눈다(진위 확인 아님 — '유효'·'확인됨' 없음).
   it('T1-14 step 1: a 10-digit number with a wrong check digit shows the check-digit wording and is not looked up; 9 digits keep the format wording', async () => {
     const lookup = vi.fn(async () => ({ items: [] }))
     const { view } = renderCreate({ lookupBusinessByRegistrationNumber: lookup })

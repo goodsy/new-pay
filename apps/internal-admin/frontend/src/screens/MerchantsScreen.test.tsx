@@ -179,6 +179,17 @@ describe('MerchantsScreen (MERCHANT-OPS-001 §7 AC 11 — read-only merchant loo
     expect(api.merchantSearch).not.toHaveBeenCalled()
   })
 
+  // BIZ-GUIDE-ALIGN-001 T1-08b·T1-14(D-GOV-031 ① — Q-GUIDE-14 대안, BR-BIZ-430): 가맹점 번호 검색은 찾기 칸 — 형식만(검증번호가 맞지 않는 저장 번호도 보낸다).
+  it('T1-08b the merchant number search is a find path (format only): a 10-digit number with a wrong check digit is sent, no check-digit wording', async () => {
+    const stored = '1234567890' // 의도된 Invalid Fixture: 체크섬 규칙 전에 저장된 사업자의 번호
+    const api = fakeApi({ merchantSearch: vi.fn(async () => ({ items: [], nextCursor: null })) })
+    render(<MerchantsScreen api={api} canSearchRegistrationNumber />)
+    await typeIn('사업자등록번호', stored)
+    await search()
+    expect(api.merchantSearch).toHaveBeenCalledWith({ registrationNumber: stored })
+    expect(screen.queryByText(/검증번호/)).toBeNull()
+  })
+
   it('a valid registration number is sent in the POST body, then cleared from the field; it is never stored and shows only as the hyphenated number of the result (D-BIZ-007)', async () => {
     const log = vi.spyOn(console, 'log')
     const api = fakeApi({ merchantSearch: vi.fn(async () => ({ items: [item(MER1, '데모 가맹점')], nextCursor: MER1 })) })

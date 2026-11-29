@@ -7050,6 +7050,22 @@
       "humanAnswer": "대안 ⓑ — xlsx(Apache POI 새 의존성, 버전 고정·보안 검토), 내려받을 때마다 사유 입력 필수(감사에는 사유 입력 여부만 — 사유 원문 저장 안 함). '=', '+', '-', '@' 시작 값 수식 주입 방어",
       "humanEvidence": "AskUserQuestion 답 (2026-11-30, S4 시작) 뒤 사용자 정정 '사유 있음으로 해줘' (2026-11-30)",
       "appliedSpec": "D-GOV-031"
+    },
+    {
+      "id": "Q-GUIDE-18",
+      "status": "PROPOSED",
+      "question": "S4 엑셀 내려받기 감사에 파일에 담긴 사업자 키(최대 1,000건)도 남길지 — 목록 조회는 D-GOV-029 ③으로 반환 키를 남김",
+      "recommended": "키는 남기지 않음 — 조건·정렬·시각·행 수만",
+      "alternative": "ⓑ 반환 키를 자식 표에 최대 1,000건 / ⓒ 순서 고정 키 목록 SHA-256 digest + 행 수(파일 검증 가능, 목록 재구성 불가)",
+      "impact": "감사 추적성(유출 시 대상 범위 재현), 감사 저장량",
+      "dependentTasks": [
+        "BIZ-GUIDE-ALIGN-001"
+      ],
+      "askedAt": "2026-11-30",
+      "origin": "docs/repository/BIZ-GUIDE-ALIGN-001-BUSINESS-GUIDE-ALIGNMENT.md §10 (rev 0.3, 리뷰 MAJOR-B2)",
+      "humanAnswer": null,
+      "humanEvidence": null,
+      "appliedSpec": null
     }
   ]
 }

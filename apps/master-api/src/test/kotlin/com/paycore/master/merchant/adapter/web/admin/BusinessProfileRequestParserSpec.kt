@@ -112,7 +112,7 @@ class BusinessProfileRequestParserSpec : BehaviorSpec({
     }
 
     // BIZ-GUIDE-ALIGN-001 T1-03(§3.2 — D-GOV-030 ⑩ P-3): 새 번호(생성 본문)는 검증번호까지 본다 — 불일치는 기존 registrationNumber FORMAT(새 code 없음, 값 없음).
-    // 하이픈 본문은 지금처럼 FORMAT(MASTER 계약 불변 — P-1). 조회 parser는 Q-GUIDE-14 답 전까지 형식만(아래 번호 조회 Given의 `0123456789`).
+    // 하이픈 본문은 지금처럼 FORMAT(MASTER 계약 불변 — P-1). 찾기 parser(번호 조회·가맹점 번호 검색)는 형식만 — D-GOV-031 ①(아래 번호 조회 Given).
     Given("T1-03 a create body whose registration number fails the check digit") {
         Then("DRAFT and REGISTERED alike → registrationNumber FORMAT only; a hyphenated number stays FORMAT") {
             listOf("DRAFT" to BusinessBodies.draftMinimal(), "REGISTERED" to BusinessBodies.individual()).forEach { (status, content) ->
@@ -303,6 +303,12 @@ class BusinessProfileRequestParserSpec : BehaviorSpec({
 
     Given("the registration number lookup body (§6.3 — exactly one 10-digit string)") {
         fun parse(json: String) = BusinessLookupRequestParser.parse(json.toByteArray(Charsets.UTF_8))
+        Then("T1-08b find paths are format only (D-GOV-031 ①, BR-BIZ-430): a stored checksum-invalid number parses on the lookup and the merchant number search") {
+            val stored = com.paycore.master.merchant.domain.TestRegistrationNumbers.LEGACY_CHECKSUM_INVALID // 의도된 Invalid Fixture: 체크섬 규칙 전에 저장된 행의 번호
+            com.paycore.master.merchant.domain.BusinessRegistrationNumber(stored).hasValidCheckDigit() shouldBe false
+            parse("""{"registrationNumber":"$stored"}""")!!.value shouldBe stored
+            MerchantSearchRequestParser.parse("""{"registrationNumber":"$stored"}""".toByteArray(Charsets.UTF_8))!!.registrationNumber!!.value shouldBe stored
+        }
         Then("only {\"registrationNumber\":\"<10 digits>\"} parses") {
             parse("""{"registrationNumber":"0123456789"}""")!!.value shouldBe "0123456789"
             listOf(

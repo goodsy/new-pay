@@ -34,7 +34,7 @@ class BusinessLookupService(
 
     private val audit = BusinessAudit(transactionManager, sessions, recorder)
 
-    // BIZ-GUIDE-ALIGN-001 §3.1(D-GOV-030 ⑨, r1 MAJOR-4): 정규화는 진입 직후 — 모든 감사 행·버킷·MASTER 인자가 정규화 값. 검증번호는 Q-GUIDE-14 답 전 적용하지 않는다(S1-3b).
+    // BIZ-GUIDE-ALIGN-001 §3.1(D-GOV-030 ⑨, r1 MAJOR-4): 정규화는 진입 직후 — 모든 감사 행·버킷·MASTER 인자가 정규화 값. 검증번호는 적용하지 않는다 — 찾기 경로는 형식만(D-GOV-031 ①, BR-BIZ-430): 저장된 무효 번호 사업자도 번호로 찾는다. 등록 1단계 검증번호는 화면 사전 검사뿐이다.
     override fun lookup(actorId: String, registrationNumber: String?, context: AdminRequestContext): BusinessQueryResult =
         lookupNormalized(actorId, registrationNumber?.let { raw -> RegistrationNumberInput.normalizedOrRaw(raw).also { if (it != raw) metrics.registrationNumberNormalized(NORMALIZED_PATH) } }, context)
 

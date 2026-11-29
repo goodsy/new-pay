@@ -165,6 +165,19 @@ describe('MerchantRegistrationScreen wizard (ADMIN-UI-MERCHANT-002 — ① 사�
     expect(leakedCalls(api, BRN)).toEqual([])
   })
 
+  // BIZ-GUIDE-ALIGN-001 T1-08b·T1-14(D-GOV-031 ① — Q-GUIDE-14 대안, BR-BIZ-430): ① 사업자 찾기는 찾기 칸 — 형식만(저장된 무효 번호 사업자도 번호로 고른다).
+  it('① T1-08b the business picker is a find path (format only): a 10-digit number with a wrong check digit is looked up and the stored business is listed', async () => {
+    const stored = '1234567890' // 의도된 Invalid Fixture: 체크섬 규칙 전에 저장된 사업자의 번호
+    const api = fakeApi({ lookupBusinessByRegistrationNumber: vi.fn(async () => lookupOf(BIZ)) })
+    render(<MerchantRegistrationScreen api={api} onOpenLookup={vi.fn()} newSubmissionId={ids()} />)
+    const picker = step('사업자 선택')
+    await typeIn(picker, '사업자등록번호', stored)
+    await click(picker, '찾기')
+    expect(api.lookupBusinessByRegistrationNumber).toHaveBeenCalledWith(stored)
+    expect(within(await within(picker).findByRole('list', { name: '찾은 사업자' })).getAllByRole('listitem')).toHaveLength(1)
+    expect(screen.queryByText(/검증번호/)).toBeNull()
+  })
+
   it('① BIZ-4-4 (D-BIZ-006 ③ 결정 고정): a DRAFT business cannot be selected — "사업자 등록 완료 후 가맹점 등록 가능" + 사업자 상세 보기 (memory link, no biz_ in the DOM)', async () => {
     const onOpenBusiness = vi.fn()
     const api = fakeApi({ lookupBusinessByRegistrationNumber: vi.fn(async () => lookupOf(BIZ, '임시 사업자', 'DRAFT')) })

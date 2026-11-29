@@ -1,8 +1,10 @@
-# BIZ-GUIDE-ALIGN-001 사업자 관리 지침서 대조 반영 — 번호 정규화·체크섬 / 목록 정렬·검색 / 등록 화면 보완 / 마스킹 엑셀(보류) 명세 (초안 rev 0.2a — 리뷰 r2 APPROVED)
+# BIZ-GUIDE-ALIGN-001 사업자 관리 지침서 대조 반영 — 번호 정규화·체크섬 / 목록 정렬·검색 / 등록 화면 보완 / 마스킹 엑셀 명세 (rev 0.3a — S1-3b 닫음·S4 설계 리뷰 CHANGES_REQUESTED 반영)
 
 - rev 0.1(2026-11-30): 첫 초안.
 - **rev 0.2(2026-11-30)**: 독립 리뷰 r1(CHANGES_REQUESTED — MAJOR 4·MINOR 14) 반영 + Coordinator 결정(MINOR-6 S2·S3 한 배포 단위·골든 v4 하나, MINOR-11 지금은 Q-GUIDE-14만, MINOR-4 '더 보기' 400 → 첫 쪽 다시 읽기 + 안내). 대응표 §14. 문서만 — 소스·시험·migration·대장·DECISIONS·questions·tasks 변경 없음, 커밋 없음. 자기 완료 판정 아님.
 - **rev 0.2a(2026-11-30)**: 재리뷰 r2 **APPROVED**(문구 MINOR 7건) 반영 — 대응표 §15. 재리뷰 불요(Coordinator). 문서만.
+- **rev 0.3(2026-11-30)**: 사용자 결정 **D-GOV-031**(Q-GUIDE-14 대안·Q-GUIDE-15·16 대안 ⓐ·17 — ④는 커밋 `3cb7237`에서 '내려받기 사유 필수'로 바뀜) 반영. §3.3 해결(찾기 경로 형식만 — S1-3b는 체크섬 추가가 아니라 '형식만'을 최종 규칙으로 닫는 일), §6 S4 마스킹 엑셀을 '보류'에서 구현 설계로(API·MASTER export 읽기·xlsx·감사·한도·화면·시험 T4·대장 BR-BIZ-456~·8대 원칙·단계 S4-1~5). 기준 `f659b59`(+`3cb7237` DECISIONS·questions). 대응 기록 §17. **S4 설계는 Reviewer 확인 전**.
+- **rev 0.3a(2026-11-30)**: S4 설계 리뷰(CHANGES_REQUESTED — MAJOR-B1·B2, MINOR-B3·B4·B6, NIT-B7~B11) 반영 — 감사 `reason` 3값(Y·N·INVALID), Q-GUIDE-18 사용자 대기(S4-3 감사 키 부분·S4 배포 WAITING_DECISION), 최악 직렬화 크기 시험, 내보내기 전용 항목 모양 + MASTER 마스킹, 해석 실패 본문, 상한 응답 반환 등. 문서만(코드 없음). 기록 §17.
 - 기준 revision: rev 0.1 `b3471f3`, **rev 0.2 `444ac7b`**(그 사이 변경 = 문서 `docs/governance/GUIDE-DOC-STRUCTURE-ANALYSIS.md`·`harness/tasks.json`·시험 단언 메시지 1곳(`BusinessProfileApiSpec.kt`) — 아래 file:line 영향 없음, rev 0.2 인용 행은 444ac7b에서 다시 확인). 각 배치 S-1에서 다시 확인한다. §2는 코드·문서 읽기로 확인한 사실이며 실행 검증이 아니다.
 - 근거 결정: **D-GOV-030**(Q-GUIDE-1~7·9~13 — 이 명세 범위 ⑦⑨⑩⑫⑬, 유지 항목 ①~⑥·⑪은 코드 변경 없음, ⑧ 보류 = Q-GUIDE-8), D-MD-008, D-BIZ-003·005·007, D-BIZLOOKUP-001, D-MOPS-003·006 ④, D-PII-001, D-GOV-008 ②, D-GOV-024 ②, D-GOV-028·029, D-ADMIN-003(마스킹 해제 대량 다운로드 2인), D-TXOPS-004. 관련 명세: BUSINESS-PROFILE-001 §4.2·§6.2·§6.3·§6.7·X-14·C-6·C-16, BRN-UNMASK-001, MERCHANT-OPS-001 §5, MERCHANT-FLOW-001 §4A·FLOW-2d, ADMIN-BIZ-UI-FB-001 B2~B4(rev 0.3a), PII-MASKING-POLICY §3·§8.
 - 사용자 지침서('PayCore IMS 사업자 관리 도메인 및 신규 등록 기능 개선 지침서')는 **참고 자료**다. 채택 범위는 D-GOV-030 답이 정한다(지침 §5.4 열 목록·§5.5 섹션 구성·§5.12 진위 확인 등 답에 없는 항목은 범위 밖 — §11).
@@ -18,12 +20,15 @@
 | P-2 | 감사·중복·멱등 지문은 **정규화 값** 기준이다. 적용 경로: 등록(임시저장 포함)·번호 조회·중요정보 변경. | D-GOV-030 ⑨ | S1 |
 | P-3 | **새 입력 번호**(새 임시저장·등록·중요정보 변경의 새 번호)는 **체크섬 불일치 시 거절**한다. | D-GOV-030 ⑩ | S1 |
 | P-4 | **이미 저장된 번호는 인정**한다(기존 임시저장의 등록 완료 포함 예외). | D-GOV-030 ⑩ | S1 |
-| P-5 | 번호 조회는 체크섬 불일치를 **호출 전 형식 오류**로 거절한다. | D-GOV-030 ⑩ | S1 |
+| P-5 | 번호 조회는 체크섬 불일치를 **호출 전 형식 오류**로 거절한다. **적용 범위(D-GOV-031 ①)**: 등록 1단계 '등록 여부 확인'(새 입력 사전 검사 — 화면)과 생성 경로만. 찾기 경로(사업자 목록 번호 조회·가맹점 번호 검색·가맹점 등록 ①)는 **형식(정규화 뒤 10자리)만** — 저장된 무효 번호 사업자도 번호로 찾는다. | D-GOV-030 ⑩, D-GOV-031 ① | S1 |
 | P-6 | Demo 시드·테스트 번호는 **유효 값으로 교체**한다. 체크섬은 **진위 확인이 아니다**. | D-GOV-030 ⑩ | S1 |
 | P-7 | 목록 정렬 = **최초 저장일·수정일·상호 오름·내림차순**, '더 보기' 커서 유지. | D-GOV-030 ⑫ | S2 |
 | P-8 | 목록 검색 조건 추가 = **계약 상태·영업 담당자('내 담당' 포함)·수정일 기간**. 대표자명 검색은 추가하지 않는다. | D-GOV-030 ⑫ | S2 |
 | P-9 | 등록 화면: **누락 칸 자동 이동**, **법인→개인 전환 시 법인번호 지움+안내**, **중복 시 기존 사업자 가맹점 수 + '이 사업자로 가맹점 등록' 링크**, **등록 완료 뒤 상세 상단 다음 업무 안내**(별도 완료 화면 없음). | D-GOV-030 ⑬ | S3 |
-| P-10 | 사업자 목록 **마스킹 엑셀 내보내기** — 마스킹 값만, OPERATOR·APPROVER, 내려받을 때마다 감사. 건수 상한 등 세부는 작업 시작 시 질문. | D-GOV-030 ⑦ | S4(보류) |
+| P-10 | 사업자 목록 **마스킹 엑셀 내보내기** — 마스킹 값만, OPERATOR·APPROVER, 내려받을 때마다 감사. | D-GOV-030 ⑦ | S4 |
+| P-11 | 범위 = 현재 목록 조건·정렬 그대로, 한 파일 최대 **1,000행(Demo 값 — 운영값 아님)**, 넘으면 파일 없이 '조건을 좁혀 주세요'(부분 파일 없음). | D-GOV-031 ② | S4 |
+| P-12 | 열 = 목록 칸과 같음(내부 키 제외), 사업자등록번호 **앞 5자리 표시(`123-45-*****`)**, 대표자 마스킹(`홍**`), 상호 원문, 영업 담당자 열 없음. | D-GOV-031 ③ | S4 |
+| P-13 | 형식 xlsx(Apache POI 새 의존성 — 버전 고정·보안 검토), **내려받을 때마다 사유 입력 필수**(감사에는 입력 여부만 — 사유 원문 없음), 수식 주입 방어(`=`·`+`·`-`·`@` 시작 값). | D-GOV-031 ④(커밋 `3cb7237` — 사유 필수로 변경) | S4 |
 
 함께 유효한 확정 규칙(재질문 대상 아님): BR-BIZ-003(번호 UNIQUE·동시 1건), **BR-BIZ-004(번호 저장 후 변경 불가 — TBD-04)**, BR-BIZ-009·010·011, BR-BIZ-022·320(새 가맹점 등록 자격), BR-BIZ-030~038(번호 원문 표시·감사 마스킹·oracle·공유 버킷), BR-BIZ-040·041·043, BR-BIZ-312(연결 가맹점 수 기준), BR-BIZ-401~426(목록 원문·목록 감사·담당자 구조), D-GOV-008 ②('최초 저장일').
 
@@ -151,25 +156,27 @@
 - `BusinessProfileRules.validate`에는 넣지 않는다 [해석] — 그 함수는 update·complete에서도 돌고(번호 자리 `PLACEHOLDER_NUMBER`), 등록 완료는 저장된 번호(P-4 예외)라 판정 대상이 아니다. 따라서 **기존 임시저장의 등록 완료는 번호를 다시 보지 않는다**(본문에 번호가 없다 — §2.1).
 - **ADMIN 복제 판정도 둔다** [해석]: `BusinessProfileInputRules`(생성)·번호 조회·가맹점 번호 검색이 MASTER 호출 **전에** 같은 판정 → 버킷·MASTER 호출 없이 400(oracle 규칙 BR-BIZ-037 '호출 전 형식 검사'와 같은 자리).
 - 동일성 고정(r1 MINOR-1 — rev 0.1 "같은 벡터 파일을 읽는다"는 사실과 다름: 선례 `BusinessCardNumberVectors.kt`(A)·`CardNumberVectors.kt`(M)는 **각 앱의 복제 목록**이다) [구현 관례]: 선례대로 **세 곳 복제 목록**(M `RegistrationNumberChecksumVectors.kt`, A `RegistrationNumberChecksumVectors.kt`, F `lib/registrationNumber.vectors.ts`) + 각 목록의 **같은 내용 대조 시험**. 직렬화(r2 ②): 항목마다 `valid|<번호>` 또는 `invalid|<번호>`, **고정 순서**(목록에 적힌 순서), `\n`으로 이음(끝 줄바꿈 없음), UTF-8 바이트 → SHA-256 소문자 16진. 세 시험(M·A·F)은 **같은 상수 해시 문자열 하나**를 단언한다(한쪽 목록만 바뀌면 그 시험이 RED). 앱 사이 공유 리소스 파일은 빌드 경계(모듈별 `src/test/resources`)를 넘으므로 쓰지 않는다.
-- **불변식(r1 MAJOR-3)** [해석 — 제안 BR-BIZ-455]: 체크섬은 **새 입력 사전 검사(`hasValidCheckDigit`)에서만** 쓴다. 저장된 번호를 다루는 곳 — MASTER 값 객체 생성자·`errorOf`(복원·조회 parser가 Q-GUIDE-14 답 전까지 씀)·DB CHECK, ADMIN 응답 모양 `REGISTRATION_NUMBER`(`MasterResponseShape.kt:100` — 목록·상세·중복·가맹점 응답 공유), 화면 `isRegistrationNumber`·`displayRegistrationNumber`(`lib/registrationNumber.ts:10,46` — 표시) — 는 **형식(10 ASCII 숫자)만** 본다. 체크섬을 여기에 넣으면 기존 무효 번호 사업자의 목록·상세가 503이 되거나 하이픈 표시가 깨진다. 화면 사전 검사는 새 함수 `isNewRegistrationNumber = isRegistrationNumber && hasValidCheckDigit`로 분리한다.
-- MASTER 조회 parser(`BusinessLookupRequestParser`·`MerchantSearchRequestParser`)의 체크섬 적용 여부는 **Q-GUIDE-14 답에 따른다**(§3.3).
+- **불변식(r1 MAJOR-3)** [해석 — 제안 BR-BIZ-455]: 체크섬은 **새 입력 사전 검사(`hasValidCheckDigit`)에서만** 쓴다. 저장된 번호를 다루는 곳 — MASTER 값 객체 생성자·`errorOf`(복원·찾기 parser — D-GOV-031 ① 형식만)·DB CHECK, ADMIN 응답 모양 `REGISTRATION_NUMBER`(`MasterResponseShape.kt:100` — 목록·상세·중복·가맹점 응답 공유), 화면 `isRegistrationNumber`·`displayRegistrationNumber`(`lib/registrationNumber.ts:10,46` — 표시) — 는 **형식(10 ASCII 숫자)만** 본다. 체크섬을 여기에 넣으면 기존 무효 번호 사업자의 목록·상세가 503이 되거나 하이픈 표시가 깨진다. 화면 사전 검사는 새 함수 `isNewRegistrationNumber = isRegistrationNumber && hasValidCheckDigit`로 분리한다.
+- MASTER 찾기 parser(`BusinessLookupRequestParser`·`MerchantSearchRequestParser`)는 **형식만**(`errorOf`) — D-GOV-031 ①(§3.3). 체크섬을 넣지 않는다.
 - Demo seed: `0000000000`은 유효 → seed 동작 불변. KDoc "형식만 검사된다"는 "형식·검증번호 검사(가중합 0)"로 고친다.
 - 체크섬은 진위 확인이 아니다(P-6): 진위확인 상태(`verification_status = NOT_CHECKED`, BR-BIZ-013)는 바뀌지 않는다. 화면 문구에도 '확인됨'·'유효한 사업자' 같은 말을 쓰지 않는다(§3.4).
 
-### 3.3 번호 조회의 체크섬 — 저장된 무효 번호와 충돌 [질문 Q-GUIDE-14]
+### 3.3 번호 조회의 체크섬 — 저장된 무효 번호와 충돌 [해결: D-GOV-031 ① — Q-GUIDE-14 대안]
 
 - [결정] P-5 "번호 조회는 호출 전 형식 오류". [결정] P-4 "이미 저장된 번호는 인정".
-- [사실] 번호 조회는 3경로(등록 1단계 '등록 여부 확인', 사업자 목록 번호 조회, 가맹점 번호 검색 — 가맹점 등록 ①도 같은 API)다. **체크섬 불일치 번호를 조회에서 형식 오류로 막으면, 이미 저장된 무효 번호 사업자(Demo 4건)는 번호로 찾을 수 없다**(상호 검색·목록으로만 찾는다).
-- 등록 1단계 영향(r1 MINOR-10 보강): 무효 번호는 어차피 새로 등록할 수 없다(P-3). 다만 **기존 무효 번호와 같은 번호를 다시 등록하려는 사람은 ⑬ 중복 안내(가맹점 수·'이 사업자로 가맹점 등록') 대신 형식 오류를 본다** — 기존 사업자가 있다는 사실을 등록 화면에서 알 수 없다.
-- 찾기 경로 영향: 사업자 목록 번호 조회·가맹점 번호 검색으로 찾을 수 없고, **가맹점 등록 ①에서 번호로 사업자를 고를 수 없다**(대신 사업자 상세의 '이 사업자로 가맹점 등록'은 그대로 된다 — 상세 진입은 상호 검색·목록).
-- 질문 Q-GUIDE-14(§10): 권장 = **모든 번호 조회에 적용**(답 문언 그대로, oracle 입력 규칙 하나, 운영에는 무효 번호 행이 생기지 않음 — Demo 4건은 상호 검색으로). 대안 = 등록 1단계 '등록 여부 확인'만 체크섬, 찾기 경로는 형식만(저장된 무효 번호도 번호로 찾음).
-- 답 전까지: S1의 생성 경로(P-1~P-4·P-6)는 진행한다. 조회 경로는 **정규화만** 먼저 넣고(P-1 — 답과 무관), 체크섬은 답을 받은 뒤 넣는다(S1-3b).
+- [사실] 번호 조회는 3경로(등록 1단계 '등록 여부 확인', 사업자 목록 번호 조회, 가맹점 번호 검색 — 가맹점 등록 ①도 번호 조회 API)다. 체크섬 불일치 번호를 조회에서 막으면 저장된 무효 번호 사업자(Demo 4건)는 번호로 찾을 수 없었다(rev 0.2a 질문).
+- **[결정] D-GOV-031 ①(2026-11-30, Q-GUIDE-14 대안)**: 체크섬은 **등록 1단계 '등록 여부 확인'(새 입력 사전 검사)과 새 입력 생성 경로에만** 적용한다. **찾기 경로**(사업자 목록 번호 조회·가맹점 번호 검색·가맹점 등록 ①)는 **형식(정규화 뒤 10자리)만** — 이미 저장된 무효 번호 사업자도 번호로 찾는다. D-GOV-030 ⑩ '번호 조회는 호출 전 형식 오류'의 '형식' = 10자리.
+- 적용 위치 [사실 — `f659b59` 코드 확인, S1-3b]:
+  - 등록 1단계: 화면 F/`screens/BusinessProfileFormScreen.tsx` `isNewRegistrationNumber`(형식 + 검증번호) 사전 검사 — 불일치면 검증번호 문구·**API 미호출**. 1단계는 **찾기 경로와 같은 번호 조회 API**(`POST /api/businesses/registration-number-lookups`)를 쓰므로, 서버의 검증번호 판정은 없다(화면 사전 검사뿐). 서버에 '목적' 매개변수를 두지 않는다 — 1단계를 우회해 무효 번호를 조회해도 얻는 것은 찾기 경로와 같은 결과이고, 새 번호 수용은 생성 경로(MASTER 생성 parser·factory·ADMIN 생성 사전 검사 — S1)가 막는다 [해석].
+  - 찾기 경로: MASTER `BusinessLookupRequestParser`·`MerchantSearchRequestParser` = `errorOf`(형식만), ADMIN `BusinessLookupService`·`MerchantLookupService` = 정규화 뒤 `^[0-9]{10}$` 형식만, 감사 `BusinessAudit.maskedNumber(…, checksum = false)`(무효 번호도 `brn=123*******` — INVALID 아님), 화면 찾기 칸(F/`BusinessesScreen.tsx` 번호 조회·F/`MerchantsScreen.tsx` 번호 검색·F/`MerchantRegistrationScreen.tsx` ①) = `isRegistrationNumber`(형식만).
+- 결과: 같은 무효 번호로 새로 등록하려는 사람은 1단계에서 검증번호 문구를 본다(⑬ 중복 안내는 보이지 않음 — 화면 사전 검사가 조회 전에 막는다). 기존 사업자는 사업자 목록 번호 조회로 찾을 수 있다 [사실 — 남는 영향, 사용자 답의 범위].
+- S1-3b = 체크섬 추가가 아니라 **'찾기 경로 형식만'을 최종 규칙으로 닫는 일**: 단언 이름·대장·주석의 'Q-GUIDE-14 답 전' 표현 제거, `maskedNumber` 기본값 제거(S1 리뷰 NIT-1 — 모든 호출자가 `checksum`을 명시), 가맹점 번호 검색의 자체 마스킹을 `BusinessAudit.maskedNumber(…, checksum = false)`로 통일(동작 불변), 찾기 칸 화면 시험 추가(T1-08b).
 
 ### 3.4 오류 모양·화면 [구현 관례 + 해석]
 
 - 오류 code: **기존 `registrationNumber` `FORMAT`을 그대로 쓴다**(새 code 없음) [구현 관례 — 제안 BR-BIZ-441]. MASTER `BusinessFieldErrorCode`(M/`domain/BusinessFieldError.kt:10-25`)·ADMIN fieldErrors 모양·골든 불변. oracle 관점에서도 '형식 오류' 하나로 묶인다(값·이유 미반환).
-- 감사 detail [해석 — 제안 BR-BIZ-442]: `BusinessAudit.maskedNumber(normalized, checksum: Boolean)`로 경로가 체크섬 적용 여부를 넘긴다 — **생성 = true**, 번호 조회·가맹점 번호 검색 = **Q-GUIDE-14 답에 따름**(답 전 false). 적용 경로에서 불일치면 `brn=INVALID`(형식 오류와 같은 값 — BR-BIZ-032 확장), 그 밖은 정규화 값 10자리면 `brn=123*******`. 생성 경로는 PreDetail(역할 검사 전)이 이 함수를 쓰므로 체크섬 불일치 번호로 온 FORBIDDEN 행도 `brn=INVALID`다(번호를 판정 전에 남기지 않는 쪽 — fail-closed).
-- 화면: 새 입력 칸(등록 1단계·등록 폼)은 `isNewRegistrationNumber`(형식 + 체크섬 — 복제 벡터 시험), 찾기 칸(사업자 목록 번호 조회·가맹점 번호 검색 F/`MerchantsScreen.tsx:558-587`·가맹점 등록 ①)은 Q-GUIDE-14 답에 따라 같은 함수 또는 기존 `isRegistrationNumber`. 화면은 입력을 알고 있으므로 문구를 나눈다: 10자리가 아니면 기존 "사업자등록번호는 숫자 10자리입니다.", 10자리인데 체크섬 불일치면 **"사업자등록번호의 검증번호가 맞지 않습니다. 번호를 다시 확인하세요."**(진위 확인 아님 — '유효'·'확인됨' 문구 금지). 서버 400 FORMAT도 같은 규칙으로 문구를 고른다(보낸 번호가 화면 상태에 있을 때).
+- 감사 detail [해석 — 제안 BR-BIZ-442]: `BusinessAudit.maskedNumber(normalized, checksum: Boolean)`로 경로가 체크섬 적용 여부를 넘긴다 — **생성 = true**, 번호 조회·가맹점 번호 검색 = **false**(D-GOV-031 ① — 찾기 경로 형식만). 기본값 없음(모든 호출자가 명시 — S1-3b NIT-1). 적용 경로에서 불일치면 `brn=INVALID`(형식 오류와 같은 값 — BR-BIZ-032 확장), 그 밖은 정규화 값 10자리면 `brn=123*******`. 생성 경로는 PreDetail(역할 검사 전)이 이 함수를 쓰므로 체크섬 불일치 번호로 온 FORBIDDEN 행도 `brn=INVALID`다(번호를 판정 전에 남기지 않는 쪽 — fail-closed).
+- 화면: 새 입력 칸(등록 1단계·등록 폼)은 `isNewRegistrationNumber`(형식 + 체크섬 — 복제 벡터 시험), 찾기 칸(사업자 목록 번호 조회·가맹점 번호 검색 F/`MerchantsScreen.tsx:558-587`·가맹점 등록 ①)은 기존 `isRegistrationNumber`(형식만 — D-GOV-031 ①). 화면은 입력을 알고 있으므로 문구를 나눈다: 10자리가 아니면 기존 "사업자등록번호는 숫자 10자리입니다.", 10자리인데 체크섬 불일치면 **"사업자등록번호의 검증번호가 맞지 않습니다. 번호를 다시 확인하세요."**(진위 확인 아님 — '유효'·'확인됨' 문구 금지). 서버 400 FORMAT도 같은 규칙으로 문구를 고른다(보낸 번호가 화면 상태에 있을 때).
 - 사전 검사에 걸리면 번호 조회 API를 부르지 않는다(감사·버킷 소모 없음 — 기존 형식 오류와 같음).
 
 ### 3.5 '중요정보 변경의 새 번호' [해석 — 제안 BR-BIZ-443]
@@ -329,28 +336,148 @@ S3의 MASTER(요약 `merchantCount`)·ADMIN(모양)·화면은 **S2와 같은 �
 
 ---
 
-## 6. S4 사업자 목록 마스킹 엑셀 내보내기 — 보류 절
+## 6. 설계 — S4 사업자 목록 마스킹 엑셀 내보내기
 
-### 6.1 정해진 것 [결정 P-10]
+### 6.1 정해진 것 [결정]
 
-- 사업자 **목록** 내보내기를 추가한다(사업자 상세·가맹점·거래 내보내기는 아님 — D-TXOPS-004 유지).
-- 파일에는 **마스킹 값만** 넣는다(원문 해제 대량 다운로드가 아니므로 D-ADMIN-003 2인 승인 대상 아님 [해석]).
-- 권한 OPERATOR·APPROVER.
-- **내려받을 때마다 감사**한다.
-- Q-PII-10(내보내기 규칙 미결) 중 사업자 목록 부분을 이 작업이 닫는다(권장안 '보류'와 다른 답).
+| # | 결정 | 근거 |
+|---|---|---|
+| E-1 | 사업자 **목록** 내보내기를 추가한다(사업자 상세·가맹점·거래 내보내기는 아님 — D-TXOPS-004 유지). 파일에는 **마스킹 값만**(원문 해제 대량 다운로드가 아니므로 D-ADMIN-003 2인 승인 대상 아님 [해석]). 권한 OPERATOR·APPROVER. 내려받을 때마다 감사 | D-GOV-030 ⑦ |
+| E-2 | 범위 = **현재 목록 조건·정렬 그대로**. 한 파일 최대 **1,000행(Demo 값 — 운영값 아님, LIVE Gate)**. 넘으면 **파일을 만들지 않고** '조건을 좁혀 주세요'(부분 파일 없음) | D-GOV-031 ② |
+| E-3 | 열 = 목록 칸과 같음(내부 키 제외). 사업자등록번호 **앞 5자리 표시 `123-45-*****`**, 대표자 마스킹 `홍**`(`BusinessPiiMask.name`), **상호 원문**, 영업 담당자 열 없음 | D-GOV-031 ③(Q-GUIDE-16 대안 ⓐ) |
+| E-4 | 형식 **xlsx**(Apache POI — 새 의존성, 버전 고정·보안 검토). 수식 주입 방어(`=`·`+`·`-`·`@`로 시작하는 값) | D-GOV-031 ④ |
+| E-5 | **내려받을 때마다 사유 입력 필수**(화면 입력 + API 필드). 감사에는 **입력 여부 분류만**(`reason=Y`·`N`·`INVALID` — rev 0.3a, §6.4) — 사유 원문·길이·digest는 감사·로그·지표 어디에도 남기지 않는다 | D-GOV-031 ④(커밋 `3cb7237` — Coordinator 전달 변경) |
+| E-6 | Q-PII-10(내보내기 규칙 미결) 중 **사업자 목록 부분을 이 작업이 닫는다**(그 밖 내보내기 — 가맹점·거래·정산 — 는 Q-PII-10에 남음). questions.json 표기는 Coordinator 몫 | D-GOV-030 ⑦, D-GOV-031 |
 
-### 6.2 정하지 않은 것 — S4 시작 시 질문(≤3) [질문 초안 — 지금 묻지 않음]
+- E-3 '상호 원문' [사실]: rev 0.2a가 지적한 개인사업자 상호의 사람 이름 가능성(r1 MINOR-12 — L-3)은 사용자가 Q-GUIDE-16에서 '상호 원문'을 골라 정했다. 재질문하지 않는다.
+- E-3 번호 마스크는 감사·이력 마스킹(BR-BIZ-032 — 앞 3자리 `123*******`)과 **다르다**. 이 마스크는 **내보내기 전용 항목 모양에서만** 쓰고(BR-BIZ-031 '내보내기 채널의 번호 표시'를 이번에 정함), 감사 detail·로그·지표는 계속 BR-BIZ-032 규칙이다 [해석 — 제안 BR-BIZ-460]. 마스킹 위치 = **MASTER**(§6.2 '항목 모양' — rev 0.3a MINOR-B4).
 
-r1 MINOR-11(Coordinator 결정): 지금 묻는 질문은 Q-GUIDE-14 하나다. 아래 세 질문은 **S4를 시작할 때** 다시 다듬어 묻는다(D-GOV-030 ⑦ '작업 시작 시 질문'). 아래 권장안은 초안이다.
+### 6.2 MASTER에서 최대 1,000행을 읽는 방법 [구현 관례 — Reviewer 확인]
 
-| ID | 질문 | 권장안 | 대안 | 영향 |
-|---|---|---|---|---|
-| **Q-GUIDE-15** | 내보내기 범위·건수 상한 | 현재 목록의 조건·정렬 그대로, **한 파일 최대 1,000행**(Demo 값 — 운영값 아님), 넘으면 만들지 않고 "조건을 좁혀 주세요"(부분 파일 없음) | ⓐ 상한 5,000행 ⓑ 상한 없이 비동기 작업(대기열·완료 알림) ⓒ 화면에 읽은 행만 | 응답 크기·MASTER 질의 시간·감사에 남길 대상 범위(반환 키를 행마다 남길지 — 목록 감사 키 행은 쪽당 50 상한) |
-| **Q-GUIDE-16** | 열과 마스킹 수준(BR-BIZ-031 — 내보내기의 사업자등록번호 표시는 채널이 생길 때 정한다) | 목록 칸과 같은 열(내부 키 제외), 사업자등록번호 `123-**-*****`(앞 3자리 — 감사·이력 마스킹과 같은 수준), 대표자 `BusinessPiiMask.name`(`홍**`), 상호 원문, **영업 담당자 열 없음** | ⓐ 번호 앞 5자리 ⓑ 번호 열 없음 ⓒ 개인사업자 상호도 마스킹 ⓓ 영업 담당자 표시명 열 포함 | 파일 유출 시 식별 가능성, 운영 업무 활용도. **주의(r1 MINOR-12)**: 개인사업자 상호에는 사람 이름이 들어 있을 수 있어(L-3 — `BusinessSearchCriteria.toString`이 상호 접두를 가리는 이유) '상호 원문'은 D-GOV-030 ⑦ '마스킹 값만'과 부딪힐 수 있다 — 사용자가 상호를 '마스킹 대상 아님'으로 볼지 확인이 필요하다. 영업 담당자 표시명은 직원 이름(내부 개인정보)이라 포함하면 파일에 원문 이름이 들어간다 → 권장은 열 없음 |
-| **Q-GUIDE-17** | 파일 형식·내려받기 사유 | **xlsx**(Apache POI — Boot BOM 밖 새 의존성, 버전 고정·보안 검토), 사유 입력 없음(마스킹 값만이라) — 수식 주입 방어(`=`·`+`·`-`·`@` 시작 값 앞 `'`) 공통 | ⓐ CSV(UTF-8 BOM, 의존성 없음) ⓑ 내려받을 때 사유 입력 필수(감사에 유무만) | 의존성·보안 검토 범위, 감사 detail, 화면 흐름 |
+[사실 `f659b59`] MASTER 목록 `POST /internal/v1/admin/businesses/searches`는 `limit` 1..50(`BusinessSearchFilter.MAX_LIMIT`, M/`adapter/web/admin/BusinessSearchRequestParser.kt:48-49`), 값 커서 keyset(§4.2). ADMIN 사업자 gateway 응답 읽기 상한은 조회 32 KiB(A/`adapter/integration/HttpMasterBusinessGateway.kt:34,390`), ADMIN 모양 `BUSINESS_LIST` `items` max 50(A/`adapter/integration/MasterResponseShape.kt` `BUSINESS_LIST`). 목록 한 호출 = 사업자 조회 창 1회(`business-reads-per-minute: 30` Demo).
 
-- 질문하지 않고 저장소 관례로 정할 것(답 뒤 명세에 기록): 조회 창 공유 + 내보내기 전용 Demo 한도(예 분당 3회 — 운영값 아님, LIVE Gate), 감사 action `BUSINESS_LIST_EXPORTED`(detail = §4.6 조건 키 + `rows`·`truncated` 없음), 감사 실패면 파일 미반환(BR-BIZ-411 선례), 응답 `no-store`·`Content-Disposition` 파일명에 조건 원문 없음, 파일 생성은 MASTER 호출 뒤 ADMIN에서(TX 밖), 로그·지표에 값 없음.
-- 이 절 밖의 구현 설계(API 경로·파일 조립 위치·배치 구성)는 답 뒤 rev에서 정한다.
+| 안 | 내용 | 판단 |
+|---|---|---|
+| (a) | ADMIN이 기존 목록 API를 50행씩 최대 20쪽 + 1 반복 | **비채택** — 쪽마다 다른 스냅샷·다른 계약 상태 판정 시각 → 쪽 사이 변경 행 건너뜀·반복(§4.2 동시 변경)이 **한 파일 안에** 생긴다. 1,000행 초과 판정도 21번째 쪽을 읽어야 한다. 한 번 내려받기가 조회 창 21회를 쓴다(30/분 창과 충돌). 목록 감사(BR-BIZ-402·408 — 호출 1회 1행)가 21행 생긴다 |
+| **(b)** | **MASTER 새 읽기 endpoint** `POST /internal/v1/admin/businesses/exports` — 목록과 같은 조건·정렬, **한 읽기 TX(REPEATABLE_READ, read-only) + 한 판정 시각 `at`**으로 `limit + 1`행 읽기 | **채택** |
+| (c) | 기존 목록 endpoint의 `limit` 상한만 1,000으로 | 비채택 — 화면 목록 경로의 상한(50)·모양·감사 키 행(쪽당 50 — BR-BIZ-408)을 함께 바꾸게 된다 |
+
+(b) 계약 [구현 관례]:
+
+- 요청 본문: 목록 본문과 **같은 조건·정렬 필드**(`displayNamePrefix`·`businessType`·`registrationStatus`·`createdFrom`·`createdTo`·`updatedFrom`·`updatedTo`·`contractStatus`·`salesManager`·`sort`·`direction`) + **`limit`(필수, 1..1,000 정수)**. `after`는 없다(오면 모르는 필드 400). 파싱은 목록 parser의 조건·정렬 해석을 **같은 함수로 공유**(조건 규칙 한 곳 — M/`BusinessSearchRequestParser`에서 조건 부분을 추출, 목록·내보내기 두 진입점) [구현 관례].
+- 상한: MASTER 상수 `BusinessExportFilter.MAX_LIMIT = 1_000`(Demo 값과 같은 수 — MASTER는 이보다 큰 요청을 400). 실제 행 수 상한(Demo 1,000)은 **ADMIN 설정**(`paycore.admin.merchant-ops.business-export.max-rows`, 기본값 없음, 1..1,000 — 기동 시 검사)이고 ADMIN이 `limit`으로 보낸다. 운영값은 LIVE Gate. **MASTER `MAX_LIMIT = 1,000` 자체도 LIVE Gate 항목**(운영 상한이 정해지면 MASTER 상수·ADMIN 설정 상한을 함께 다시 정한다 — NIT-B11).
+- 읽기: Reader가 `limit + 1`행을 읽는다(목록 Reader와 같은 조건·정렬·계약 상태 SQL 판정 — §4.4, 커서 없음). 응답 `{"items": [...≤ limit], "more": true|false}` — `more = true`이면 **`items`는 비운다**(MASTER가 초과 사실만 알린다 — 부분 데이터를 ADMIN에 보내지 않음, E-2) [구현 관례].
+- **항목 모양 = 내보내기 전용 9키**(rev 0.3a MINOR-B4 — 데이터 최소화): `businessName`(원문)·`registrationNumberMasked`(`123-45-*****`)·`representativeNameMasked`(`BusinessPiiMask.name`, 없으면 null)·`businessType`·`registrationStatus`·`contractSummary`·`merchantCount`·`createdAt`·`updatedAt`. **내부 키(`businessId`)·`verificationStatus`·`representativeCount`·번호/대표자 원문·영업 담당자 키는 없다**(파일 열에 쓰지 않는 값은 보내지 않는다).
+- **마스킹 위치 = MASTER** [구현 관례 — Reviewer 확인]: 번호 5자리 마스크는 MASTER Domain `BusinessRegistrationNumber.exportMasked()`(새 함수 — 10자리 형식만, 저장된 무효 번호도 같은 마스크, BR-BIZ-455), 대표자는 MASTER `BusinessPiiMask.name`(원본 — ADMIN `maskName`은 그 복제). **BR-BIZ-412 선례(MASTER는 원문, ADMIN이 역할별 마스킹)와 다르게 하는 이유**: BR-BIZ-412는 같은 응답을 역할에 따라 원문(OPERATOR·APPROVER)·마스킹으로 나눠 보여야 하는 목록 화면용이다. 내보내기는 **원문이 필요한 역할이 없는 채널**(E-3 — 모든 역할 마스킹)이라 원문을 ADMIN으로 보낼 이유가 없고, MASTER에서 가리면 ADMIN 메모리·응답 버퍼·장애 덤프에 원문이 생기지 않는다(최소 노출). 상호는 원문 채널이므로 그대로.
+- 판정 시각: 목록과 같이 Query Service가 **조회 전에** `at`을 정해 Reader·칸 계산에 넘긴다(§4.4 — 파일 전체가 한 시각 기준).
+- MASTER는 감사하지 않는다(목록과 같음 — 감사는 ADMIN 몫). MASTER 로그는 연산·결과·행 수만.
+- 질의 비용: 1,000행 × 상관 하위 질의(계약·가맹점 수·대표자) — Demo 규모는 문제 없음, **LIVE Gate EXPLAIN·지연 기록**(L-11 선례 — 운영 준비 완료 아님). MASTER 질의 시간 상한은 jOOQ query timeout(내보내기 전용 설정, Demo 10s) [구현 관례].
+- MASTER endpoint는 기존 관리 채널과 같이 **`AdminCallSignature` 서명 검증·16 KiB 본문 상한** 아래에 둔다(서명 없음·위조 → 401, 초과 → 413 — 기존 필터 그대로, T4-06).
+- 계약 고정: **새 골든 파일** `business-export-response-shape-v1`(목록 v4 파일은 건드리지 않음 — B3 선례), MASTER·ADMIN 같은 배포 단위(§6.10). ADMIN 모양 `BUSINESS_EXPORT`는 **정확한 키 집합**(9키 — 모르는 키·옛 목록 키 `businessId`·`registrationNumber`·`representativeName` 등이 오면 해석 불가 503)이고, `registrationNumberMasked` = `^[0-9]{3}-[0-9]{2}-\*{5}$`, `representativeNameMasked` = 첫 code point(`*` 아님) + `*` 1개 이상(최대 50 code point) 또는 null — **원문처럼 보이는 값(10자리 숫자·`*` 없는 이름)은 모양 위반 503**(fail-closed — MASTER 결함으로 원문이 와도 파일에 들어가지 않음).
+- ADMIN gateway: 내보내기 전용 응답 읽기 상한(+1바이트까지만 읽음 — 넘으면 해석 불가 503), 전용 read timeout(Demo 15s, 기동 시 1..60s 검사). **상한 도출 규칙(rev 0.3a MINOR-B3)**: 상한 = ⌈(최악 직렬화 크기 실측 × 1.25) / 64 KiB⌉ × 64 KiB. 최악 = 1,000행 × 모든 필드 최대 길이(상호 100 code point·대표자 마스크 최대 — 모두 4바이트 문자, 시각 최장, 열거 최장 값, `contractSummary` 최장 모양)를 MASTER 실제 직렬화기로 만든 바이트 수(T4-07에서 측정·기록). 계산 추정 ≈ 0.8 MB(항목 ≈ 800바이트 — 상호 400바이트 + 키 이름·나머지 값) → **1 MiB 후보**, 실측이 후보 × 0.8을 넘으면 규칙대로 올린다. ADMIN 모양 `BUSINESS_EXPORT` = `items` max(설정 `max-rows`) + `more` 불리언, `more = true`면 `items` 빈 배열이어야 함(아니면 해석 불가 503) [구현 관례].
+
+### 6.3 ADMIN API [구현 관례]
+
+- `POST /api/businesses/exports` — 본문(JSON, 16 KiB 상한 — 기존 ADMIN 본문 상한): 화면 목록 본문과 같은 조건·정렬 필드(`salesManager` = `MINE` 또는 `salesManagerRef` 불투명 참조 — §4.3 `LIST_FILTER`) + **`reason`**. `after`·`limit`·`registrationNumber`는 없다(오면 400). POST인 이유: 조건·사유를 URL·접근 로그에 두지 않는다(C-6 관례).
+- `reason` [결정 E-5 + 구현 관례 — 제안 BR-BIZ-465]: JSON 문자열, **앞뒤 공백 제거 뒤 1~200 code point**, 제어문자(U+0000~U+001F·U+007F, 줄바꿈 포함) 금지, 짝 없는 서로게이트 금지. 없음·null·공백만 → `REQUIRED`, 200 초과 → `TOO_LONG`, 그 밖 → `FORMAT`. 오류는 기존 fieldErrors 모양 `[{path:"reason", code}]`(값 없음). **감사용 분류**(rev 0.3a MAJOR-B1 — 감사 시점의 실제 입력): 규칙을 만족 → `Y`, 없음·null·공백만 → `N`, 그 밖 위반(길이·제어문자·서로게이트·문자열 아님) → `INVALID`. 분류는 Use Case 진입 직후 한 번 계산하고 원문은 그 뒤 형식 판정 외에는 쓰지 않는다(원문·길이·digest를 감사·로그에 남기지 않음).
+- 성공 응답 200: 본문 = xlsx 바이트, `Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet`, `Content-Disposition: attachment; filename="businesses-<yyyyMMdd-HHmmss>.xlsx"`(KST 생성 시각만 — **조건·상호·번호·사유 없음**), `Cache-Control: no-store`, `Pragma: no-cache`, `X-Content-Type-Options: nosniff`, `Content-Length`.
+- 실패 응답(JSON — 기존 ADMIN 오류 모양): 400 `INVALID_INPUT`(조건·사유 형식, 영업 담당자 참조 실패), 403 `FORBIDDEN`, 422 **`EXPORT_TOO_LARGE`**(행 상한 초과 — 본문에 `maxRows`(설정 값) 포함, 화면 '조건을 좁혀 주세요'), 429 `RATE_LIMITED`(본문에 `perMinute`(내보내기 창 설정 값) 포함 — 어느 창이 찼는지는 구분하지 않음, 기존 조회 창 초과는 기존 문구 키), 503 `UNAVAILABLE`(MASTER 실패·해석 불가·파일 생성 실패)·`AUDIT_UNAVAILABLE`. 오류 본문에 조건·사유·행 값 없음.
+- 판정 순서(목록 B3 선례 + 사유) — **Use Case `BusinessExportService`**(A/`application/`, 포트 `BusinessExportUseCase`):
+  1. 앞단: 계정 ACTIVE + 업무 조회 역할(`BusinessAudit.frontGate`) — 아니면 403, **감사 없음**(기존 앞단 규칙).
+  1a. **해석 실패 본문**(rev 0.3a MINOR-B6 — 목록 `rejectMalformedSearch` 선례, A/`application/BusinessQueryService.kt:94`): JSON 해석 실패·중복 key·모르는 필드·본문 상한 이내 비객체 → 내보내기 역할(OPERATOR·APPROVER — 목록의 VIEW 자리) **밖이면 403 + 감사 `FORBIDDEN` detail 고정 `body=MALFORMED;reason=-`**(본문에서 아무것도 꺼내지 않음), **안이면 400, 감사 없음**. 본문 16 KiB 초과는 해석 없이 413·감사 없음(BR-BIZ-039 관례).
+  2. 역할: **OPERATOR·APPROVER**(`BusinessPermissions.EXPORT` 새 집합) — 아니면 403 + 감사 `FORBIDDEN`. 이 행은 사유 판정 **전**이므로 detail `reason`은 실제 입력 분류(`Y`·`N`·`INVALID` — 사유 없이 온 VIEWER는 `reason=N`), 조건 키도 목록 관례대로 실제 입력(형식 위반 값은 `INVALID`).
+  3. 형식: 조건·정렬(목록과 같은 `wellFormed`) + `reason`(위 규칙) + 영업 담당자 참조 풀기 — 실패면 **400, MASTER 미호출, 감사 없음**(BR-BIZ-409 '형식 오류는 남기지 않는다' 관례 — Coordinator 전달 '사유 없음 → 400·MASTER 미호출·감사 없음'과 같음).
+  4. 한도: **내보내기 전용 창**(actor별 분당 **3회 — Demo 값**, `paycore.admin.merchant-ops.business-export.per-minute`, 기본값 없음 1..60) → 그다음 **사업자 조회 창**(`business-reads-per-minute` 공용 — 1회 소비). 하나라도 초과면 429 + 감사 `RATE_LIMITED`.
+  5. MASTER 호출(**DB TX 밖** — gateway가 TX 안 호출을 거부하는 기존 관례). 실패·해석 불가 → 503 + 감사 `UNAVAILABLE`.
+  6. `more = true` → 422 `EXPORT_TOO_LARGE` + 감사 `LIMIT_EXCEEDED`(파일 없음).
+  7. 파일 생성(ADMIN 메모리 — §6.5). 실패 → 503 + 감사 `UNAVAILABLE`(`file=FAILED`).
+  8. 감사 `OK`(아래 detail) — **감사 쓰기 실패면 파일을 돌려주지 않는다**(503 `AUDIT_UNAVAILABLE` — BR-BIZ-411 선례). 감사가 커밋된 뒤에만 응답 본문을 쓴다.
+- 응답 유실 [해석]: 감사 커밋 뒤 응답이 끊기면 감사는 'OK'인데 사용자는 파일이 없다 — 내보내기는 읽기 전용(금융·업무 효과 없음)이므로 다시 내려받는다(새 사유 입력, 새 감사 행). 감사 행은 '파일을 만들어 보냄'의 기록이지 '받음'의 증명이 아니다(문서·화면 안내 불요 — 운영 매뉴얼 항목).
+
+### 6.4 감사 [구현 관례 — 제안 BR-BIZ-462]
+
+- action **`BUSINESS_LIST_EXPORTED`**(새 action — ADMIN 감사 action 허용 목록·감사 화면 라벨에 추가), 결과 `OK`·`FORBIDDEN`·`RATE_LIMITED`·`LIMIT_EXCEEDED`·`UNAVAILABLE`. 한 호출 = 1행. 대상(targetRef) 없음.
+- detail = 목록 감사 detail(§4.6 — 고정 key 순서, 값 문자 `[A-Za-z0-9_:.,*-]`, 500자)에서 `after`·`limit`·`count`·`more`를 빼고 내보내기 키를 더한다:
+  `name=Y;nameLen=2;type=-;status=REGISTERED;from=-;to=-;ufrom=-;uto=-;contract=CONTRACT_ACTIVE;sm=MINE;sort=UPDATED_AT;dir=DESC;reason=Y;max=1000;rows=37;file=OK`
+  | key | 값 |
+  |---|---|
+  | `reason` | `Y`(유효 사유 입력) / `N`(없음·null·공백만) / `INVALID`(형식 위반) / `-`(해석 실패 본문 `body=MALFORMED`) — **감사 시점의 실제 입력 분류**(rev 0.3a MAJOR-B1: FORBIDDEN 행은 사유 판정 전이라 `N`·`INVALID`가 나올 수 있다. OK·RATE_LIMITED·LIMIT_EXCEEDED·UNAVAILABLE 행은 형식 통과 뒤라 항상 `Y`). 사유 원문·길이·digest 없음(E-5) |
+  | `max` | 이번 호출의 행 상한(설정 값 — 상한 변경 추적) |
+  | `rows` | 파일 행 수(`OK`) / `-`(그 밖) |
+  | `file` | `OK` / `TOO_LARGE`(`LIMIT_EXCEEDED`) / `FAILED`(파일 생성 실패) / `-` |
+- **파일에 담긴 사업자 키의 기록 = Q-GUIDE-18 사용자 답 대기(WAITING_DECISION — rev 0.3a MAJOR-B2)**: 안 ⓐ 기록 안 함(조건·정렬·판정 시각·행 수만 — 기존 자식 표는 쪽당 50·action `BUSINESS_LIST_VIEWED` 전용, AdminAuditEventBusinessListTargetsSpec) / ⓑ 자식 표에 키 최대 1,000개(상한·action 확장 — ADMIN migration, 감사 TX 1,000행 쓰기) / ⓒ 순서 있는 키 목록의 SHA-256 digest + 행 수(detail `keys=<64 hex>` — 재현 시 같은 조건 재조회로 대조, 데이터가 바뀌면 불일치만 알 수 있음). ⓐ는 데이터가 바뀐 뒤 '어느 사업자가 파일에 있었나'를 재현하지 못한다. **답 전에는 이 부분을 구현·배포하지 않는다**(감사 detail의 다른 키·나머지 S4-3은 진행 가능 — 답이 ⓒ면 detail에 `keys` 키를 `rows` 앞에 더하고, ⓑ면 자식 표 확장 단계가 추가된다).
+- 실패 처리: 감사 쓰기 실패 → 파일 미반환(위 8). FORBIDDEN·RATE_LIMITED·LIMIT_EXCEEDED·UNAVAILABLE의 감사 실패 → `AUDIT_UNAVAILABLE`(503).
+
+### 6.5 파일 생성(ADMIN) [결정 E-3·E-4 + 구현 관례]
+
+- 위치: ADMIN `adapter/export/PoiBusinessListWorkbookWriter`(포트 `BusinessListWorkbookWriter` — Application은 POI 타입을 모른다; 입력 = 마스킹·표기가 끝난 행 목록, 출력 = `ByteArray`). 표기 변환(마스킹은 MASTER — §6.2)은 Application 순수 함수 `BusinessExportRows`(POI 무관 — 단위 시험 대상).
+- 시트 1개(이름 `사업자 목록`), 1행 머리글, 그 뒤 데이터 행. 열(목록 화면 칸 순서 — F/`screens/BusinessesScreen.tsx:103` `SEARCH_COLUMNS`에서 '상세' 제외):
+
+| 열 | 값 |
+|---|---|
+| 사업자등록번호 | MASTER가 보낸 `registrationNumberMasked`(`123-45-*****` — MASTER `exportMasked`, §6.2) 그대로. ADMIN은 모양만 다시 본다 |
+| 상호 | 원문(E-3) — 수식 주입 방어 대상 |
+| 대표자 | MASTER가 보낸 `representativeNameMasked`(`BusinessPiiMask.name`) 그대로 — **조회자 역할과 무관하게 항상 마스킹**(목록 화면은 OPERATOR·APPROVER 원문 — BR-BIZ-401 — 이지만 파일은 E-3). null → 빈 칸 |
+| 사업체 구분 | 화면 표기(개인사업자·법인사업자) |
+| 등록 상태 | 화면 표기(임시저장·등록 완료 등) |
+| 계약 상태 | 화면 표기(목록 칸과 같은 문구 — 접수는 '계약 진행 · …' 접두) |
+| 가맹점 수 | 숫자 셀(정수) |
+| 최초 저장일·수정일 | KST `yyyy-MM-dd HH:mm:ss`(화면 F/`lib/format.ts` `formatKst`와 같은 표기) 문자열 셀 |
+
+- 표기 대응표(구분·등록 상태·계약 상태 문구): 화면 상수(F/`lib/businessProfile.ts`·`BUSINESS_CONTRACT_STATUS_LABELS` 등)의 **ADMIN 복제 목록** + 직렬화 SHA-256 상수 대조 시험(§3.2 체크섬 벡터 선례 — 한쪽만 바뀌면 RED) [구현 관례 — 제안 BR-BIZ-467]. 모르는 열거 값 → 파일 생성 실패(503, fail-closed — 빈 칸으로 내보내지 않음).
+- 셀 종류: 가맹점 수만 숫자, **나머지는 모두 문자열 셀**(`setCellValue(String)`) — **수식 셀을 만들지 않는다**(POI `setCellFormula` 사용 금지 — 소스 검사 시험).
+- **수식 주입 방어** [결정 E-4 + 구현 관례 — 제안 BR-BIZ-466]: 문자열 셀 값이 `=`·`+`·`-`·`@` 또는 **탭(U+0009)·CR(U+000D)**, 전각 `＝`(U+FF1D)·`＋`(U+FF0B)·`－`(U+FF0D)·`＠`(U+FF20)로 시작하면 앞에 **`'`(U+0027)를 붙인다**(값이 바뀐 것이 보이고, 사용자가 CSV로 다시 저장해도 무력화가 유지된다). 대상 = 모든 문자열 셀(실제로 걸릴 수 있는 것은 상호 — 대표자 마스크·번호 마스크·표기·시각은 숫자·한글로 시작). 탭·CR은 상호 규칙(`DisplayName` — 제어문자 금지)상 나오지 않지만 방어를 같은 함수 하나로 둔다.
+- 문서 메타데이터: 작성자·마지막 수정자·회사 등 core/extended properties를 **비운다**(POI 기본 작성자 `Apache POI` 제거, 운영자 이름 없음). 숨은 시트·이름 정의·외부 링크·하이퍼링크·주석·매크로(xlsm 아님) 없음.
+- 메모리: `XSSFWorkbook`(메모리) — **`SXSSFWorkbook` 금지**(행을 임시 파일로 디스크에 내려 마스킹 데이터라도 서버 디스크에 남는다). 1,000행 × 9열은 수 MB 이내. 쓰기 뒤 `close()`. 서버 임시 파일 0건을 시험으로 확인(`java.io.tmpdir` 전후 비교).
+- 파일 바이트는 ADMIN 메모리에서만 만들고 응답으로 보낸 뒤 버린다(저장·캐시·로그 없음).
+
+### 6.6 Apache POI 의존성·보안 검토 [결정 E-4 + 구현 관례 — S4-1 산출물]
+
+- 모듈: `org.apache.poi:poi-ooxml`만(`internal-admin` `implementation` — 다른 앱·`libs`에 넣지 않음). **Boot BOM 관리 밖** → version catalog `libs.versions.toml`에 정확한 버전 고정(범위·`+`·`latest` 금지).
+- 버전 선택 기준(S4-1에서 확정·기록): Apache POI **5.x 최신 안정 GA**, 공개 2주 이상 경과, 알려진 CVE 없음(OSV/NVD 확인 기록). 이 문서 작성 시점의 후보 = 5.4.x 계열 [사실 확인 필요 — S4-1에서 Maven Central·POI 공식 changes 페이지로 확인하고 정확한 버전을 기록한다. 이 문서는 버전을 확정하지 않는다].
+- Boot BOM 호환(S4-1 확인 — `./gradlew :apps:internal-admin:dependencyInsight`·`dependencies` 결과를 보고서에 남김):
+  - 전이 의존성 `commons-codec`·`commons-io`·`commons-compress`·`commons-collections4`·`commons-math3`·`xmlbeans`·`SparseBitSet`·`curvesapi`·`log4j-api` 중 **Boot BOM이 관리하는 것(`commons-codec`·`log4j-api` 등)은 BOM 버전으로 정렬**되는지, POI가 요구하는 하한을 만족하는지 확인. 하한 불만족이면 POI 버전을 낮추거나 Coordinator에 보고(BOM 버전을 임의로 덮어쓰지 않는다).
+  - `log4j-api`: Boot 기본 Logback + `log4j-to-slf4j` 브리지로 흘러야 한다(`log4j-core` 유입 금지 — 의존성 시험). POI 내부 로그에 셀 값이 나오지 않음을 canary로 확인.
+  - Java 25·Kotlin 컴파일·`frontendTypecheck`와 무관 — ADMIN 기동·기존 시험 회귀.
+- 보안 검토 체크리스트(S4-1 보고서): ① **쓰기 전용** — ADMIN은 xlsx를 **읽지 않는다**(업로드·파싱 경로 없음 → XXE·zip bomb 입력 위험 없음; POI 읽기 API 사용 금지를 소스 검사 시험으로 고정) ② 수식 셀 없음·수식 주입 방어(§6.5) ③ 매크로·외부 링크·OLE 개체 없음(xlsx, 생성 코드가 만들지 않음 — 생성 파일의 zip 항목 목록이 허용 목록과 같음을 시험) ④ 메타데이터 비움 ⑤ 임시 파일 없음(XSSF) ⑥ 전이 의존성 CVE 확인(OSV) ⑦ 라이선스 Apache-2.0 확인.
+
+### 6.7 화면 [구현 관례 — 제안 BR-BIZ-468]
+
+- F/`screens/BusinessesScreen.tsx` 목록 필터 줄 끝(정렬 선택 옆)에 **'엑셀 내려받기'** 버튼 — **OPERATOR·APPROVER에게만** 보인다(세션 역할 — 서버가 다시 판정).
+- 기준 조건: **마지막으로 검색해 목록에 보이는 결과의 조건·정렬**(입력 중인 조건이 아님 — 화면 목록 메모리의 '적용된 조건'). 번호 조회 결과를 보고 있을 때·목록을 아직 읽지 않았을 때는 버튼 비활성(번호 조회는 목록이 아니다 — C-6).
+- 누르면 대화상자: 안내("현재 목록 조건으로 최대 행 수(Demo 값)까지 내려받습니다. 파일에는 사업자등록번호 앞 5자리·대표자 마스킹 값이 들어가고 상호는 원문입니다. 파일은 **내려받는 시점의 데이터**로 다시 만들어지므로 지금 화면에 보이는 목록과 다를 수 있습니다. 내려받기는 감사 기록에 남습니다.")(rev 0.3a NIT-B9), **'내려받는 사유'** 입력(필수, 1~200자 — 글자 수 표시), '내려받기'·'취소'. 사유가 비면 화면 오류 '내려받는 사유를 입력하세요.'(API 미호출). 서버 400 `reason` fieldErrors도 같은 칸에 표시.
+- 영업 담당자 조건: 대화상자는 목록 조건을 그대로 쓰므로 **BR-BIZ-448 비고의 APPROVER 제한(후보 API OPERATOR 전용 — APPROVER는 '전체'·'내 담당'만)을 그대로 물려받는다**. 내보내기가 이 제한을 넓히지 않는다.
+- 사유는 **대화상자 메모리에만** — URL·브라우저 저장소·콘솔 로그 없음, 대화상자를 닫거나 성공하면 지운다.
+- 성공: 응답 Blob → `URL.createObjectURL` → 임시 `<a download>` 클릭 → **다음 tick(`setTimeout(…, 0)`)에** `revokeObjectURL`·요소 제거(같은 tick에 해제하면 일부 브라우저에서 다운로드가 시작되기 전에 끊긴다 — NIT-B8). 파일명은 응답 `Content-Disposition`의 값(서버 값 그대로 — 화면이 조건으로 이름을 만들지 않음).
+- 422 `EXPORT_TOO_LARGE` → 대화상자 안에 '조건을 좁혀 주세요. 한 번에 최대 {maxRows}행(Demo 값)까지 내려받을 수 있습니다.' 429 → '내려받기는 분당 {perMinute}회(Demo 값)까지입니다.' — **숫자는 응답 본문 값**(화면 상수 없음 — NIT-B7; 대화상자 안내의 '최대 1,000행'도 같은 이유로 숫자 없이 '최대 행 수(Demo 값)'로 쓰거나, 화면 설정 응답이 생기면 그 값) 503·`AUDIT_UNAVAILABLE` → 기존 오류 문구(파일 없음). 400 영업 담당자 참조 만료 → '선택한 영업 담당자를 다시 골라 주세요.'(목록 '다시 읽기' 처리와 같은 후보 다시 받기 — §4.2 ⑦ 규칙 재사용).
+- 진행 중에는 버튼·대화상자 '내려받기' 비활성(중복 클릭 1회만 — 감사 행 중복 방지 겸).
+
+### 6.8 로그·지표 [구현 관례]
+
+- 로그: `operation=business-export result=<분류> rows=<n>`만 — 조건 값·상호·번호·대표자·사유·파일명 없음. MASTER 로그도 연산·결과·행 수만.
+- 지표: `paycore.admin.ops.business_list_export{result}`(counter — result 열거만), `paycore.admin.ops.business_list_export_rows`(distribution summary, label 없음). 조건·사유 label 없음.
+- 사유·요청 본문은 예외 메시지·`toString`에 넣지 않는다(본문 객체 `toString` 가림 — `BusinessSearchCriteria.toString` L-3 선례).
+
+### 6.9 8대 원칙 증거 (S4)
+
+| 원칙 | S4 |
+|---|---|
+| Financial Consistency | 읽기 전용 — 결제·정산·기준정보 효과 없음. 파일 행 = MASTER 한 스냅샷의 목록 행(칸 값은 목록과 같은 Domain 계산) |
+| Transaction Safety | MASTER 한 읽기 TX(REPEATABLE_READ read-only) + 한 판정 시각. MASTER 호출·파일 생성은 ADMIN DB TX 밖, 감사 1행 = ADMIN 로컬 TX 하나, 감사 커밋 뒤에만 응답 |
+| Idempotency | 읽기라 멱등키 없음 — 같은 내려받기를 다시 하면 새 감사 행(의도: 내려받을 때마다 감사 E-1). 화면 중복 클릭 방지 |
+| Concurrency Control | 쪽 반복 대신 한 스냅샷(§6.2 (a) 비채택 근거 — 파일 안 중복·누락 없음, T4-04) |
+| Recoverability | 실패 시 파일 없음(부분 파일 없음 — E-2), 응답 유실은 다시 내려받기. 의존성 롤백 = 배포 단위 되돌림(DDL 없음) |
+| Reconciliation | 파일 행 = 같은 조건의 목록 결과(대조 시험 T4-05), 감사 `rows`·조건 키로 범위 재현, 파일 키 기록은 Q-GUIDE-18 답(ⓐ 없음·ⓑ 키·ⓒ digest) |
+| Auditability | 시도마다 `BUSINESS_LIST_EXPORTED` 1행(사유 입력 여부·조건·행 수·결과), 감사 실패 = 파일 미반환 |
+| Observability | 결과별 counter·행 수 분포, 값 없는 로그. 질의 시간·EXPLAIN은 LIVE Gate |
+
+- Kafka·Redis는 쓰지 않는다 — 동기 읽기 1회와 actor별 메모리 창으로 충분하고(Demo 단일 인스턴스), 금융 안전성은 MASTER 스냅샷·ADMIN 감사 TX가 보장한다(도입이 이를 대체하지 않는다). 다중 인스턴스 한도 공유는 기존 창들과 같이 LIVE Gate 항목.
+- JPA: 이번 변경은 jOOQ 읽기(MASTER Reader — CQRS 조회)와 ADMIN 감사 기록(기존 감사 모듈 경로)뿐이라 **새 JPA Entity·매핑 변경이 없다**. 감사 action 추가는 기존 감사 Entity의 값 추가다(열·제약 변경 없음 — S4-3에서 action 허용 목록이 DB CHECK인지 코드인지 확인, DB CHECK이면 ADMIN migration 1개 — 다음 V 번호는 S4-3에서 확인).
+
+### 6.10 배포·단계 [구현 관례]
+
+- 배포 단위: MASTER(export endpoint·parser·Reader limit·골든 v1)·ADMIN(의존성·Use Case·gateway·모양·감사 action·설정)·화면 **같은 배포 단위**. **S4 배포는 Q-GUIDE-18 답 뒤**(WAITING_DECISION — 감사 키 기록 방식이 감사 detail·스키마를 정한다). MASTER만 먼저면 쓰는 곳이 없고(안전), ADMIN만 먼저면 MASTER 404 → 503(파일 없음 — 안전). DDL 없음(감사 action이 DB CHECK면 ADMIN migration — 온라인 변경 여부 S4-3 확인).
+- 단계는 §9 S4-1~S4-5.
 
 ---
 
@@ -363,7 +490,7 @@ r1 MINOR-11(Coordinator 결정): 지금 묻는 질문은 Q-GUIDE-14 하나다. �
 | 체크섬 위치 | 값 객체 순수 판정 + MASTER 생성 parser·생성 factory, ADMIN·화면 복제(복제 목록 + 해시 대조). 생성자·복원·validate·응답 모양·표시 밖 | [해석] |
 | 정규화 시점 | Use Case 진입 직후(감사 detail·역할 검사 전), 가맹점 검색은 criteria 재구성 | [해석] |
 | 체크섬 오류 code | 기존 FORMAT, 화면이 문구 구분 | [구현 관례] |
-| 조회의 체크섬 | Q-GUIDE-14 답 대기(정규화는 먼저) | [질문] |
+| 조회의 체크섬 | 찾기 경로 형식만, 등록 1단계 = 화면 사전 검사 | [결정] D-GOV-031 ① |
 | 중요정보 변경 새 번호 | 경로 없음 — 번호 정정 기능 때 적용 | [해석] |
 | 기본 정렬 | `(created_at, business_id) DESC` | [해석] |
 | 커서 | 값 커서(MASTER 소유, ADMIN 불투명, 감사는 사업자 키만) | [구현 관례] |
@@ -373,7 +500,11 @@ r1 MINOR-11(Coordinator 결정): 지금 묻는 질문은 Q-GUIDE-14 하나다. �
 | 가맹점 수 | 종료 포함, 요약 2곳에 추가 | [해석] |
 | 가맹점 등록 링크 | REGISTERED·OPERATOR, 상세와 같은 이관 경로 | [해석] |
 | 완료 안내 | REGISTERED 전이 직후 1회, 메모리 | [구현 관례] |
-| 엑셀 | 보류(질문 3개) | [결정] + [질문] |
+| 엑셀 범위·열·형식·사유 | 현재 조건·정렬, 1,000행(Demo), 번호 앞 5자리·대표자 마스킹·상호 원문, xlsx, 사유 필수(감사는 입력 여부만) | [결정] D-GOV-031 ②③④ |
+| 엑셀 MASTER 읽기 | 새 export endpoint — 한 스냅샷·한 판정 시각, `limit + 1`, 초과면 items 비움 | [구현 관례] |
+| 엑셀 파일 생성 | ADMIN 메모리 XSSF(임시 파일 없음), 문자열 셀 + `'` 접두 방어, 메타데이터 비움 | [구현 관례] |
+| 엑셀 감사 | `BUSINESS_LIST_EXPORTED` 시도마다 1행, `reason`(Y·N·INVALID·-)·`rows`, 파일 키 기록은 Q-GUIDE-18 대기 | [구현 관례] + [사용자 대기] |
+| 엑셀 항목 모양·마스킹 | 내보내기 전용 9키, 번호·대표자 마스킹은 MASTER(원문 미전송), ADMIN 정확 키·마스크 모양 검사 | [구현 관례] |
 
 ---
 
@@ -393,14 +524,15 @@ r1 MINOR-11(Coordinator 결정): 지금 묻는 질문은 Q-GUIDE-14 하나다. �
 | T1-06 | ADMIN 서비스 | 생성: 하이픈 입력 → MASTER 본문 숫자 10자리(gateway 기록), 감사 detail `brn=123*******`(정규화 값), 원 입력 문자열 0건(감사·로그) |
 | **T1-06b** | ADMIN 서비스(r1 MAJOR-4) | 세 경로(생성·번호 조회·가맹점 번호 검색)에 하이픈 입력 + **VIEW/CREATE 밖 역할 → FORBIDDEN 감사 detail `brn=123*******`**(정규화 값), **창·버킷 초과 → RATE_LIMITED 감사 같은 값**, 가맹점 검색 gateway에 넘긴 criteria 번호 = 정규화 값(원 입력 0건). 생성 경로 체크섬 불일치 번호의 FORBIDDEN 행 = `brn=INVALID` |
 | T1-07 | ADMIN 서비스 | 생성 체크섬 불일치 → 400 fieldErrors `registrationNumber FORMAT`, 감사 `INVALID_INPUT` `brn=INVALID`, **번호 버킷 미소모·MASTER 미호출** |
-| T1-08 | ADMIN 서비스 | 번호 조회·가맹점 번호 검색: 하이픈 입력 정규화 후 조회(감사 마스킹 값), 형식 오류 `brn=INVALID`·버킷 미소모. 체크섬 적용은 Q-GUIDE-14 답 뒤 T1-08b |
+| T1-08 | ADMIN 서비스 | 번호 조회·가맹점 번호 검색: 하이픈 입력 정규화 후 조회(감사 마스킹 값), 형식 오류 `brn=INVALID`·버킷 미소모 |
+| **T1-08b** | 찾기 경로 형식만(D-GOV-031 ①) | ADMIN 서비스: 저장된 무효 번호(하이픈 포함)로 번호 조회·가맹점 번호 검색 → 찾음, MASTER 인자 = 정규화 값, 감사 `brn=123*******`(INVALID 아님), VIEWER FORBIDDEN 행도 마스킹(생성은 `brn=INVALID`). MASTER parser: 번호 조회·가맹점 번호 검색 parser가 무효 번호 통과. 화면: 사업자 목록 번호 조회·가맹점 번호 검색·가맹점 등록 ①이 10자리 무효 번호로 API 호출·검증번호 문구 없음, 등록 1단계는 검증번호 문구·미호출(T1-14) |
 | T1-09 | M·A·F 벡터(r1 MINOR-1·r2 ②) | 세 복제 목록(M·A·F)을 §3.2 직렬화로 SHA-256 → **세 시험 모두 같은 상수 해시 문자열** 단언 + 각 판정이 자기 목록을 통과 — 한쪽 목록만 바뀌면 RED |
 | T1-10 | MySQL 경쟁 | 같은 번호를 `123-45-67891`·`1234567891`로 다른 키 동시 생성 n건 → SUCCEEDED 1·DUPLICATE n-1(BR-BIZ-003), 현재 행 1 |
 | T1-11 | 멱등 | 같은 `submissionId`로 하이픈·무하이픈 본문 → 두 번째는 재생(409 아님), 응답 유실 뒤 재전송 → 저장 결과 재생 |
 | T1-12 | 지문 골든 | `BusinessCommandFingerprintGoldenSpec` 바이트 불변(교체하지 않는 벡터 — §2.6 ①) |
 | T1-13 | canary | 원 입력(하이픈 포함)·원문 번호: 로그·`admin_audit_event`·`admin_request`·이력·outbox 0건(BR-BIZ-032·033) |
-| **T1-17** | 저장된 무효 번호 회귀(r1 MAJOR-3) | MASTER MySQL: 무효 번호 행(Invalid Fixture)이 사업자 목록·상세·가맹점 목록·가맹점 번호 검색(Q-GUIDE-14 답 전 = 형식만)에 나오고, 그 사업자로 **가맹점 등록 성공**(BR-BIZ-022·320 자격 충족 Fixture), **중요정보 변경 제안 실행 성공**. ADMIN: 무효 번호를 담은 목록·상세·중복·가맹점 응답이 `MasterResponseShape` 통과(503 아님). 화면: 무효 번호 응답이 `displayRegistrationNumber`로 하이픈 표시. Q-GUIDE-14 답 뒤: 답에 맞춰 조회 경로 단언 갱신(T1-08b) |
-| T1-14 | 화면 | 1단계 확인·등록 폼·**가맹점 번호 검색(F/`MerchantsScreen.tsx:558-587`)·사업자 목록 번호 조회·가맹점 등록 ①**(뒤 셋은 Q-GUIDE-14 답 범위): 10자리 불일치 → 검증번호 문구, API 미호출; 9자리 → 기존 문구; 서버 400 FORMAT → 같은 문구 규칙; '확인됨'·'유효' 문구 0건 |
+| **T1-17** | 저장된 무효 번호 회귀(r1 MAJOR-3) | MASTER MySQL: 무효 번호 행(Invalid Fixture)이 사업자 목록·상세·번호 조회·가맹점 목록·가맹점 번호 검색(찾기 경로 = 형식만, D-GOV-031 ①)에 나오고, 그 사업자로 **가맹점 등록 성공**(BR-BIZ-022·320 자격 충족 Fixture), **중요정보 변경 제안 실행 성공**. ADMIN: 무효 번호를 담은 목록·상세·중복·가맹점 응답이 `MasterResponseShape` 통과(503 아님). 화면: 무효 번호 응답이 `displayRegistrationNumber`로 하이픈 표시. 조회 경로 = 형식만(D-GOV-031 ① — T1-08b) |
+| T1-14 | 화면 | 1단계 확인·등록 폼(새 입력 칸): 10자리 불일치 → 검증번호 문구, API 미호출; 9자리 → 기존 문구; 서버 400 FORMAT → 같은 문구 규칙; '확인됨'·'유효' 문구 0건. 찾기 칸(가맹점 번호 검색·사업자 목록 번호 조회·가맹점 등록 ①)은 형식만 — T1-08b |
 | T1-15 | Demo seed·e2e | 새 DB seed 성공(`0000000000` 유효), 기존 `DemoSeedModeGateSpec` 통과 유지, Demo에서 `harness/e2e/merchant_code_e2e.py` 생성 단계 성공(r1 MINOR-3) |
 | T1-18 | 배포 점검(r1 MAJOR-2) | ADMIN·MASTER inspect SQL: `OUTCOME_UNKNOWN`·`BUSY` 마지막 행, `REQUESTED`만 남은 건(최종 감사 실패 주입), 정상 OK·REJECTED 건 제외를 고정 데이터로 단언 |
 | T1-16 | 회귀 | S1-1 교체 뒤 기존 시험 전부 통과(행동 변경 전 기준선), 교체 파일 목록·교체표 보고 |
@@ -437,7 +569,31 @@ r1 MINOR-11(Coordinator 결정): 지금 묻는 질문은 Q-GUIDE-14 하나다. �
 | T3-07 | 화면 | REGISTERED 생성·등록 완료 성공 뒤 상세 상단 안내 1회·닫기·다른 사업자에서 없음, 임시저장·수정·승인 요청 뒤 없음, 재생 성공도 표시, 저장소·URL 0건 |
 | T3-08 | 화면 회귀 | 기존 B5b 시험(DOM·URL·저장소 원문 0건), MerchantRegistrationScreen 조회(새 키 무시) 통과 |
 
-### 8.4 8대 원칙 증거
+### 8.3a S4 마스킹 엑셀 내보내기
+
+| ID | 계층 | 내용 |
+|---|---|---|
+| T4-01 | 의존성(S4-1) | `poi-ooxml` 정확한 버전 고정(catalog), `dependencyInsight` 보고 — Boot BOM 관리 전이 의존성이 BOM 버전, `log4j-core` 없음, 다른 앱 classpath에 POI 없음(의존성 시험). OSV 확인 기록 |
+| T4-02 | MASTER Domain | `BusinessRegistrationNumber.exportMasked`: `1234567891` → `123-45-*****`, 저장된 무효 번호도 같은 마스크(BR-BIZ-455). 감사 마스크 `masked()`(앞 3자리)는 그대로(BR-BIZ-032 회귀). 내보내기 항목의 대표자 = `BusinessPiiMask.name`(기존 벡터) |
+| T4-03 | ADMIN 순수 | 수식 주입 방어: `=`·`+`·`-`·`@`·탭·CR·전각 4자로 시작 → `'` 접두, 중간에 있는 문자·숫자/한글 시작 → 그대로, 빈 문자열 → 그대로. MASTER가 준 마스크 값을 역할과 무관하게 그대로 씀(OPERATOR·APPROVER도 원문 아님) |
+| T4-04 | MASTER jOOQ(MySQL) | export Reader: 목록과 같은 조건·정렬 6가지 결과 순서 = 목록을 끝까지 '더 보기'한 순서(정렬 값 고정 데이터), `limit + 1` 초과 → `more = true`·`items` 빈 배열, 정확히 `limit`행 → `more = false`, 한 판정 시각(계약 상태 칸·조건 같은 `at`) |
+| T4-05 | MASTER 대조 | 같은 조건으로 목록 전 쪽 합 = export items(키·순서·칸 값) — Reconciliation. **파일 = 내려받는 시점의 스냅샷**(화면 목록과 같다고 단언하지 않는다 — 화면 목록을 읽은 뒤 바뀐 행은 파일에 새 값, NIT-B9) |
+| T4-06 | MASTER parser | export 본문: 조건·정렬 규칙 = 목록 parser(같은 거절 벡터 재사용), `limit` 필수·1..1,000·정수, `after`·모르는 필드 400. **관리 채널 보호**: 서명 없음·위조 서명(`AdminCallSignature`) → 401·Reader 미호출, 16 KiB 초과 → 413 (NIT-B10) |
+| T4-07 | MASTER 계약 | 골든 `business-export-response-shape-v1`(정확히 9키·`more`), 목록 v4 파일 바이트 불변. **최악 직렬화 크기**(MINOR-B3): 1,000행 × 모든 필드 최대 길이(4바이트 문자 상호 100 code point·최장 대표자 마스크·최장 열거·시각) 직렬화 바이트를 측정해 보고서에 기록하고, ADMIN 읽기 상한이 §6.2 규칙(실측 × 1.25, 64 KiB 올림) 이상임을 단언. 원문 번호·대표자 원문이 응답에 0건 |
+| T4-08 | ADMIN 모양 | `BUSINESS_EXPORT`: 정확한 9키 — **추가 키(`businessId`·`registrationNumber`·`representativeName`·`salesManager…` 등) 거부 503**, 마스크 모양 위반(10자리 원문·`*` 없는 이름) 503, items ≤ max-rows·`more` 불리언·`more = true`면 items 빈 배열(아니면 503), T4-07 최악 크기 응답 통과·상한 + 1바이트 → 해석 불가 503 |
+| T4-09 | ADMIN 서비스 | 판정 순서: 앞단 403 감사 없음 → **해석 실패 본문: 내보내기 역할 밖 403 `FORBIDDEN` `body=MALFORMED;reason=-`, 안 400 감사 없음**(MINOR-B6) → VIEWER·SECURITY_ADMIN 403 `FORBIDDEN` 감사(**사유 없이 → `reason=N`, 201자 사유 → `reason=INVALID`, 유효 사유 → `reason=Y`** — MAJOR-B1) → 조건·사유 형식 400 감사 없음·MASTER 미호출 → 내보내기 창(3/분 Demo)·조회 창 초과 429 감사(본문 `perMinute`) → MASTER 실패 503 감사 → `more` 422 `LIMIT_EXCEEDED` 감사 파일 없음(본문 `maxRows`) → OK |
+| T4-10 | ADMIN 서비스 | 사유: 없음·null·공백만 → `REQUIRED`, 201 code point → `TOO_LONG`, 줄바꿈·제어문자·짝 없는 서로게이트 → `FORMAT`, 앞뒤 공백은 제거 뒤 길이 판정. 모두 400·MASTER 미호출·감사 0행 |
+| T4-11 | ADMIN 감사 | detail 키 순서·값(§6.4) — `reason`은 `Y`·`N`·`INVALID`·`-`만(사유 canary 문자열·그 길이 숫자가 `admin_audit_event` 전 열·로그·지표·오류 본문에 0건), 조건 값 규칙은 목록과 같음, 500자 이하(최장 조합 — Q-GUIDE-18 ⓒ면 `keys` 64자 포함), **파일 키 기록 = Q-GUIDE-18 답에 따름**(ⓐ 자식 표 0행 / ⓑ 키 = 파일 행 순서 / ⓒ digest = 파일 키 순서의 SHA-256) |
+| T4-12 | ADMIN HTTP(MySQL) | 감사 행 쓰기 실패(권한 회수 주입) → 503 `AUDIT_UNAVAILABLE`, 응답 본문에 xlsx 바이트 없음 |
+| T4-13 | ADMIN HTTP | 200 헤더: Content-Type xlsx·`attachment` 파일명 `businesses-yyyyMMdd-HHmmss.xlsx`(조건·상호·사유 없음)·`no-store`·`nosniff`·Content-Length. 오류는 JSON |
+| T4-14 | ADMIN 파일 | 생성 파일을 시험에서만 POI로 다시 읽어(src/test) — 시트 1개·머리글 9열 순서 = 화면 `SEARCH_COLUMNS`(상세 제외)·행 수 = items·번호 `123-45-*****`·대표자 마스킹·상호 원문·`'` 접두·가맹점 수만 숫자 셀·수식 셀 0개·메타데이터(작성자 등) 비어 있음·zip 항목 허용 목록(매크로·외부 링크·주석 없음) |
+| T4-15 | ADMIN 파일 | 원문 canary(MASTER 대역이 아닌 실제 MASTER 응답 경로 HTTP 시험 포함): 대표자 원문·번호 원문 10자리·번호 앞 6자리 이상 연속이 파일 바이트(압축 해제 XML 포함)에 0건. 서버 `java.io.tmpdir` 새 파일 0건 |
+| T4-16 | ADMIN 표기 | 구분·등록 상태·계약 상태 표기 ADMIN 복제 목록 SHA-256 = 화면 목록 SHA-256(같은 상수 — 한쪽만 바뀌면 RED), 모르는 열거 값 → 503(빈 칸 아님) |
+| T4-17 | ADMIN 소스 | `setCellFormula`·POI 읽기 API(`WorkbookFactory.create`·`XSSFWorkbook(InputStream)`·`OPCPackage.open`)·`SXSSFWorkbook`이 main 소스에 0건, POI import는 `adapter/export` 패키지에만(Application·Domain에 POI 타입 없음 — ArchUnit/소스 검사) |
+| T4-18 | 화면 | 버튼 OPERATOR·APPROVER만, 번호 조회 결과·목록 미조회 시 비활성, 대화상자 사유 필수(빈 값 API 미호출·안내), 보낸 본문 = 마지막 검색 조건·정렬 + 사유(입력 중 조건 아님, 빈 조건 키 생략), 성공 시 Blob 다운로드·revoke·사유 지움, 422/429 문구의 숫자 = 응답 `maxRows`·`perMinute`(대역에 다른 값을 주어 확인 — NIT-B7), 503/참조 만료 문구, `revokeObjectURL`은 다음 tick, 안내에 '내려받는 시점의 데이터' 문구, APPROVER는 영업 담당자 '전체'·'내 담당'만, 진행 중 중복 클릭 1회, URL·저장소·콘솔에 사유·조건 0건 |
+| T4-19 | Demo | Demo에서 OPERATOR로 조건 1개 내려받기 → 파일 열기(마스킹·`'` 접두 확인용 상호를 가진 Demo 사업자 — 명시 Demo fixture), 1,000행 초과 조건(Demo 사업자 수가 부족하면 `max-rows`를 시험 설정에서만 낮춰 HTTP 시험으로 대신 — Demo 설정은 1,000 유지) |
+
+### 8.4 8대 원칙 증거 (S1~S3 — S4는 §6.9)
 
 | 원칙 | S1 | S2 | S3 |
 |---|---|---|---|
@@ -446,7 +602,7 @@ r1 MINOR-11(Coordinator 결정): 지금 묻는 질문은 Q-GUIDE-14 하나다. �
 | Idempotency | 정규화 값 지문 — 하이픈 차이 재생(T1-11), 지문 골든 불변(T1-12) | 조회 = 호출마다 감사(의도) | 중복 `existing` 재생에도 최신 수 |
 | Concurrency Control | 정규화 뒤 UNIQUE 1건(T1-10) | 값 커서 중복·누락 규칙(T2-02·§4.2) | 해당 없음 |
 | Recoverability | 배포 경계 재전송 점검 절차(§3.7·T1-18), 결과 불명 재전송(T1-11) | V31 revert(T2-14), 옛 커서 400 → 첫 쪽 | 해당 없음 |
-| Reconciliation | 기존 무효 번호 행 보존·목록·상세·가맹점 등록 가능(T1-17), 번호 조회 가능 여부는 Q-GUIDE-14 | SQL 판정 = Domain 판정 대조(T2-06) + 어긋남 지표(T2-07), 감사 키 행으로 실제 반환 대조 | `merchantCount` = 목록 값(T3-03) |
+| Reconciliation | 기존 무효 번호 행 보존·목록·상세·번호 조회·가맹점 등록 가능(T1-17·T1-08b — D-GOV-031 ①) | SQL 판정 = Domain 판정 대조(T2-06) + 어긋남 지표(T2-07), 감사 키 행으로 실제 반환 대조 | `merchantCount` = 목록 값(T3-03) |
 | Auditability | 정규화 값 마스킹 감사, 체크섬 실패 `brn=INVALID`(T1-07) | 새 조건 감사 키(T2-10) | 조회 감사 불변(T3-05) |
 | Observability | 정규화 지표, 기존 거절 지표 | 어긋남 지표, LIVE Gate EXPLAIN | — |
 
@@ -465,34 +621,48 @@ r1 MINOR-11(Coordinator 결정): 지금 묻는 질문은 Q-GUIDE-14 하나다. �
 | S1-1 | file:line 재확인, 불일치 번호 전수 목록·교체표, `TestRegistrationNumbers` 도입, 시험·참고 시안·주석 번호 교체(행동 변경 없음 — T1-16) | 없음 |
 | S1-2 | MASTER 값 객체 판정·생성 parser·생성 factory, 복제 벡터(T1-01~04·09·12·15·17 MASTER분) | 없음 |
 | S1-3a | ADMIN 정규화 3경로(Use Case 진입 직후) + 생성 체크섬 복제, 감사 마스킹, 배포 점검 SQL(T1-05~06b·07·08 정규화분·10·11·13·17 ADMIN분·18) | 없음 |
-| S1-3b | 번호 조회·가맹점 번호 검색 체크섬(ADMIN·MASTER parser — T1-08b) | **Q-GUIDE-14** |
-| S1-4 | 화면 `isNewRegistrationNumber`·문구(T1-14 새 입력 칸·17 화면분), 대장·BUSINESS-PROFILE-001 §4.2 문서 | 없음(찾기 칸 사전 검사는 S1-3b와 함께) |
+| S1-3b | 찾기 경로 '형식만' 최종 규칙으로 닫기(D-GOV-031 ①): 시험 이름·단언(T1-08b·T1-17), `maskedNumber` 기본값 제거(NIT-1), 가맹점 번호 검색 마스킹 통일, 찾기 칸 화면 시험, 대장 BR-BIZ-430·442·037 | 없음(D-GOV-031 답) |
+| S1-4 | 화면 `isNewRegistrationNumber`·문구(T1-14 새 입력 칸·17 화면분), 대장·BUSINESS-PROFILE-001 §4.2 문서 | 없음(찾기 칸은 형식만 — S1-3b) |
 | S2-1 | MASTER V31, parser·filter·Reader(정렬·커서·조건·계약 상태 SQL)·판정 시각 순서, 골든 v4(T2-01~08·14) | 없음 |
 | S2-2 | ADMIN 본문·조건·모양·감사 detail·`LIST_FILTER` 참조(T2-09~11) | 없음 |
 | S2-3 | 화면 정렬·필터(T2-12·13) | 없음 |
 | S3-1 | MASTER `merchantCount`·골든 v4 갱신, ADMIN 모양(T3-03~05) | 없음 |
 | S3-2 | 화면 4가지(T3-01·02·06~08) | 없음 |
-| S4 | S4 시작 때 질문 Q-GUIDE-15~17(§6.2 초안 다듬기) → 답 → 명세 rev → 구현 | **Q-GUIDE-15~17**(S4 시작 시에 묻는다 — 지금 묻지 않음) |
+| S4-1 | POI 버전 확정·고정, 의존성·보안 검토 보고(§6.6), ADMIN 순수 함수(번호 마스크·수식 방어·표기 복제 목록)·workbook writer(T4-01~03·14~17) | 없음 |
+| S4-2 | MASTER export endpoint·parser 조건 공유·Reader `limit + 1`·골든 v1(T4-04~07) | 없음 |
+| S4-3 | ADMIN Use Case·controller·gateway(전용 상한·timeout)·모양·감사 action·창 설정(T4-08~13) | **감사 파일 키 기록 부분만 WAITING_DECISION(Q-GUIDE-18)** — 나머지(판정 순서·detail 다른 키·모양·헤더)는 진행 |
+| S4-4 | 화면 버튼·대화상자·다운로드(T4-18) | 없음 |
+| S4-5 | 대장 BR-BIZ-438·456~468 반영·BR-BIZ-031 갱신, PII-MASKING-POLICY §8 Q-PII-10 사업자 목록 부분 표기, Demo 반영(T4-19) | 없음 |
 
-배포 단위(r1 MINOR-6 — Coordinator 결정): **① S1**(S1-2~S1-4, S1-3b는 답 시점에 따라 ①에 넣거나 따로) **② S2+S3 한 단위**(응답 모양 변경 둘 — 목록 `next`·요약 `merchantCount` — 을 골든 v4 하나로 함께 올림) — 각 MASTER·ADMIN·화면 같은 배포. ②의 V31은 온라인 색인이라 전면 정지 불요, ①은 DDL 없음. ① 배포 전에는 §3.7 점검 절차. Demo는 단위마다 반영하고 화면 검토 목록에 올린다(screen-review-batched). S2 배치 끝(S2-3)에는 Verifier SCOPED만 하고 Demo 반영은 S3-2 뒤 한 번.
+S4-1·S4-2·S4-4와 S4-3의 Q-GUIDE-18 밖 부분은 진행한다. **S4 배포(Demo 반영 포함)는 Q-GUIDE-18 답 뒤**(WAITING_DECISION).
+
+배포 단위(r1 MINOR-6 — Coordinator 결정): **① S1**(S1-2~S1-4, S1-3b는 동작 변경 없음 — 시험·문서·감사 마스킹 통일만이라 다음 배포에 함께) **② S2+S3 한 단위**(응답 모양 변경 둘 — 목록 `next`·요약 `merchantCount` — 을 골든 v4 하나로 함께 올림) **③ S4**(S4-1~S4-5 — MASTER export·ADMIN·화면 같은 배포, §6.10) — 각 MASTER·ADMIN·화면 같은 배포. ②의 V31은 온라인 색인이라 전면 정지 불요, ①은 DDL 없음. ① 배포 전에는 §3.7 점검 절차. Demo는 단위마다 반영하고 화면 검토 목록에 올린다(screen-review-batched). S2 배치 끝(S2-3)에는 Verifier SCOPED만 하고 Demo 반영은 S3-2 뒤 한 번.
 
 ---
 
 ## 10. 사용자 결정
 
-| ID | 질문 | 권장안 | 대안 | 영향 | 막히는 작업 |
+| ID | 질문 | 답 | 반영 |
+|---|---|---|---|
+| Q-GUIDE-14 | 번호 조회의 체크섬 적용 범위 | **대안** — 등록 1단계 '등록 여부 확인'(새 입력 사전 검사)과 생성 경로만, 찾기 경로는 형식만(D-GOV-031 ①) | §1 P-5, §3.3, S1-3b, BR-BIZ-430·442·037 |
+| Q-GUIDE-15 | S4 범위·건수 상한 | 권장안 — 현재 조건·정렬, 1,000행(Demo 값), 넘으면 파일 없이 '조건을 좁혀 주세요'(D-GOV-031 ②) | §1 P-11, §6.1 E-2, §6.2 |
+| Q-GUIDE-16 | S4 열·마스킹 | 대안 ⓐ — 번호 앞 5자리 `123-45-*****`, 그 밖 권장안(대표자 마스킹·상호 원문·영업 담당자 열 없음)(D-GOV-031 ③) | §1 P-12, §6.1 E-3, §6.5 |
+| Q-GUIDE-17 | S4 형식·사유 | xlsx(POI 버전 고정·보안 검토), **사유 입력 필수**(커밋 `3cb7237`에서 변경 — 감사는 입력 여부만), 수식 주입 방어(D-GOV-031 ④) | §1 P-13, §6.1 E-4·E-5, §6.3·§6.5·§6.6 |
+
+**사용자 대기 질문**(rev 0.3a — Coordinator가 사용자에게 물음, 이 문서는 답을 정하지 않는다):
+
+| ID(후보) | 질문 | 권장안 | 대안 | 영향 | 막히는 작업 |
 |---|---|---|---|---|---|
-| **Q-GUIDE-14** | 번호 조회의 체크섬 적용 범위 — 사업자 목록 번호 조회·가맹점 번호 검색·가맹점 등록 ①에서 체크섬 불일치를 형식 오류로 막으면, **이미 저장된 무효 번호 사업자(Demo 4건)는 번호로 찾을 수 없고 가맹점 등록 ①에서 번호로 고를 수 없다**(상세의 '이 사업자로 가맹점 등록'은 됨). 또 같은 무효 번호로 새로 등록하려는 사람은 ⑬ 중복 안내 대신 형식 오류를 본다(P-4 '저장된 번호 인정'과 부딪힘 — r1 MINOR-10) | **모든 번호 조회에 적용**(답 문언 그대로 — 운영에는 무효 번호 행이 생기지 않고, Demo 4건은 상호 검색으로 찾는다) | 등록 1단계 '등록 여부 확인'만 체크섬, 찾기 경로(목록 번호 조회·가맹점 번호 검색)는 형식만 | 키 동일성(번호로 기존 사업자 찾기), oracle 입력 규칙 수(하나 vs 둘) | S1-3b(조회 체크섬). 정규화·생성 체크섬은 막지 않음 |
-| (Q-GUIDE-15~17) | **지금 묻지 않는다**(r1 MINOR-11) — S4 시작 때 §6.2 초안을 다듬어 묻는다 | — | — | — | S4 |
+| **Q-GUIDE-18**(사용자 대기 — Coordinator가 물음) | 내보내기 감사에 파일에 담긴 사업자 키(최대 1,000개)를 기록할지 — 목록 조회는 쪽마다 반환 키를 기록한다(BR-BIZ-408, D-GOV-029 ③) | ⓐ 기록 안 함(조건·정렬·시각·행 수만 — 파일은 마스킹 값만) | ⓑ 자식 표에 키 최대 1,000개(상한·action 확장 — ADMIN migration, 감사 TX 1,000행) / ⓒ 순서 있는 키 목록 SHA-256 digest + 행 수(detail 한 키 — 같은 조건 재조회로 대조만 가능) | 감사 재현성, 감사 TX 크기·스키마 | S4-3 감사 키 부분·S4 배포(WAITING_DECISION). 나머지 S4는 진행 |
 
 - Q-GUIDE-8(문서 체계)은 이 명세 밖(D-GOV-030 ⑧ 보류).
-- 남은 해석(§11.2 제안 행 — 특히 BR-BIZ-440 체크섬 위치, 444·445 정렬 의미, 446 계약 상태 조건 값, 447 '수정일' 범위, 450 가맹점 수 기준)은 금융·키 동일성 의미가 없고 되돌릴 수 있어 제안 행으로 일괄 확인한다(D-GOV-005 ④).
+- 남은 해석(§11.2 제안 행 — 특히 BR-BIZ-440 체크섬 위치, 444·445 정렬 의미, 446 계약 상태 조건 값, 447 '수정일' 범위, 450 가맹점 수 기준, **460 내보내기 번호 마스크의 적용 범위·461 MASTER 한 스냅샷 읽기·462 감사 detail**)은 금융·키 동일성 의미가 없고 되돌릴 수 있어 제안 행으로 일괄 확인한다(D-GOV-005 ④).
 
 ---
 
 ## 11. 대장 변경안 (`docs/rules/BIZ.md`)
 
-번호: 현재 최대 BR-BIZ-426, 다음 BR-BIZ-427(`BIZ.md:6`). 348~372는 SITE-CHANNEL-POL-001 예약. 이 명세는 **427~455**(S4 답 뒤 추가 행은 456~).
+번호: 현재 최대 BR-BIZ-426, 다음 BR-BIZ-427(`BIZ.md:6`). 348~372는 SITE-CHANNEL-POL-001 예약. 이 명세는 **427~468**(S4 행 456~468 — rev 0.3).
 
 ### 11.1 확정 행 (사용자 결정 원문 — 해석을 넣지 않음)
 
@@ -501,7 +671,7 @@ r1 MINOR-11(Coordinator 결정): 지금 묻는 질문은 Q-GUIDE-14 하나다. �
 | BR-BIZ-427 | 사업자등록번호는 ADMIN 입구에서 하이픈·공백을 제거한 뒤 숫자 10자리로 MASTER에 전달하며, MASTER는 계속 숫자 10자리만 받는다(등록·번호 조회·중요정보 변경) | 확정 | 사용자 | D-GOV-030 ⑨ |
 | BR-BIZ-428 | 사업자등록번호의 감사·중복·멱등 지문은 정규화 값 기준이다 | 확정 | 사용자 | D-GOV-030 ⑨ |
 | BR-BIZ-429 | 새 임시저장·등록·중요정보 변경의 새 사업자등록번호는 체크섬이 맞지 않으면 거절하고, 이미 저장된 번호는 인정한다(기존 임시저장의 등록 완료 포함 예외). 체크섬은 진위 확인이 아니다 | 확정 | 사용자 | D-GOV-030 ⑩ |
-| BR-BIZ-430 | 번호 조회는 체크섬 불일치를 호출 전 형식 오류로 거절한다 | 확정 | 사용자 | D-GOV-030 ⑩ (적용 범위 Q-GUIDE-14) |
+| BR-BIZ-430 | 체크섬은 등록 1단계 '등록 여부 확인'(새 입력 사전 검사 — 불일치면 호출 전 형식 오류)과 새 입력 생성 경로에만 적용하고, 찾기 경로(사업자 목록 번호 조회·가맹점 번호 검색·가맹점 등록 ①)는 형식(정규화 뒤 10자리)만 본다 — 이미 저장된 무효 번호 사업자도 번호로 찾는다 | 확정 | 사용자 | D-GOV-030 ⑩, D-GOV-031 ① |
 | BR-BIZ-431 | Demo 시드·테스트의 사업자등록번호는 체크섬이 맞는 값으로 교체한다 | 확정 | 사용자 | D-GOV-030 ⑩ |
 | BR-BIZ-432 | 사업자 목록 정렬은 최초 저장일·수정일·상호의 오름·내림차순이고 '더 보기' 커서를 유지한다 | 확정 | 사용자 | D-GOV-030 ⑫ |
 | BR-BIZ-433 | 사업자 목록 검색 조건에 계약 상태·영업 담당자('내 담당' 포함)·수정일 기간을 더하고, 대표자명 검색은 두지 않는다 | 확정 | 사용자 | D-GOV-030 ⑫ |
@@ -509,7 +679,11 @@ r1 MINOR-11(Coordinator 결정): 지금 묻는 질문은 Q-GUIDE-14 하나다. �
 | BR-BIZ-435 | 사업체 구분을 법인에서 개인으로 바꾸면 법인등록번호를 지우고 안내한다 | 확정 | 사용자 | D-GOV-030 ⑬ |
 | BR-BIZ-436 | 등록 중 번호가 중복이면 기존 사업자의 가맹점 수와 '이 사업자로 가맹점 등록' 링크를 보인다 | 확정 | 사용자 | D-GOV-030 ⑬ |
 | BR-BIZ-437 | 등록 완료 뒤에는 사업자 상세 상단에 다음 업무를 안내하며 별도 완료 화면은 두지 않는다 | 확정 | 사용자 | D-GOV-030 ⑬ |
-| BR-BIZ-438 | 사업자 목록 엑셀 내보내기는 마스킹 값만 담고, OPERATOR·APPROVER가 쓰며, 내려받을 때마다 감사한다(세부는 작업 시작 시 결정) | 확정 | 사용자 | D-GOV-030 ⑦ |
+| BR-BIZ-438 | 사업자 목록 엑셀 내보내기는 마스킹 값만 담고, OPERATOR·APPROVER가 쓰며, 내려받을 때마다 감사한다 | 확정 | 사용자 | D-GOV-030 ⑦ |
+| BR-BIZ-456 | 사업자 목록 내보내기는 현재 목록 조건·정렬 그대로이며, 행 상한을 넘으면 파일을 만들지 않고 '조건을 좁혀 주세요'로 안내한다(부분 파일 없음) | 확정 | 사용자 | D-GOV-031 ② |
+| BR-BIZ-457 | 내보내기 한 파일의 행 상한은 1,000행이다(Demo 값 — 운영값 아님) | Demo값 | 사용자 | D-GOV-031 ② |
+| BR-BIZ-458 | 내보내기 열은 목록 칸과 같고(내부 키 제외), 사업자등록번호는 앞 5자리만 보이며(`123-45-*****`), 대표자는 마스킹, 상호는 원문, 영업 담당자 열은 없다 | 확정 | 사용자 | D-GOV-031 ③ |
+| BR-BIZ-459 | 내보내기 파일은 xlsx이고, 내려받을 때마다 사유 입력이 필수이며(감사에는 입력 여부만), `=`·`+`·`-`·`@`로 시작하는 값은 수식 주입을 막는다 | 확정 | 사용자 | D-GOV-031 ④ |
 
 ### 11.2 제안 행 (Coordinator 해석·구현 관례 — D-GOV-005 ④ 일괄 확인 대상)
 
@@ -518,7 +692,7 @@ r1 MINOR-11(Coordinator 결정): 지금 묻는 질문은 Q-GUIDE-14 하나다. �
 | BR-BIZ-439 | 정규화가 지우는 문자는 하이픈(U+002D)·공백(U+0020)·탭(U+0009)뿐이고(위치 무관), 전각 숫자·다른 대시·NBSP 등은 바꾸지 않아 형식 오류가 된다. 정규화 전 20자를 넘으면 형식 오류다 | 제안 | 적용 | [구현 관례] §3.1, BR-BIZ-002 취지 |
 | BR-BIZ-440 | 체크섬은 새 번호를 받아들이는 곳(MASTER 생성 해석·생성 factory, ADMIN 사전 검사)에서만 판정하고, 저장 행 복원·수정·등록 완료·중요정보 변경 실행에는 적용하지 않는다. ADMIN 판정은 MASTER와 같은 벡터로 고정한다 | 제안 | 적용 | [해석] §3.2 |
 | BR-BIZ-441 | 체크섬 불일치 오류는 기존 `registrationNumber` 형식 오류(FORMAT)로 돌려주고, 화면은 10자리 입력의 형식 오류를 '검증번호 불일치' 문구로 보인다 | 제안 | 적용 | [구현 관례] §3.4 |
-| BR-BIZ-442 | 체크섬이 적용되는 경로(생성, Q-GUIDE-14 답 범위의 번호 조회)에서 불일치한 번호의 감사 detail은 역할 거절·한도 초과 행을 포함해 `brn=INVALID`이고, 그 밖 경로는 정규화 값의 마스킹이다. 모든 감사 행은 정규화 뒤 값으로 만든다 | 제안 | 적용 | [해석] §3.1·§3.4, BR-BIZ-032 |
+| BR-BIZ-442 | 체크섬이 적용되는 서버 경로(생성)에서 불일치한 번호의 감사 detail은 역할 거절·한도 초과 행을 포함해 `brn=INVALID`이고, 찾기 경로(번호 조회·가맹점 번호 검색 — 형식만, BR-BIZ-430)는 정규화 값의 마스킹이다. 모든 감사 행은 정규화 뒤 값으로 만들고, 마스킹 함수는 경로마다 체크섬 적용 여부를 명시한다(기본값 없음) | 제안 | 적용 | [해석] §3.1·§3.4, BR-BIZ-032, D-GOV-031 ① |
 | BR-BIZ-443 | 사업자등록번호를 바꾸는 기능은 아직 없으므로(BR-BIZ-004) '중요정보 변경의 새 번호' 규칙은 번호 정정 기능(TBD-04·05)이 생길 때 그 경로에 적용한다 | 제안 | 적용 | [해석] §3.5 |
 | BR-BIZ-444 | 목록 정렬의 동률은 사업자 키로 가르고, '더 보기' 커서는 정렬 기준·방향·정렬 값·사업자 키를 담는 MASTER 불투명 값이며(다른 정렬의 커서는 거절), 상호 정렬은 문자 코드 순이다 | 제안 | 적용 | [구현 관례] §4.1·§4.2 |
 | BR-BIZ-445 | 목록 기본 정렬은 최초 저장일 최신순(최초 저장일, 사업자 키 내림차순)이다 | 제안 | 적용 | [해석] §4.1 |
@@ -532,13 +706,23 @@ r1 MINOR-11(Coordinator 결정): 지금 묻는 질문은 Q-GUIDE-14 하나다. �
 | BR-BIZ-453 | 법인→개인 전환은 등록·수정 모두 법인등록번호 칸을 비우고, 다시 법인으로 바꿔도 되살리지 않는다(수정 모드 삭제는 중요정보 변경 판정 그대로) | 제안 | 적용 | [구현 관례] §5.2 |
 | BR-BIZ-454 | 다음 업무 안내는 그 화면에서 등록 완료 전이가 성공한 직후 상세에 한 번 보이고 닫을 수 있으며, 계약 접수 → 계약 완료 → 가맹점 등록 순서를 안내한다 | 제안 | 적용 | [구현 관례] §5.4 |
 | BR-BIZ-455 | 체크섬은 새 입력의 사전 검사에서만 쓰고, 저장된 번호를 읽는 곳(값 객체 생성·복원, 응답 모양 검사, 화면 표시·형식 판정)은 숫자 10자리 형식만 본다 | 제안 | 적용 | [해석] §3.2, BR-BIZ-429 '저장된 번호 인정' |
+| BR-BIZ-460 | 내보내기 파일의 사업자등록번호 마스크(앞 5자리)는 내보내기 전용 항목 모양에서 MASTER가 만들며(원문은 내보내기 경로에서 MASTER 밖으로 나가지 않음), 감사 detail·이력·로그·지표는 계속 앞 3자리 마스킹(BR-BIZ-032)이다. 저장된 무효 번호도 같은 마스크로 내보낸다 | 제안 | 적용 | [해석] §6.1, BR-BIZ-031·032·455 |
+| BR-BIZ-461 | 내보내기는 MASTER 한 읽기 TX·한 판정 시각에서 상한 + 1행을 읽어 초과를 판정하고, 초과면 MASTER가 행을 보내지 않는다(쪽 반복 읽기 없음) | 제안 | 적용 | [구현 관례] §6.2 |
+| BR-BIZ-462 | 내보내기 감사는 시도마다 `BUSINESS_LIST_EXPORTED` 1행(OK·FORBIDDEN·RATE_LIMITED·LIMIT_EXCEEDED·UNAVAILABLE)이고, detail은 목록 조건 키 + `reason`(감사 시점 실제 입력 — `Y`·`N`·`INVALID`, 해석 실패 본문은 `-`)·상한·행 수·파일 결과이며(사유 원문·길이·digest 없음), 감사 쓰기에 실패하면 파일을 돌려주지 않는다. 형식 오류는 감사하지 않고, 해석 실패 본문은 내보내기 역할 밖만 `FORBIDDEN body=MALFORMED`로 감사한다. 파일 키 기록은 Q-GUIDE-18 답에 따른다 | 제안 | 적용 | [구현 관례] §6.3·§6.4, BR-BIZ-409·411 |
+| BR-BIZ-463 | 내보내기는 actor별 전용 창(분당 3회 — Demo 값)과 사업자 조회 창을 함께 쓴다 | 제안 | 적용 | [구현 관례] §6.3 |
+| BR-BIZ-464 | 내보내기 응답은 `no-store`·`nosniff`이고 파일명에는 생성 시각만 있으며(조건·상호·번호·사유 없음), 파일은 MASTER 호출 뒤 ADMIN 메모리에서만 만든다(임시 파일·저장 없음, 메타데이터 비움) | 제안 | 적용 | [구현 관례] §6.3·§6.5 |
+| BR-BIZ-465 | 내려받는 사유는 앞뒤 공백 제거 뒤 1~200자(제어문자 금지)이고, 없거나 어긋나면 400(MASTER 미호출·감사 없음)이며, 사유 원문은 감사·로그·지표·오류·브라우저 저장소에 남기지 않는다 | 제안 | 적용 | [구현 관례] §6.3·§6.7, D-GOV-031 ④ |
+| BR-BIZ-466 | 수식 주입 방어는 모든 문자열 셀에 적용하고(`=`·`+`·`-`·`@`·탭·CR·전각 `＝＋－＠` 시작 → 앞에 `'`), 수식 셀은 만들지 않는다 | 제안 | 적용 | [구현 관례] §6.5, D-GOV-031 ④ |
+| BR-BIZ-467 | 파일의 구분·등록 상태·계약 상태 표기는 화면 표기와 같고(복제 목록 해시 대조), 모르는 값이면 파일을 만들지 않는다 | 제안 | 적용 | [구현 관례] §6.5 |
+| BR-BIZ-468 | 내보내기 버튼은 OPERATOR·APPROVER에게만 보이고, 마지막으로 검색한 목록 조건으로 내려받으며(번호 조회 결과에는 없음), 사유는 대화상자 메모리에만 둔다 | 제안 | 적용 | [구현 관례] §6.7 |
 
 ### 11.3 그 밖
 
 - **BR-BIZ-002**: "[부분 대체: ADMIN 입구는 BR-BIZ-427·439(D-GOV-030 ⑨) — MASTER 경계의 '정규화 없이 거절'은 유지]" 표기. 진단 (b)-8(`BIZ.md:450` 정규화 문언 불일치)은 D-GOV-030 ⑨로 해소 표기.
 - BR-BIZ-009·BR-BIZ-002 검증 열: 체크섬 시험 추가(BusinessRegistrationNumberSpec(M)·RegistrationNumberInputSpec(A)).
-- BR-BIZ-037('호출 전 형식 검사'): 형식 = 정규화 뒤 10자리 + (Q-GUIDE-14 답 범위의) 체크섬.
-- BR-BIZ-031(내보내기 번호 표시): S4 답(Q-GUIDE-16) 때 갱신.
+- BR-BIZ-037('호출 전 형식 검사'): 형식 = 정규화 뒤 10자리(찾기 경로 — 체크섬 없음, D-GOV-031 ①). 체크섬은 등록 1단계 화면 사전 검사·생성 경로만.
+- **BR-BIZ-031**(가맹점용 화면·외부 API·내보내기의 번호 표시는 채널이 생길 때): **사업자 목록 내보내기 채널은 정해짐** — `[부분 해소: 사업자 목록 내보내기 = 앞 5자리 BR-BIZ-458·460(D-GOV-031 ③). 가맹점용 화면·외부 API·다른 내보내기는 그대로]` 표기, 검증 열에 T4-02·T4-14 시험(S4-5).
+- **Q-PII-10**(내보내기 규칙): 사업자 목록 부분은 D-GOV-030 ⑦·D-GOV-031로 닫힘 — questions.json 표기(부분 해결)는 Coordinator 몫, PII-MASKING-POLICY §8에 `[부분 해소: 사업자 목록 내보내기 — BIZ-GUIDE-ALIGN-001 §6]` 표기(S4-5).
 - 용어 절: '사업자등록번호' 정의에 "검증번호(체크섬)가 맞는 번호만 새로 받는다 — 진위확인 아님(BR-BIZ-429)" 한 줄.
 - BUSINESS-PROFILE-001 §4.2(번호 형식)·§6.2(목록 조건·정렬)·§6.3(조회 항목)·§6.7(중복 요약), PII-MASKING-POLICY §3·§8(Q-PII-10 사업자 목록 부분 — S4 답 뒤): `[변경: D-GOV-030]` 표기.
 - DECISIONS D-GOV-030 행 역참조·Q-GUIDE-14~17 questions.json 등록은 Coordinator 몫.
@@ -548,7 +732,7 @@ r1 MINOR-11(Coordinator 결정): 지금 묻는 질문은 Q-GUIDE-14 하나다. �
 ## 12. 기존 규칙과의 충돌·위험
 
 1. **BR-BIZ-002 / X-14 / `BusinessRegistrationNumber` KDoc·V1 주석**("정규화 없이 거절", "체크섬 검사 안 함"): D-GOV-030 ⑨⑩이 ADMIN 입구·새 번호 범위에서 대체 — 갱신 대상(정책 충돌 아님).
-2. **P-4 vs P-5**: 저장된 무효 번호의 번호 조회 — Q-GUIDE-14.
+2. **P-4 vs P-5**: 저장된 무효 번호의 번호 조회 — **D-GOV-031 ①로 해소**(찾기 경로 형식만). 남는 영향: 같은 무효 번호로 새 등록하려는 사람은 1단계에서 중복 안내 대신 검증번호 문구를 본다(사용자 답의 범위).
 3. **배포 경계 재전송**(§3.7): 배포 전 결과 불명 생성의 재전송이 400 — 배포 전 점검 절차(ADMIN 감사 마지막 행 `OUTCOME_UNKNOWN`·`BUSY`·`REQUESTED`만 + MASTER `admin_request` 대조)로 0건 확인. 건너뛰면 MASTER에 만들어진 사업자(DRAFT 또는 REGISTERED)가 남은 채 화면은 형식 오류를 보이고, 같은 번호 재시도도 형식 오류다 — 삭제·정리 기능은 없다(상호 검색으로 찾아 이어서 입력, BR-BIZ-004·TBD-04).
 4. **기본 정렬 변경**(`business_id` → `created_at`): ⑫가 요구한 것이 아니라 **제안 행 BR-BIZ-445**(r1 MINOR-14). Demo seed·migration으로 만든 행처럼 ULID 시각과 `created_at`이 다른 행은 순서가 바뀐다. 기존 목록 순서 단언 시험의 기대값 변경 근거는 이 제안 행이며, 사용자 이의 시 되돌린다.
 5. **값 커서의 쪽 사이 변경**(§4.2): 수정일 정렬에서 건너뜀·반복 가능 — 표시용 허용, 감사 키 행이 실제 반환을 기록.
@@ -557,6 +741,9 @@ r1 MINOR-11(Coordinator 결정): 지금 묻는 질문은 Q-GUIDE-14 하나다. �
 8. 교체 대상 시험 파일 약 80~110개 — S1-1을 행동 변경과 분리해 리뷰 부담을 나눈다. 교체 누락은 S1-2 뒤 RED로 드러난다(생성 경로 Fixture).
 9. 실제 발급 번호의 체크섬 예외 여부 미확인(§3.7) — LIVE Gate 근거 확인 항목.
 10. **저장된 무효 번호 경로 회귀**(r1 MAJOR-3): 응답 모양·화면 표시·복원 생성자에 체크섬이 잘못 들어가면 목록·상세 503·표시 깨짐 — 불변식(§3.2, BR-BIZ-455)과 T1-17로 막는다.
+11. **S4 새 의존성**(Apache POI — Boot BOM 밖): 전이 의존성 CVE·BOM 충돌은 S4-1 검토(§6.6), 쓰기 전용(읽기 API 금지 시험)으로 입력 공격면 없음. 버전은 이 문서가 확정하지 않는다(S4-1에서 Maven Central 확인).
+12. **S4 파일 유출**: 파일은 마스킹 값이지만 상호 원문(개인사업자 이름 포함 가능 — 사용자 결정 E-3)과 번호 앞 5자리가 있다. 다운로드 사유·감사로 추적하되 파일 자체의 이후 유통은 시스템이 막지 못한다(운영 통제 — 운영 준비 항목).
+13. **S4 질의 비용**: 1,000행 × 상관 하위 질의 — LIVE Gate EXPLAIN·지연(운영 준비 완료 아님).
 
 ---
 
@@ -568,7 +755,6 @@ r1 MINOR-11(Coordinator 결정): 지금 묻는 질문은 Q-GUIDE-14 하나다. �
 - 지침서의 범위 밖 항목: 목록 열 추가(사업자 운영 상태·고객확인 상태·영업 담당자 열), 표 머리 클릭 정렬, 섹션 내비게이션·체크리스트 레이아웃(§5.5), 진위 확인 연동(§5.12 ④), 증빙서류, 정산계좌.
 - 법인등록번호 정규화·체크섬(⑨⑩은 사업자등록번호만).
 - 영업 담당자 '미지정' 검색, 비활성 옛 담당자·'Demo seed'로 거르기(후속 후보).
-- 엑셀 내보내기 구현 설계(§6 — 질문 뒤).
 - 목록 전용 한도·경보 값, 계약 상태 조건 질의 성능 기준(LIVE Gate).
 
 ---
@@ -621,7 +807,7 @@ r1 MINOR-11(Coordinator 결정): 지금 묻는 질문은 Q-GUIDE-14 하나다. �
   - 후속 후보: 상수 전환을 정리 작업으로 둔다.
 - **편차 2 (리뷰 MINOR-6):** T1-10은 두 시험의 합으로 증명한다. ADMIN `BusinessProfileServiceSpec`은 하이픈 유무와 관계없이 같은 본문·키·correlation이 만들어짐을 보이고, 기존 MASTER `BusinessProfileConcurrencySpec`은 같은 번호 동시 생성이 1건만 되는 것을 보인다(BR-BIZ-003).
 - **편차 3:** T1-15(Demo e2e)와 §3.7 점검 1~4단계는 Demo 반영 때 실행하고, 결과를 tasks.json에 기록한다.
-- 리뷰 후속(MINOR-2·3·4·7, NIT-3)은 반영했다. NIT-1(`maskedNumber` 기본값 제거)은 S1-3b에서 한다.
+- 리뷰 후속(MINOR-2·3·4·7, NIT-3)은 반영했다. NIT-1(`maskedNumber` 기본값 제거)은 S1-3b에서 한다(rev 0.3 — 반영, §17).
 
 ### S2·S3 구현 기록 (2026-11-30, MASTER 리뷰 APPROVED·ADMIN/화면 리뷰 CHANGES_REQUESTED 반영)
 
@@ -633,3 +819,28 @@ r1 MINOR-11(Coordinator 결정): 지금 묻는 질문은 Q-GUIDE-14 하나다. �
 - ⑥ 영업 담당자 현재 배정 조건은 `effective_to IS NULL`과 같은 뜻인 V29 생성 열 `current_key = business_id`(V31 색인 `(manager_ref, current_key)` 등치 조회).
 - ⑦ '더 보기'·저장 뒤 다시 읽기의 ADMIN 400은 같은 처리(후보 다시 받기 → 첫 쪽 1회 + 안내). 참조를 다시 고를 때의 표시명은 **그 목록 조건이 검색될 때의 이름**(입력칸의 지금 값 아님). 후보를 받을 때마다 입력칸·목록 조건의 참조를 같은 규칙(같은 표시명 정확히 1명 → 새 참조, 아니면 '전체' + 안내)으로 옮긴다.
 - ⑧ 리뷰 반영: T2-06 사례 추가(버전 2 종료일, 해지 계약 1 뒤 계약 2, 정지 중 만료, 해지 + 종료일 지남), V31 inspect 열 목록 대조(같은 이름 다른 정의 = MISMATCH), HTTP 배선·커서 canary 시험, 법인번호가 빈 칸이면 '지웠습니다' 안내 없음, 다른 탭으로 가면 다음 업무 안내 지움.
+
+## 17. rev 0.3 기록 (2026-11-30 — D-GOV-031 반영, 구현자 작성·리뷰 전)
+
+- **S1-3b 구현(코드·시험)**: Q-GUIDE-14 대안이 현재 코드와 같은 규칙임을 `f659b59`에서 확인했다 — MASTER 찾기 parser `errorOf`(형식만), ADMIN 번호 조회·가맹점 번호 검색 형식만, 화면 찾기 칸 `isRegistrationNumber`, 등록 1단계만 `isNewRegistrationNumber`. 동작 변경 없이 닫았다: `BusinessAudit.maskedNumber`의 `checksum` 기본값 제거(NIT-1 — 호출자 모두 명시), `MerchantLookupService`의 자체 마스킹을 `BusinessAudit.maskedNumber(…, checksum = false)`로 통일(같은 출력 — 중복 상수 `VISIBLE_DIGITS`·`MASKED_DIGITS` 제거), 'Q-GUIDE-14 답 전' 시험 이름·주석을 최종 규칙으로 바꾸고 단언 보강(T1-08b), 찾기 칸 화면 시험 3개 추가.
+  - RED: 새 단언은 기존 코드에서 통과한다(규칙이 이미 형식만이었다 — 업무 RED 없음). 시험 민감도는 변이로 확인했다: `MerchantLookupService` 마스킹을 `checksum = true`로 바꾸면 T1-08b ADMIN 시험 2개가 실패(복원 뒤 통과). NIT-1은 컴파일 시점 강제(기본값 없으면 인자 누락 호출은 컴파일 실패).
+- **S4 설계(문서만)**: §6 전체 다시 씀, §1 P-11~13, §7, §8.3a T4-01~19, §9 S4-1~5, §10(답 표 + 질문 후보 Q-GUIDE-18), §11 BR-BIZ-456~468·BR-BIZ-031·Q-PII-10 표기 계획, §12 #11~13. 코드·대장(S4 행)·DECISIONS·questions·tasks 변경 없음.
+- **Q-GUIDE-17 변경 반영**: Coordinator 전달(커밋 `3cb7237`) — 사유 입력 필수, 감사는 입력 여부(`reason=Y`)만, 형식 오류는 400·MASTER 미호출·감사 없음(목록 형식 오류 감사 없음 관례 BR-BIZ-409와 같음).
+- 편차·남은 확인: POI 정확한 버전은 S4-1에서 확정(이 문서는 후보 계열만), 감사 action 허용 목록이 DB CHECK인지 S4-3 확인(V19는 자식 표만 — 코드 허용 목록으로 보임).
+
+### rev 0.3a 변경 기록 (S4 설계 리뷰 CHANGES_REQUESTED 반영 — 문서만)
+
+| 지적 | 반영 |
+|---|---|
+| MAJOR-B1 FORBIDDEN 행의 `reason=Y`가 거짓 | `reason` = 감사 시점 실제 입력 분류 `Y`(유효)·`N`(없음·null·공백)·`INVALID`(형식 위반)·`-`(해석 실패 본문) — 원문·길이·digest 없음. §6.3 사유·판정 순서 2, §6.4 표, T4-09(사유 없는 VIEWER → `reason=N` 등), T4-11, BR-BIZ-462 |
+| MAJOR-B2 Q-GUIDE-18 사용자 대기 | §6.4 대안 ⓐ 기록 안 함·ⓑ 자식 표 키 최대 1,000·ⓒ 순서 있는 키 SHA-256 + 행 수, 답 전 미구현. §9 S4-3 감사 키 부분·S4 배포 WAITING_DECISION(S4-1·2·4·S4-3 나머지 진행), §6.10, §10 질문 표, T4-11 '답에 따름' |
+| MINOR-B3 최악 크기 | T4-07 최악 직렬화(1,000행 × 최대 길이 4바이트 문자) 측정·기록, 상한 규칙 = ⌈실측 × 1.25 / 64 KiB⌉ × 64 KiB(후보 1 MiB), T4-08 최악 응답 통과·상한 + 1 거부 |
+| MINOR-B4 데이터 최소화 | 내보내기 전용 9키(내부 키·원문·영업 담당자 키 없음), 마스킹 = MASTER(`exportMasked`·`BusinessPiiMask.name`) — BR-BIZ-412와 다른 이유(원문이 필요한 역할이 없는 채널) 기재, ADMIN `BUSINESS_EXPORT` 정확 키·마스크 모양 검사(T4-08), T4-02 MASTER로 이동, BR-BIZ-460 |
+| MINOR-B6 해석 실패 본문 | §6.3 1a: 내보내기 역할 밖 `FORBIDDEN body=MALFORMED;reason=-`, 안 400 감사 없음(목록 `rejectMalformedSearch` 선례), T4-09 |
+| NIT-B7 상한 문구 | 422 본문 `maxRows`·429 본문 `perMinute`, 화면 숫자는 응답 값(T4-18) |
+| NIT-B8 | `revokeObjectURL` 다음 tick |
+| NIT-B9 | 대화상자 '내려받는 시점의 데이터' 안내, T4-05 스냅샷 명시 |
+| NIT-B10 | MASTER endpoint `AdminCallSignature`·16 KiB 상한, T4-06 서명 없음·위조 401·413 |
+| NIT-B11 | MASTER `MAX_LIMIT = 1,000` LIVE Gate 항목(§6.2) |
+| 추가 | 대화상자는 BR-BIZ-448 비고의 APPROVER 영업 담당자 제한('전체'·'내 담당')을 그대로 물려받음(§6.7, T4-18) |
+

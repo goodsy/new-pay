@@ -120,6 +120,19 @@ describe('BusinessesScreen — 목록·검색 (BIZ-4-3, §8.2)', () => {
     expect(leakedCalls(api, BRN)).toEqual([])
   })
 
+  // BIZ-GUIDE-ALIGN-001 T1-08b·T1-14(D-GOV-031 ① — Q-GUIDE-14 대안, BR-BIZ-430): 찾기 칸은 형식만 — 검증번호가 맞지 않는 저장 번호도 조회한다(검증번호 문구 없음).
+  it('T1-08b the number lookup is a find path (format only): a 10-digit number with a wrong check digit is looked up, no check-digit wording', async () => {
+    const stored = '1234567890' // 의도된 Invalid Fixture: 체크섬 규칙 전에 저장된 사업자의 번호
+    const lookup = vi.fn(async () => ({ items: [] }))
+    renderScreen({ searchBusinesses: vi.fn(async () => pageOf([REG])), lookupBusinessByRegistrationNumber: lookup })
+    await screen.findByRole('table', { name: '사업자 목록' })
+    await paste('사업자등록번호', stored)
+    await press(SEARCH)
+    expect(lookup).toHaveBeenCalledWith(stored)
+    expect(await screen.findByText('이 번호로 등록된 사업자가 없습니다.')).toBeInTheDocument()
+    expect(screen.queryByText(/검증번호/)).toBeNull()
+  })
+
   it('429 wording: the shared read window (30/분) for lists and the BRN budget (10/분) for lookups — both marked Demo values', async () => {
     const search = vi.fn(async () => { throw apiError(429, 'RATE_LIMITED') })
     const lookup = vi.fn(async () => { throw apiError(429, 'RATE_LIMITED') })

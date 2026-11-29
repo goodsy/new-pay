@@ -59,9 +59,10 @@ internal class BusinessAudit(transactionManager: PlatformTransactionManager, pri
 
         /**
          * 감사 detail의 번호 표기(§9 — `brn=123*******`, 형식 위반 `brn=INVALID`). 호출자는 **정규화한 값**을 넘긴다(BIZ-GUIDE-ALIGN-001 §3.1).
-         * [checksum] = 이 경로가 검증번호를 적용하는가(제안 BR-BIZ-442 — 생성 true, 번호 조회·가맹점 번호 검색은 Q-GUIDE-14 답 전 false): 적용 경로에서 불일치면 `brn=INVALID`.
+         * [checksum] = 이 경로가 검증번호를 적용하는가(BR-BIZ-442, D-GOV-031 ① — **생성 true**, 찾기 경로(번호 조회·가맹점 번호 검색)는 **false = 형식만**):
+         * 적용 경로에서 불일치면 `brn=INVALID`. 기본값은 두지 않는다 — 모든 호출자가 명시한다(S1 리뷰 NIT-1).
          */
-        fun maskedNumber(number: String?, checksum: Boolean = false): String =
+        fun maskedNumber(number: String?, checksum: Boolean): String =
             if (number != null && REGISTRATION_NUMBER.matches(number) && (!checksum || RegistrationNumberInput.hasValidCheckDigit(number))) {
                 "brn=" + number.take(VISIBLE_DIGITS) + "*".repeat(MASKED_DIGITS)
             } else {

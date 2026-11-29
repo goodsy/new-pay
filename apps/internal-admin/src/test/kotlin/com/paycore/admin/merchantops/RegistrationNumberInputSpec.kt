@@ -54,7 +54,7 @@ class RegistrationNumberInputSpec : BehaviorSpec({
     }
 
     Given("BR-BIZ-442 audit masking — the path says whether the checksum applies") {
-        Then("checksum = true: a mismatching 10-digit number is brn=INVALID; checksum = false (lookups until Q-GUIDE-14): it is masked") {
+        Then("checksum = true (create): a mismatching 10-digit number is brn=INVALID; checksum = false (find paths — D-GOV-031 ① format only): it is masked") {
             BusinessAudit.maskedNumber(TestRegistrationNumbers.LEGACY_CHECKSUM_INVALID, checksum = true) shouldBe "brn=INVALID"
             BusinessAudit.maskedNumber(TestRegistrationNumbers.LEGACY_CHECKSUM_INVALID, checksum = false) shouldBe "brn=123*******"
             BusinessAudit.maskedNumber(TestRegistrationNumbers.VALID_INDIVIDUAL, checksum = true) shouldBe "brn=123*******"

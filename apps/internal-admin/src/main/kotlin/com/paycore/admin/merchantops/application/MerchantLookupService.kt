@@ -88,7 +88,8 @@ class MerchantLookupService(
     private fun searchByRegistrationNumber(viewer: AdminSessionView, criteria: MerchantSearchCriteria, context: AdminRequestContext): MerchantLookupResult {
         val number = criteria.registrationNumber!!
         val numberWellFormed = REGISTRATION_NUMBER.matches(number)
-        val masked = if (numberWellFormed) "brn=" + number.take(VISIBLE_DIGITS) + "*".repeat(MASKED_DIGITS) else INVALID_NUMBER
+        // 찾기 경로는 형식만(D-GOV-031 ①, BR-BIZ-430·442) — 저장된 무효 번호도 검색되고 감사는 마스킹 값이다.
+        val masked = BusinessAudit.maskedNumber(number, checksum = false)
         fun audit(resultCode: String, detail: String = masked, targetRef: String? = null, outcome: () -> MerchantLookupResult) =
             audited(viewer, context, BRN_SEARCHED, resultCode, detail, targetRef, null, outcome).also {
                 log.info("operation=merchant-brn-search result={} audit={}", it.javaClass.simpleName, resultCode)
@@ -231,8 +232,6 @@ class MerchantLookupService(
         val MERCHANT_CODE = RegistrationInputRules.MERCHANT_CODE
         val LIFECYCLES = setOf("ACTIVE", "TERMINATED")
         const val MAX_LIMIT = 50
-        const val VISIBLE_DIGITS = 3
-        const val MASKED_DIGITS = 7
         const val MINUTE_MS = 60_000L
         const val VIEWED = "MERCHANT_VIEWED"
         const val BRN_SEARCHED = "MERCHANT_BRN_SEARCHED"
