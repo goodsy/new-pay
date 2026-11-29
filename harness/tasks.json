@@ -1186,6 +1186,39 @@
       ],
       "nextResumeAction": "B4 Demo 전면 정지 배포(V28~V30) → 사용자 화면 확인 → 공유 FULL → DONE",
       "detail": null
+    },
+    {
+      "id": "BIZ-GUIDE-ALIGN-001",
+      "title": "사업자 관리 지침서 대조 반영 — 번호 정규화·체크섬·목록 정렬/검색·마스킹 엑셀·등록 화면 보완 (D-GOV-030)",
+      "status": "TODO",
+      "phase": "SPEC",
+      "owner": null,
+      "dependsOn": [
+        "ADMIN-BIZ-UI-FB-001"
+      ],
+      "spec": "docs/repository/BIZ-GUIDE-ALIGN-001-*.md (작성 예정)",
+      "allowedWritePaths": [
+        "apps/internal-admin/**",
+        "apps/master-api/**",
+        "docs/repository/ADMIN-BIZ-UI-FB-001-*.md",
+        "docs/rules/BIZ.md",
+        "docs/repository/PII-MASKING-POLICY.md",
+        "docs/repository/BUSINESS-PROFILE-001*.md",
+        "harness/tasks.json",
+        "docs/repository/ADMIN-DS-001-DESIGN-SYSTEM.md",
+        "apps/internal-admin/src/main/resources/db/migration/**",
+        "apps/master-api/src/main/resources/db/migration/**",
+        "docs/DECISIONS.md"
+      ],
+      "maxRepairAttempts": 3,
+      "lastGate": null,
+      "openItems": [
+        "엑셀 세부(건수 상한·열·파일 형식) 작업 시작 시 질문 ≤3",
+        "Q-GUIDE-8 문서 체계 분석안 제출 후 사용자 결정",
+        "체크섬 도입 시 Demo 시드·테스트 번호 교체 범위 조사"
+      ],
+      "nextResumeAction": "ADMIN-BIZ-UI-FB-001 DONE 후 명세 초안 → 리뷰 → TDD 배치(정규화·체크섬 / 목록 정렬·검색 / 등록 화면 / 엑셀)",
+      "detail": "D-GOV-030 ⑦⑨⑩⑫⑬. 유지 항목(①~⑥·⑪)은 코드 변경 없음."
     }
   ]
 }
