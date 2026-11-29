@@ -6728,6 +6728,54 @@
       "humanAnswer": "사업자측 1 + 내부 2 (권장)",
       "humanEvidence": "AskUserQuestion 답 (2026-11-29)",
       "appliedSpec": "D-GOV-028"
+    },
+    {
+      "id": "Q-UIFB-3",
+      "status": "ANSWERED",
+      "question": "사업자 목록 조회 감사에 상호 접두 조건을 어떻게 남기나",
+      "recommended": "조건 유무·글자 수만",
+      "alternative": "HMAC 요약값 / 원문(C-13·BR-BIZ-043 변경)",
+      "impact": "감사 detail 개인정보·조사 가능 범위",
+      "dependentTasks": [
+        "ADMIN-BIZ-UI-FB-001"
+      ],
+      "askedAt": "2026-11-29",
+      "origin": "docs/repository/ADMIN-BIZ-UI-FB-001-B3-B4-LIST-PII-AND-CONTACTS.md rev 0.1 §10",
+      "humanAnswer": "유무·글자 수만 (권장)",
+      "humanEvidence": "AskUserQuestion 답 (2026-11-29)",
+      "appliedSpec": "D-GOV-029"
+    },
+    {
+      "id": "Q-UIFB-4",
+      "status": "ANSWERED",
+      "question": "영업 담당자가 등록 완료의 필수 항목인가",
+      "recommended": "선택(미지정 허용)",
+      "alternative": "새 등록 완료부터 필수(기존 REGISTERED 경과 규정) / 모든 REGISTERED 필수",
+      "impact": "등록 완료 관문(BR-BIZ-010·022)",
+      "dependentTasks": [
+        "ADMIN-BIZ-UI-FB-001"
+      ],
+      "askedAt": "2026-11-29",
+      "origin": "같은 명세 §10",
+      "humanAnswer": "새 등록부터 필수 — 이후 등록 완료하는 사업자는 영업 담당자 필수, 이미 REGISTERED인 사업자는 미지정 허용(경과 규정)",
+      "humanEvidence": "AskUserQuestion 답 (2026-11-29, 권장안과 다름)",
+      "appliedSpec": "D-GOV-029"
+    },
+    {
+      "id": "Q-UIFB-5",
+      "status": "ANSWERED",
+      "question": "목록 조회 감사에 그 조회가 반환한(대표자 원문이 노출된) 사업자 키 목록도 남기나",
+      "recommended": "반환 사업자 내부 키(최대 50) 기록 — 원문 PII 없음, 노출 추적 가능",
+      "alternative": "조건·건수만(노출 대상 추적 불가)",
+      "impact": "감사 저장 구조(500자 detail 초과 — 별도 열·표 필요), D-GOV-028 '조건·건수'보다 넓은 범위",
+      "dependentTasks": [
+        "ADMIN-BIZ-UI-FB-001"
+      ],
+      "askedAt": "2026-11-29",
+      "origin": "명세 rev 0.1 리뷰 MAJOR-3",
+      "humanAnswer": "반환 사업자 키 기록 (권장)",
+      "humanEvidence": "AskUserQuestion 답 (2026-11-29)",
+      "appliedSpec": "D-GOV-029"
     }
   ]
 }
