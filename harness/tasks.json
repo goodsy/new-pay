@@ -1007,7 +1007,7 @@
       "id": "MCODE-SNAPSHOT-GUARD-001",
       "title": "PAYMENT 가맹점 코드 불변 방어 — 코드 변경 Snapshot 차단·기존 코드 유지·Hold(D-GOV-019 ③)",
       "status": "IN_PROGRESS",
-      "phase": "SPEC",
+      "phase": "VERIFY",
       "owner": "Coordinator",
       "dependsOn": [
         "GOV-MCODE-001"
@@ -1023,12 +1023,24 @@
         "apps/master-api/src/test/**(T-27 MASTER parser 호환 시험만)"
       ],
       "maxRepairAttempts": 3,
-      "lastGate": null,
+      "lastGate": {
+        "type": "SCOPED",
+        "verdict": "PASS",
+        "at": "2026-11-29T07:54:16Z",
+        "evidence": "build/harness-evidence/MCODE-SNAPSHOT-GUARD-001-2026-11-29T074826Z.json",
+        "codeFingerprint": "sha256:2050cb18d81e5b17a378c758b695c28541574f93a16764d6d1643894b318281b",
+        "tests": {
+          "master-api": 1239,
+          "payment-api": 2154,
+          "failures": 0
+        }
+      },
       "openItems": [
         "명세 rev 0.2(리뷰 반영). Q-MSG-1~3 아침 질문 — Q-MSG-3 답 전 G-4·G-6 분기와 V37 최종 값 목록 대기라 구현 착수 보류(migration 두 번 방지)",
-        "[2026-11-29] Q-MSG-1~3 답(모두 권장) → D-GOV-027. 다음: rev 0.3(답 반영·재리뷰 m-1·m-2, BR-PAY-138~140 확정 사용자, BR-PAY-139 문구 확정, V37 값에 LEASE_EXTENDED_CODE_HELD 포함) → 리뷰 → TDD S-1~S-5"
+        "[2026-11-29] Q-MSG-1~3 답(모두 권장) → D-GOV-027. 다음: rev 0.3(답 반영·재리뷰 m-1·m-2, BR-PAY-138~140 확정 사용자, BR-PAY-139 문구 확정, V37 값에 LEASE_EXTENDED_CODE_HELD 포함) → 리뷰 → TDD S-1~S-5",
+        "[2026-11-29 커밋 811aacd] 명세 rev 0.3c(+§15·§15.1), 리뷰 CHANGES_REQUESTED(MINOR 3, 시험만) → 보강 → 재리뷰 APPROVED, SCOPED PASS. 후속(하지 않음): NIT-1 근거 행 없는 head의 G-4 INFO 로그 kind 차이, NIT-3 불변식 위반 지표 없는 5xx, 재리뷰 NIT-A 취소 ArchUnit 직접 의존만 검사(간접 의존 한계), NIT-B OperatorCancelMalformedAuditService 대상 제외 주석. Demo 미배포 — 다음 공유 FULL PASS 후 DONE·Demo(PAYMENT V37 migration)"
       ],
-      "nextResumeAction": "rev 0.3 명세 → 리뷰 → TDD S-1~S-5 → SCOPED·FULL → Demo",
+      "nextResumeAction": "공유 FULL PASS → DONE → Demo payment-api 배포(V37) 후 HTTP 확인",
       "detail": null
     },
     {
@@ -1115,6 +1127,36 @@
         "출처: Q-MSG-2 — 승인 뒤 잘못 들어간 배정 seq를 무효 표시하고 원래 코드를 현재 코드로 되살림, 정정 발행 revision+1, BR-BIZ-068 예외 범위 명시"
       ],
       "nextResumeAction": "MASTER 배정 이력·BR-BIZ-068 조사 → 정정 명세 → 리뷰 → 사용자 확인",
+      "detail": null
+    },
+    {
+      "id": "ADMIN-BIZ-UI-FB-001",
+      "title": "사업자 조회·상세·승인 화면 Demo 검토 의견 반영(2026-11-29 사용자 13건)",
+      "status": "IN_PROGRESS",
+      "phase": "SPEC",
+      "owner": "Coordinator",
+      "dependsOn": [
+        "BIZ-CRIT-APPROVAL-001"
+      ],
+      "spec": "사용자 Demo 검토 의견(2026-11-29), D-GOV-028",
+      "allowedWritePaths": [
+        "apps/internal-admin/**",
+        "apps/master-api/**",
+        "docs/repository/ADMIN-BIZ-UI-FB-001-*.md",
+        "docs/rules/BIZ.md",
+        "docs/repository/PII-MASKING-POLICY.md",
+        "docs/repository/BUSINESS-PROFILE-001*.md",
+        "harness/tasks.json"
+      ],
+      "maxRepairAttempts": 3,
+      "lastGate": null,
+      "openItems": [
+        "B1 화면만(Coordinator 결정, 가역): 조회 조건 너비 fw 단계, 필수 표기(항상 필수 * / '등록 완료 시 필수'), 업태·종목 1칸(저장 구조 유지·기존 다건은 첫 값 + 안내), 상단 등록 상태 + 계약 상태, 상단 '목록으로' 항상·스크롤 복원·저장 뒤 목록 갱신(URL 규칙 D-ADMIN-UI-004 ③ 유지), 항목 수정 시 그 항목 오류 지움, 승인 목록 kind 코드 줄 삭제, 승인 화면 EXECUTED '승인 완료'(감사 화면 '실행됨' 유지), 승인 상세 항목·전·후 표 + 중요 강조(값 마스킹 BR-BIZ-043 유지), 본인 요청·본인 대상 요청 승인 버튼 숨김",
+        "B2 목록 API: '최초 저장일'(D-GOV-008 ②) 열, 계약 상태 열(계약 상태, 계약 전이면 접수 진행 상태)",
+        "B3 D-GOV-028 ①: 목록 대표자 원문(OPERATOR·APPROVER) + 목록 조회 감사(조회자·조건·건수), 정책 문서 갱신",
+        "B4 D-GOV-028 ②: 사업자 담당자(사업자 측 1명, 용어 변경), 내부 등록 담당자(등록 운영자 자동)·영업 담당자(활성 OPERATOR 1명) — 명세·리뷰 필요(기존 1~5 데이터 이전 규칙 포함)"
+      ],
+      "nextResumeAction": "B1 화면 구현 → vitest·SCOPED → Demo → B2 → B3·B4 명세",
       "detail": null
     }
   ]
