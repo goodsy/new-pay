@@ -20,7 +20,7 @@ import { EnrollmentScreen } from './screens/EnrollmentScreen'
 import { HomeScreen } from './screens/HomeScreen'
 import { LoginScreen } from './screens/LoginScreen'
 import { BusinessProfileFormScreen } from './screens/BusinessProfileFormScreen'
-import { BusinessesScreen, openBusinessIn, showBusinessListIn } from './screens/BusinessesScreen'
+import { BusinessesScreen, markBusinessListStale, openBusinessIn, showBusinessListIn } from './screens/BusinessesScreen'
 import { MerchantRegistrationScreen, registrationHandoffState, startWithBusiness } from './screens/MerchantRegistrationScreen'
 import { MerchantsScreen, showMerchantListIn } from './screens/MerchantsScreen'
 import { PaymentOpsScreen } from './screens/PaymentOpsScreen'
@@ -315,7 +315,7 @@ export function App({ api: injected }: { api?: AdminApi } = {}) {
             )}
             {page === 'businessRegistration' && (
               // BUSINESS-PROFILE-001 BIZ-4(C-27): 옛 번호·상호 두 칸 화면을 새 등록 폼으로 교체. 성공하면 사업자 조회 상세로(다시 읽기 — C-18).
-              <BusinessProfileFormScreen api={api} mode={{ kind: 'create' }} memory={businessMemory} workspace onSaved={openBusiness} onOpenBusiness={openBusiness} onBack={() => backToList('businesses')} onSessionEnded={sessionEnded} />
+              <BusinessProfileFormScreen api={api} mode={{ kind: 'create' }} memory={businessMemory} workspace onSaved={(businessId) => { markBusinessListStale(businessesMemory); openBusiness(businessId) } /* ADMIN-BIZ-UI-FB-001 리뷰 m-3: 등록 뒤 목록으로 오면 다시 읽는다 */} onOpenBusiness={openBusiness} onBack={() => backToList('businesses')} onSessionEnded={sessionEnded} />
             )}
             {page === 'merchantRegistration' && (
               <MerchantRegistrationScreen

@@ -2,9 +2,10 @@ import { useEffect, useId, useState } from 'react'
 import type { AdminApi, ApprovalView, BusinessApprovalChange, BusinessProposalOriginal } from '../api/adminApi'
 import { SESSION_ENDING, type ConsoleErrorCode } from '../errors/errorCodes'
 import { codeOf, ERROR_MESSAGES } from '../errors/messages'
-import { changeText, formatCorporateNumber, formatPhone, REPRESENTATIVE_TYPE_LABELS } from '../lib/businessProfile'
+import { changeCells, formatCorporateNumber, formatPhone, REPRESENTATIVE_TYPE_LABELS } from '../lib/businessProfile'
 import { displayRegistrationNumber } from '../lib/registrationNumber'
 import type { ScreenMemory } from '../lib/screenMemory'
+import { toneTagClass } from '../lib/statusTone'
 import { sendUnknownLocked, submissionStatusOf } from '../lib/useUnknownLockedSubmission'
 import { Field } from './DataBits'
 import { ErrorNotice, WarningNote } from './Notice'
@@ -157,9 +158,31 @@ export function BusinessCriticalChangeApprovalDetail({ api, item, viewer, onSess
         <div role="note" aria-label="정정 경고"><WarningNote>사업체 구분·법인등록번호 정정입니다. 이 사업자에 사업자 계약·가맹점 이력이 생기면 실행되지 않습니다.</WarningNote></div>
       )}
       {summary ? (
-        <ul aria-label="변경 항목" className="m-0 flex flex-col gap-0.5 pl-4">
-          {summary.changes.map((c, i) => <li key={i}>{`${changeText(c)} (${important.has(c.field) ? '중요' : '일반'})`}</li>)}
-        </ul>
+        // ADMIN-BIZ-UI-FB-001 ⑨(사용자 Demo 검토 2026-11-29): 표 '항목 | 변경 전 | 변경 후' — 서버 중요 분류(importantFields)는 '중요' 배지 + 먼저(같은 분류 안 순서는 서버 순서).
+        // 값은 서버 마스킹 값 그대로(BR-BIZ-043), 목록 항목은 종료 행 = 변경 전·추가 행 = 변경 후.
+        <div className="tablewrap">
+          <table aria-label="변경 항목">
+            <thead>
+              <tr><th>항목</th><th>변경 전</th><th>변경 후</th></tr>
+            </thead>
+            <tbody>
+              {[...summary.changes.filter((c) => important.has(c.field)), ...summary.changes.filter((c) => !important.has(c.field))].map((c, i) => {
+                const cells = changeCells(c)
+                const isImportant = important.has(c.field)
+                return (
+                  <tr key={i}>
+                    <td className="whitespace-normal">
+                      {isImportant ? <strong>{cells.label}</strong> : cells.label}
+                      {isImportant && <> <span className={toneTagClass('destructive')}>중요</span></>}
+                    </td>
+                    <td className="whitespace-normal break-all">{cells.before}</td>
+                    <td className="whitespace-normal break-all">{cells.after}</td>
+                  </tr>
+                )
+              })}
+            </tbody>
+          </table>
+        </div>
       ) : summaryFailed && snapshot ? (
         <>
           <ul aria-label="변경 항목" className="m-0 flex flex-col gap-0.5 pl-4">

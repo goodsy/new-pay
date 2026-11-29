@@ -73,8 +73,8 @@ async function fillRegisteredIndividual() {
   await user.click(screen.getByRole('radio', { name: '개인' }))
   await paste('상호', '데모 사업자')
   await paste('개업일', '2026-01-01')
-  await paste('업태 1', '도소매')
-  await paste('종목 1', '전자상거래')
+  await paste('업태', '도소매')
+  await paste('종목', '전자상거래')
   await paste('사업장 우편번호', '04524')
   await paste('사업장 기본주소', '서울특별시 중구 세종대로 110')
   await paste('대표자 1 이름', '홍길동')
@@ -269,7 +269,7 @@ describe('BusinessProfileFormScreen — 등록(생성) 모드 (BIZ-4-2, §8.3)',
     await press('등록 완료')
     expect(await screen.findByRole('alert')).toHaveTextContent('입력을 확인하세요')
     expect(field('등록 담당자 1 이메일')).toHaveAccessibleDescription('이메일 형식(예: name@example.com)이 아닙니다.')
-    expect(field('종목 1')).toHaveAccessibleDescription('같은 이름이 이미 있습니다.')
+    expect(field('종목')).toHaveAccessibleDescription('같은 이름이 이미 있습니다.')
     expect(field('대표자 1 유형')).toHaveAccessibleDescription('필수 입력입니다.')
     expect(field('사업장 우편번호')).toHaveAccessibleDescription('우편번호는 숫자 5자리입니다.')
     expect(region('사업 내용')).toHaveTextContent('개수 상한을 넘었습니다')
@@ -390,7 +390,9 @@ describe('BusinessProfileFormScreen — 수정·등록 완료 모드 (BIZ-4-2, �
     expect(field('사유 및 비고')).toBeInTheDocument()
   })
 
-  it('r-6: DRAFT 0 → 1 first representative and a 업태 order change need no reason', async () => {
+  // 기대값 변경(ADMIN-BIZ-UI-FB-001 ③ — 사용자 Demo 검토 2026-11-29 "업태·종목 한 칸"): 화면에서 업태 순서를 바꿀 수 없다(첫 값만 칸) — 업태 첫 값 변경(일반 변경)이 사유 없이 되는지로 본다.
+  // 업태·종목이 일반정보인 규칙(importantChange)은 그대로 — 순수 시험(lib/businessProfile.test.ts '업태 이름 변경(일반)')과 이 화면 단언.
+  it('r-6: DRAFT 0 → 1 first representative and a 업태 change need no reason', async () => {
     const first = renderEdit(draftMinimalDetail())
     await paste('대표자 1 이름', '홍길동')
     expect(screen.queryByLabelText('사유 및 비고')).toBeNull()
@@ -398,8 +400,7 @@ describe('BusinessProfileFormScreen — 수정·등록 완료 모드 (BIZ-4-2, �
 
     const detail = individualRegisteredDetail()
     renderEdit({ ...detail, categories: [{ categoryType: 'BUSINESS_TYPE', name: '도소매' }, { categoryType: 'BUSINESS_TYPE', name: '서비스' }, { categoryType: 'BUSINESS_ITEM', name: '전자상거래' }] })
-    await replace('업태 1', '서비스')
-    await replace('업태 2', '도소매')
+    await replace('업태', '제조')
     expect(screen.queryByLabelText('사유 및 비고')).toBeNull()
   })
 
@@ -438,8 +439,8 @@ describe('BusinessProfileFormScreen — 수정·등록 완료 모드 (BIZ-4-2, �
 
     await user.click(screen.getByRole('radio', { name: '개인' }))
     await paste('개업일', '2026-01-01')
-    await paste('업태 1', '도소매')
-    await paste('종목 1', '전자상거래')
+    await paste('업태', '도소매')
+    await paste('종목', '전자상거래')
     await paste('사업장 우편번호', '04524')
     await paste('사업장 기본주소', '서울특별시 중구 세종대로 110')
     await paste('대표자 1 이름', '홍길동')

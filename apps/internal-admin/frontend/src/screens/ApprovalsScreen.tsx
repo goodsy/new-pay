@@ -11,7 +11,7 @@ import { codeOf, ERROR_MESSAGES } from '../errors/messages'
 import { Field } from '../components/DataBits'
 import { ErrorNotice } from '../components/Notice'
 import { Input } from '../components/ui/input'
-import { labelOf } from '../lib/labels'
+import { approvalStatusLabel, labelOf } from '../lib/labels'
 import { MERCHANT_LABELS_UNAVAILABLE } from '../lib/merchantLabel'
 import { anyLabelUnavailable, merchantTargetLabel, merchantTargetText } from '../lib/merchantTarget'
 import { useMerchantTargetLabels } from '../lib/useMerchantTargetLabels'
@@ -34,8 +34,26 @@ interface Props {
   memory?: ScreenMemory
 }
 
-function Row({ item, target, canDecide, mine, registrant, selected, stepUpWaived = false, onApprove, onReject, onWithdraw, onDetail, onOpenApproveDialog }: {
+/**
+ * ADMIN-BIZ-UI-FB-001 ⑩(사용자 Demo 검토 2026-11-29 — 표시만): 승인자 본인이 만든 요청이거나 본인 계정이 대상인 요청(계정 대상 종류 — 역할 부여 등)에는 승인·거절을 그리지 않고 안내만.
+ * 판정 권위는 서버(SELF_APPROVAL 등 — 그대로). 목록 응답의 requestedBy·targetActorId(계정 키 — 비교에만, 화면에 그리지 않는다)로 본다.
+ */
+export type SelfKind = 'requested' | 'target' | null
+export function selfKindOf(item: ApprovalView, viewerActorId: string | undefined): SelfKind {
+  if (viewerActorId === undefined) return null
+  if (item.requestedBy === viewerActorId) return 'requested'
+  const accountTarget = item.targetKind === undefined || item.targetKind === 'ADMIN_ACCOUNT'
+  return accountTarget && item.targetActorId === viewerActorId ? 'target' : null
+}
+const SELF_NOTES: Readonly<Record<Exclude<SelfKind, null>, string>> = {
+  requested: '본인 요청 — 다른 승인자가 처리합니다',
+  target: '본인 대상 요청 — 다른 승인자가 처리합니다',
+}
+
+function Row({ item, target, canDecide: mayDecide, mine, registrant, self = null, selected, stepUpWaived = false, onApprove, onReject, onWithdraw, onDetail, onOpenApproveDialog }: {
   item: ApprovalView
+  /** 조회자 본인 요청·본인 대상(표시만 — [selfKindOf]). 있으면 승인·거절 대신 안내. */
+  self?: SelfKind
   /** 대상 표시 텍스트(MERCHANT-CODE-001 §5.6.2 — 가맹점 = "<상호> · <코드>"/"가맹점 정보 없음"/"—", 내부 키 없음). */
   target: string
   canDecide: boolean
@@ -54,6 +72,7 @@ function Row({ item, target, canDecide, mine, registrant, selected, stepUpWaived
   onOpenApproveDialog?: (item: ApprovalView) => void
 }) {
   const [totp, setTotp] = useState('')
+  const canDecide = mayDecide && self === null
   const valid = stepUpWaived || TOTP.test(totp)
   const decide = async (action: (id: string, totp: string) => Promise<void>) => {
     const code = stepUpWaived ? '' : totp
@@ -64,22 +83,24 @@ function Row({ item, target, canDecide, mine, registrant, selected, stepUpWaived
   // 인증 코드 입력은 도움말 aria-describedby 연결을 지키려고 기존 Field·Input 그대로(거래 조회·재매입 요청 양식 선례). 표시·차단 조건(canDecide·registrant·mine·targetKind)은 그대로.
   return (
     // reviewFix1 NIT-1: 상세를 연 행은 기존 tr.selected(거래 조회와 같음). 초점 이동은 변경 전 코드에도 없어 그대로 둔다.
-    <tr aria-label={`${item.kind} ${target} ${item.status}`} className={selected ? 'selected' : undefined}>
-      {/* Coordinator 캡처(1101·1024px — 표가 감싸는 칸보다 44~60px 넓어 작업 열이 가려짐): 긴 종류 code는 칸 안에서 줄을 바꾼다(기존 utility만). */}
+    // ADMIN-BIZ-UI-FB-001 ⑦: 행 이름·종류 칸은 이름표만(원래 kind code 줄·행 이름의 code 없음). 상태는 승인 화면 이름표([approvalStatusLabel] — ⑧).
+    <tr aria-label={`${labelOf(item.kind)} ${target} ${approvalStatusLabel(item.status)}`} className={selected ? 'selected' : undefined}>
       <td className="whitespace-normal">
         <strong>{labelOf(item.kind)}</strong>
-        <small className="break-all">{item.kind}</small>
       </td>
       <td>
         {item.grantedRole ? <span className="tag" title={item.grantedRole}>{labelOf(item.grantedRole)}</span> : <span className="font-mono">{item.causeApprovalId ?? ''}</span>}
       </td>
       <td className="font-mono">{target}</td>
       <td>{item.requestedByDisplayName}</td>
-      <td><span className={tagClass(item.status)} title={item.status}>{labelOf(item.status)}</span></td>
+      <td><span className={tagClass(item.status)} title={item.status}>{approvalStatusLabel(item.status)}</span></td>
       <td>
         {/* reviewFix1 MINOR-2(1101px 캡처 — 인증 코드 칸·도움말이 표 오른쪽 끝 밖으로 잘림): 결정 칸을 세로로 쌓는다 — 인증 코드 칸(기존 w-44, 도움말은 표의 nowrap 대신 줄바꿈) 위,
             버튼 줄(승인·거절·철회·상세 — 기존 DOM 순서 그대로) 아래. 새 크기 값 없음. */}
         <div className="flex flex-col items-start gap-2">
+          {mayDecide && self !== null && item.status === 'PENDING' && (
+            <span className="subtle whitespace-normal text-xs" role="note" aria-label="본인 관련 요청">{SELF_NOTES[self]}</span>
+          )}
           {canDecide && item.status === 'PENDING' && stepUpWaived && (
             <span className="subtle whitespace-normal text-xs" role="note" aria-label="재인증 생략">데모: 재인증 생략</span>
           )}
@@ -241,6 +262,7 @@ export function ApprovalsScreen({ api, view, canDecide, viewer, onSessionEnded, 
                 target={merchantTargetText(item, labels)}
                 canDecide={canDecide && view === 'pending'}
                 registrant={isRegistrant(item, viewer?.actorId)}
+                self={selfKindOf(item, viewer?.actorId)}
                 stepUpWaived={viewer?.demoQuickLogin === true}
                 selected={detail?.approvalId === item.approvalId}
                 mine={view === 'mine'}

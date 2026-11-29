@@ -20,7 +20,7 @@ describe('ApprovalsScreen — demo quick login step-up waiver', () => {
       reject: vi.fn(async () => ({ status: 'REJECTED' })),
     })
     render(<ApprovalsScreen api={api} view="pending" canDecide viewer={{ actorId: 'adm_A', roles: ['APPROVER'], demoQuickLogin: true }} />)
-    const rows = await screen.findAllByRole('row', { name: /ROLE_GRANT/ })
+    const rows = await screen.findAllByRole('row', { name: /역할 부여/ })
     const row = rows[0]!
     expect(within(row).getByRole('note', { name: '재인증 생략' })).toHaveTextContent('데모: 재인증 생략')
     expect(within(row).queryByLabelText('인증 코드(6자리)')).toBeNull()
@@ -28,7 +28,7 @@ describe('ApprovalsScreen — demo quick login step-up waiver', () => {
     expect(approve).toBeEnabled()
     await userEvent.click(approve)
     expect(api.approve).toHaveBeenCalledWith('apr_1', '')
-    const second = (await screen.findAllByRole('row', { name: /ROLE_GRANT/ }))[1]!
+    const second = (await screen.findAllByRole('row', { name: /역할 부여/ }))[1]!
     await userEvent.click(within(second).getByRole('button', { name: '거절' }))
     expect(api.reject).toHaveBeenCalledWith('apr_2', '')
   })
@@ -37,7 +37,7 @@ describe('ApprovalsScreen — demo quick login step-up waiver', () => {
     for (const viewer of [{ actorId: 'adm_A', roles: ['APPROVER'] }, { actorId: 'adm_A', roles: ['APPROVER'], demoQuickLogin: false }]) {
       const api = fakeApi({ approvals: vi.fn(async () => ({ approvals: [pending] })) })
       const { unmount } = render(<ApprovalsScreen api={api} view="pending" canDecide viewer={viewer} />)
-      const row = await screen.findByRole('row', { name: /ROLE_GRANT/ })
+      const row = await screen.findByRole('row', { name: /역할 부여/ })
       expect(within(row).getByLabelText('인증 코드(6자리)')).toBeInTheDocument()
       expect(within(row).queryByRole('note', { name: '재인증 생략' })).toBeNull()
       expect(within(row).getByRole('button', { name: '승인' })).toBeDisabled()

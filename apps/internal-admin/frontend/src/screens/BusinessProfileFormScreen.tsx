@@ -11,14 +11,14 @@ import { BackToListButton, MapNote } from '../components/MapNote'
 import { RegistrationNumberInput } from '../components/RegistrationNumberInput'
 import { REJECTION_MESSAGES } from '../components/RegistrationStep'
 import { ActionButton } from '../components/ActionButton'
-import { FormRow, type FieldWidth } from '../components/FormRow'
+import { FormRow, RequiredLegend, type FieldWidth, type RequiredMark } from '../components/FormRow'
 import { Input } from '../components/ui/input'
 import { NativeSelect } from '../components/ui/native-select'
 import { Textarea } from '../components/ui/textarea'
 import { SESSION_ENDING, type ConsoleErrorCode } from '../errors/errorCodes'
 import { codeOf, ERROR_MESSAGES } from '../errors/messages'
 import {
-  BRN_RATE_LIMITED, changeModeOf, COMMAND_RATE_LIMITED, compactForm, contentOf, contentOfDetail, EMPTY_FORM, evidenceError, fieldErrorMap, fieldErrorMessage, formatCorporateNumber,
+  BRN_RATE_LIMITED, changeModeOf, COMMAND_RATE_LIMITED, compactForm, contentOf, contentOfDetail, EMPTY_FORM, errorsAfterEdit, evidenceError, fieldErrorMap, fieldErrorMessage, formatCorporateNumber,
   formatPhone, formOf, importantChange, REGISTRATION_STATUS_LABELS, REPRESENTATIVE_TYPE_LABELS, reasonError, subjectCorrectionChange, validateForm, withInputRows, type AddressForm,
   type BusinessForm,
 } from '../lib/businessProfile'
@@ -146,7 +146,6 @@ const REQUESTED_NOTICE = '승인 요청을 보냈습니다. 다른 승인자가 
 const EVIDENCE_HINT = '증빙을 찾을 수 있는 참조(예: BIZ-DOC/2026-0001#p1). 원문은 승인자·요청자만 볼 수 있고 열람은 감사 기록에 남습니다. 개인정보·카드번호를 적지 마세요.'
 
 const MAX_REPRESENTATIVES = 5
-const MAX_CATEGORIES_PER_TYPE = 10
 const MAX_CONTACTS = 5
 
 const DRAFT_HINT = '사업자등록번호는 저장 후 변경할 수 없습니다. 저장 전에 번호를 확인하세요.'
@@ -215,7 +214,25 @@ export function BusinessProfileFormScreen({
     (k === 'registration.corporateRegistrationNumber' && form.businessType !== 'CORPORATION') || (k === 'reason' && !showReason && !showOptionalReason) ||
     (k === 'evidenceRef' && !showEvidence && !showOptionalEvidence))
   const err = (fieldKey: string) => (errors[fieldKey] ? fieldErrorMessage(fieldKey, errors[fieldKey]!) : undefined)
-  const update = (patch: Partial<BusinessForm>) => setForm({ ...form, ...patch })
+  /**
+   * ADMIN-BIZ-UI-FB-001 ⑥(사용자 Demo 검토 2026-11-29): 칸을 고치면 그 칸 오류(목록 행이면 그 목록 오류도)를 바로 지우고, 칸 오류가 하나도 남지 않으면 요약 오류도 지운다
+   * (입력 검사 결과 'invalid' 또는 서버 400 INVALID_INPUT 요약만 — 거절·결과 불명 안내는 그대로). 다음 저장 때 화면 검사가 다시 정한다.
+   */
+  const dropErrors = (kept: Readonly<Record<string, string>>) => {
+    if (Object.keys(kept).length === Object.keys(errors).length) return
+    setErrors(kept)
+    if (Object.keys(kept).length === 0 && (status.kind === 'invalid' || (status.kind === 'failed' && status.code === 'INVALID_INPUT'))) setStatus(IDLE)
+  }
+  const dropError = (key: string) => {
+    if (!(key in errors)) return
+    const { [key]: _dropped, ...kept } = errors
+    dropErrors(kept)
+  }
+  const update = (patch: Partial<BusinessForm>) => {
+    const next = { ...form, ...patch }
+    setForm(next)
+    if (Object.keys(errors).length > 0) dropErrors(errorsAfterEdit(errors, form, next))
+  }
 
   const clearAll = () => {
     for (const name of ['form', 'reason', 'reasonForced', 'evidence', 'requested', 'retryConflict', 'errors', 'cmd.status', 'cmd.pending']) memory.remove(key(name))
@@ -383,16 +400,17 @@ export function BusinessProfileFormScreen({
   const numberError = numberFormatError ? '사업자등록번호는 숫자 10자리입니다.' : err('registrationNumber')
 
   // ── 목록 행 갱신 ──
-  const setRow = <K extends 'businessTypes' | 'businessItems'>(list: K, index: number, value: string) => update({ [list]: form[list].map((v, i) => (i === index ? value : v)) } as Partial<BusinessForm>)
+  const setRow = <K extends 'businessTypes' | 'businessItems'>(list: K, index: number, value: string) =>
+    update({ [list]: form[list].length === 0 ? [value] : form[list].map((v, i) => (i === index ? value : v)) } as Partial<BusinessForm>)
   const addressFields = (prefix: 'registeredAddress' | 'actualAddress', label: string) => {
     const address = form[prefix]
     const set = (patch: Partial<AddressForm>) => update({ [prefix]: { ...address, ...patch } } as Partial<BusinessForm>)
     return (
       <>
-        <Row width="xs" label={`${label} 우편번호`} error={err(`${prefix}.postalCode`)}>
+        <Row width="xs" label={`${label} 우편번호`} required={prefix === 'registeredAddress' ? 'registration' : undefined} error={err(`${prefix}.postalCode`)}>
           {(describedBy, id) => <Input id={id} value={address.postalCode} inputMode="numeric" autoComplete="off" onChange={(e) => set({ postalCode: e.target.value })} aria-describedby={describedBy} aria-invalid={!!err(`${prefix}.postalCode`) || undefined} />}
         </Row>
-        <Row width="full" label={`${label} 기본주소`} error={err(`${prefix}.baseAddress`)}>
+        <Row width="full" label={`${label} 기본주소`} required={prefix === 'registeredAddress' ? 'registration' : undefined} error={err(`${prefix}.baseAddress`)}>
           {(describedBy, id) => <Input id={id} value={address.baseAddress} autoComplete="off" onChange={(e) => set({ baseAddress: e.target.value })} aria-describedby={describedBy} aria-invalid={!!err(`${prefix}.baseAddress`) || undefined} />}
         </Row>
         <Row width="full" label={`${label} 상세주소(선택)`} error={err(`${prefix}.detailAddress`)}>
@@ -402,33 +420,35 @@ export function BusinessProfileFormScreen({
     )
   }
 
-  // 사용자 피드백 1(WS8 등록 탭): 업태·종목 한 줄 = 폼 줄(이름 왼쪽 · 입력 md 폭 · 같은 줄 입력 높이의 짧은 '삭제' — 접근 가능한 이름은 '업태 n 삭제' 그대로, 보이는 글자는 이름에 포함),
-  // '추가'는 줄들 아래 입력 열에 맞춘 작은 보조 버튼(h-8). 최대 개수·비활성 조건 그대로.
-  // LAYOUT-ROLLOUT B5(사용자 결정 2026-11-19 — 모든 입력 화면 폼 줄): 수정 폼(workspace 없음)도 같은 줄 구성. 버튼 모양만 [workspace]를 따른다(.btn ↔ 기존 shadcn Button).
+  // LAYOUT-ROLLOUT B5(사용자 결정 2026-11-19 — 모든 입력 화면 폼 줄): 대표자·담당자 줄 끝 짧은 '삭제'(접근 가능한 이름 '대표자 n 삭제' 그대로), '추가'는 입력 열 보조 버튼(h-8).
+  // 버튼 모양만 [workspace]를 따른다(.btn ↔ 기존 shadcn Button). 최대 개수·비활성 조건 그대로.
   const removeButton = (name: string, onClick: () => void) => (
     <ActionButton workspace={workspace} type="button" variant="outline" aria-label={name} className="h-9 py-0" onClick={onClick}>삭제</ActionButton>
   )
   const addButton = (label: string, disabled: boolean, onClick: () => void) => (
     <ActionButton workspace={workspace} type="button" variant="outline" size="sm" className="h-8 py-0" disabled={disabled} onClick={onClick}>{label}</ActionButton>
   )
-  const categoryRows = (list: 'businessTypes' | 'businessItems', label: string) => (
-    <div className="flex flex-col">
-      {form[list].map((name, i) => (
-        <FormRow
-          key={i}
-          label={`${label} ${i + 1}`}
-          width="md"
-          error={err(`${list}[${i}]`)}
-          trailing={removeButton(`${label} ${i + 1} 삭제`, () => update({ [list]: form[list].filter((_, j) => j !== i) } as Partial<BusinessForm>))}
-        >
-          {(describedBy, id) => <Input id={id} value={name} autoComplete="off" onChange={(e) => setRow(list, i, e.target.value)} aria-describedby={describedBy} aria-invalid={!!err(`${list}[${i}]`) || undefined} />}
+  /**
+   * ADMIN-BIZ-UI-FB-001 ③(사용자 Demo 검토 2026-11-29): 업태·종목은 입력 한 칸씩(이름 '업태'·'종목' — 번호 없음, 행 추가·삭제 없음). 저장 구조·API는 목록 그대로 —
+   * 칸은 목록의 첫 값만 고치고, 기존 사업자의 나머지 값은 읽기 안내로 보이고 저장 때 그대로 보낸다(조용히 지우지 않는다). 나머지 값의 오류는 안내 줄에.
+   */
+  const categoryRow = (list: 'businessTypes' | 'businessItems', label: string) => {
+    const [first = '', ...rest] = form[list]
+    const restError = rest.map((_, j) => err(`${list}[${j + 1}]`)).find((e) => e !== undefined)
+    return (
+      <div className="flex flex-col">
+        <FormRow label={label} width="md" required="registration" error={err(`${list}[0]`)}>
+          {(describedBy, id) => <Input id={id} value={first} autoComplete="off" onChange={(e) => setRow(list, 0, e.target.value)} aria-describedby={describedBy} aria-invalid={!!err(`${list}[0]`) || undefined} />}
         </FormRow>
-      ))}
-      <div className="fieldoffset">
-        {addButton(`${label} 추가`, form[list].length >= MAX_CATEGORIES_PER_TYPE, () => update({ [list]: [...form[list], ''] } as Partial<BusinessForm>))}
+        {rest.length > 0 && (
+          <p role="note" aria-label={`기존 ${label}`} className="fieldoffset m-0 text-xs text-muted-foreground">
+            {`기존 ${label} ${rest.length}개 더 있음: ${rest.join(', ')} (그대로 저장됩니다)`}
+            {restError && <span className="block text-destructive">{restError}</span>}
+          </p>
+        )}
       </div>
-    </div>
-  )
+    )
+  }
 
   // B5b 번호 확인 결과(두 모양 공통): 이미 있으면 "이미 등록한 사업자입니다" + 상호·번호(원문 하이픈 — D-BIZ-003·D-PII-001)·등록 상태 + '정보 보기'(내부 키는 그리지 않는다).
   // 없으면 결과 상자 없이 바로 2단계(입력 폼)로 간다. 조회 오류는 기존 문구(429 = 번호 공유 버킷 문구).
@@ -455,23 +475,25 @@ export function BusinessProfileFormScreen({
   const reasonFields = (
     <>
       {showReason && (
-        <Row width="full" label="사유 및 비고" error={err('reason')} hint="중요정보(상호·사업체 구분·대표자·개업일·법인등록번호)를 바꾸려면 사유가 필요합니다. 개인정보를 적지 마세요.">
-          {(describedBy, id) => <Textarea id={id} value={reason} rows={2} onChange={(e) => setReason(e.target.value)} aria-describedby={describedBy} aria-invalid={!!err('reason') || undefined} />}
+        // 리뷰 N-2: 중요정보 변경으로 사유가 필요할 때만 보이는 칸 — 보이는 동안 늘 필수(*).
+        <Row width="full" label="사유 및 비고" required="always" error={err('reason')} hint="중요정보(상호·사업체 구분·대표자·개업일·법인등록번호)를 바꾸려면 사유가 필요합니다. 개인정보를 적지 마세요.">
+          {(describedBy, id) => <Textarea id={id} value={reason} rows={2} onChange={(e) => { setReason(e.target.value); dropError('reason') }} aria-describedby={describedBy} aria-invalid={!!err('reason') || undefined} />}
         </Row>
       )}
       {showOptionalReason && (
         <Row width="full" label="사유 및 비고(선택)" error={err('reason')} hint="일반정보만 바뀌어 사유는 선택입니다(남기면 변경 이력에 기록). 개인정보를 적지 마세요.">
-          {(describedBy, id) => <Textarea id={id} value={reason} rows={2} onChange={(e) => setReason(e.target.value)} aria-describedby={describedBy} aria-invalid={!!err('reason') || undefined} />}
+          {(describedBy, id) => <Textarea id={id} value={reason} rows={2} onChange={(e) => { setReason(e.target.value); dropError('reason') }} aria-describedby={describedBy} aria-invalid={!!err('reason') || undefined} />}
         </Row>
       )}
       {showEvidence && (
-        <Row width="lg" label="근거 참조" error={err('evidenceRef')} hint={EVIDENCE_HINT}>
-          {(describedBy, id) => <Input id={id} value={evidence} autoComplete="off" onChange={(e) => setEvidence(e.target.value)} aria-describedby={describedBy} aria-invalid={!!err('evidenceRef') || undefined} />}
+        // 리뷰 N-2: 2인 경로(승인 요청)일 때만 보이는 필수 칸.
+        <Row width="lg" label="근거 참조" required="always" error={err('evidenceRef')} hint={EVIDENCE_HINT}>
+          {(describedBy, id) => <Input id={id} value={evidence} autoComplete="off" onChange={(e) => { setEvidence(e.target.value); dropError('evidenceRef') }} aria-describedby={describedBy} aria-invalid={!!err('evidenceRef') || undefined} />}
         </Row>
       )}
       {showOptionalEvidence && (
         <Row width="lg" label="근거 참조(선택)" error={err('evidenceRef')} hint="등록 정보 수정의 근거가 있으면 적습니다(변경 이력에는 '근거 있음'만 남습니다). 개인정보·카드번호를 적지 마세요.">
-          {(describedBy, id) => <Input id={id} value={evidence} autoComplete="off" onChange={(e) => setEvidence(e.target.value)} aria-describedby={describedBy} aria-invalid={!!err('evidenceRef') || undefined} />}
+          {(describedBy, id) => <Input id={id} value={evidence} autoComplete="off" onChange={(e) => { setEvidence(e.target.value); dropError('evidenceRef') }} aria-describedby={describedBy} aria-invalid={!!err('evidenceRef') || undefined} />}
         </Row>
       )}
     </>
@@ -480,8 +502,8 @@ export function BusinessProfileFormScreen({
 
   // MERCHANT-IA-001 B5(D-ADMIN-UI-011 ②): 입력 칸 묶음을 한 번만 정의하고 두 배치(등록 6섹션 / 사업자 상세 회사·대표자·담당자 2열)가 같이 쓴다 — 칸·이름·검사·aria 그대로.
   const typeRow = (
-            <div role="radiogroup" aria-label="사업체 구분" aria-describedby={err('businessType') ? typeErrorId : undefined} className="fieldrow border-b py-2 text-sm last:border-b-0">
-              <span aria-hidden="true" className="text-xs text-muted-foreground">사업체 구분</span>
+            <div role="radiogroup" aria-label="사업체 구분" aria-required="true" aria-describedby={err('businessType') ? typeErrorId : undefined} className="fieldrow border-b py-2 text-sm last:border-b-0">
+              <span aria-hidden="true" data-required="always" className="text-xs text-muted-foreground">사업체 구분</span>
               <span className="flex flex-wrap gap-4">
                 {(['INDIVIDUAL', 'CORPORATION'] as const).map((type) => (
                   <label key={type} className="flex items-center gap-1.5">
@@ -516,7 +538,7 @@ export function BusinessProfileFormScreen({
               // LAYOUT-ROLLOUT B5: 수정 모드 번호는 읽기 전용 줄(B2 ReadOnlyGroup과 같은 방식 — group 이름 = aria-label, 이름 span aria-hidden 왼쪽, 점선 값 상자 sm(번호 10자리 열),
               // 변경 미지원 문구는 입력 열 아래 .fieldnote). 문구 그대로, 번호는 원문 하이픈 표시(D-BIZ-007). workspace + 수정 모드도 같은 줄(리뷰 NIT — 번호 줄 정리).
               <div role="group" aria-label="사업자등록번호" className="fieldrow border-b py-2 text-sm last:border-b-0">
-                <span aria-hidden="true" className="text-xs text-muted-foreground">사업자등록번호</span>
+                <span aria-hidden="true" data-required="always" className="text-xs text-muted-foreground">사업자등록번호</span>
                 <div className="fieldcontrol fw-sm">
                   <span className="flex min-h-9 items-center rounded-md border border-dashed px-3 font-mono">{displayRegistrationNumber(detail.business.registrationNumber)}</span>
                 </div>
@@ -525,7 +547,7 @@ export function BusinessProfileFormScreen({
             ) : (
               // B5b(D-ADMIN-UI-011 ①): 2단계 번호는 1단계에서 확인한 번호를 읽기 전용 줄로 고정한다(원문 하이픈 — D-PII-001). '번호 다시 입력'은 1단계로(보내는 중·결과 불명이면 막는다).
               <div role="group" aria-label="사업자등록번호" className="fieldrow border-b py-2 text-sm last:border-b-0">
-                <span aria-hidden="true" className="text-xs text-muted-foreground">사업자등록번호</span>
+                <span aria-hidden="true" data-required="always" className="text-xs text-muted-foreground">사업자등록번호</span>
                 <div className="fieldcontrol fw-sm flex items-center gap-2">
                   <span className="flex min-h-9 items-center rounded-md border border-dashed px-3 font-mono">{createNumber === null ? '' : displayRegistrationNumber(createNumber)}</span>
                   <ActionButton workspace={workspace} type="button" variant="outline" className="h-9 py-0" disabled={locked} onClick={() => { dupGeneration.current += 1; setConfirmed(null); setDupCheck(null) }}>번호 다시 입력</ActionButton>
@@ -535,13 +557,13 @@ export function BusinessProfileFormScreen({
             )}
 </>
   const nameRow = <>
-            <Row width="lg" label="상호" error={err('displayName')}>
+            <Row width="lg" label="상호" required="always" error={err('displayName')}>
               {(describedBy, id) => <Input id={id} value={form.displayName} autoComplete="off" onChange={(e) => update({ displayName: e.target.value })} aria-describedby={describedBy} aria-invalid={!!err('displayName') || undefined} />}
             </Row>
 </>
   const corpRow = <>
             {form.businessType === 'CORPORATION' && (
-              <Row width="sm" label="법인등록번호" error={err('registration.corporateRegistrationNumber')}>
+              <Row width="sm" label="법인등록번호" required="registration" error={err('registration.corporateRegistrationNumber')}>
                 {(describedBy, id) => (
                   <DigitsInput id={id} value={form.corporateRegistrationNumber} onValueChange={(v) => update({ corporateRegistrationNumber: v })} format={formatCorporateNumber} maxDigits={13} placeholder="000000-0000000"
                     readOnly={corpLocked} aria-describedby={describedBy} aria-invalid={!!err('registration.corporateRegistrationNumber') || undefined} />
@@ -550,7 +572,7 @@ export function BusinessProfileFormScreen({
             )}
 </>
   const openingRow = <>
-            <Row width="sm" label="개업일" error={err('registration.openingDate')}>
+            <Row width="sm" label="개업일" required="registration" error={err('registration.openingDate')}>
               {(describedBy, id) => <Input id={id} type="date" value={form.openingDate} onChange={(e) => update({ openingDate: e.target.value })} aria-describedby={describedBy} aria-invalid={!!err('registration.openingDate') || undefined} />}
             </Row>
 </>
@@ -576,7 +598,7 @@ export function BusinessProfileFormScreen({
             <div className="flex flex-col">
               {form.representatives.map((r, i) => (
                 <div key={i} className="flex flex-col">
-                  <FormRow label={`대표자 ${i + 1} 이름`} width="md" error={err(`representatives[${i}].name`)}
+                  <FormRow label={`대표자 ${i + 1} 이름`} width="md" required={i === 0 ? 'registration' : undefined} error={err(`representatives[${i}].name`)}
                     trailing={removeButton(`대표자 ${i + 1} 삭제`, () => update({ representatives: form.representatives.filter((_, j) => j !== i) }))}>
                     {(describedBy, id) => (
                       <Input id={id} value={r.name} autoComplete="off" onChange={(e) => update({ representatives: form.representatives.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)) })}
@@ -600,7 +622,8 @@ export function BusinessProfileFormScreen({
             </div>
 </>
   const phoneRow = <>
-            <Row width="sm" label="사업체 전화" error={err('registration.phoneNumber')} hint="등록 완료 시 필수">
+            {/* 리뷰 N-7: '등록 완료 시 필수' 도움말 글자는 † 표기와 겹쳐 뺐다. */}
+            <Row width="sm" label="사업체 전화" required="registration" error={err('registration.phoneNumber')}>
               {(describedBy, id) => (
                 <DigitsInput id={id} value={form.phoneNumber} onValueChange={(v) => update({ phoneNumber: v })} format={formatPhone} maxDigits={12} aria-describedby={describedBy} aria-invalid={!!err('registration.phoneNumber') || undefined} />
               )}
@@ -621,13 +644,13 @@ export function BusinessProfileFormScreen({
                 const setContact = (patch: Partial<typeof c>) => update({ contacts: form.contacts.map((x, j) => (j === i ? { ...x, ...patch } : x)) })
                 return (
                   <div key={i} className="flex flex-col">
-                    <FormRow label={`등록 담당자 ${i + 1} 이름`} width="md" error={err(`contacts[${i}].name`)}>
+                    <FormRow label={`등록 담당자 ${i + 1} 이름`} width="md" required={i === 0 ? 'registration' : undefined} error={err(`contacts[${i}].name`)}>
                       {(describedBy, id) => <Input id={id} value={c.name} autoComplete="off" onChange={(e) => setContact({ name: e.target.value })} aria-describedby={describedBy} aria-invalid={!!err(`contacts[${i}].name`) || undefined} />}
                     </FormRow>
-                    <FormRow label={`등록 담당자 ${i + 1} 이메일`} width="full" error={err(`contacts[${i}].email`)}>
+                    <FormRow label={`등록 담당자 ${i + 1} 이메일`} width="full" required={i === 0 ? 'registration' : undefined} error={err(`contacts[${i}].email`)}>
                       {(describedBy, id) => <Input id={id} value={c.email} autoComplete="off" onChange={(e) => setContact({ email: e.target.value })} aria-describedby={describedBy} aria-invalid={!!err(`contacts[${i}].email`) || undefined} />}
                     </FormRow>
-                    <FormRow label={`등록 담당자 ${i + 1} 전화`} width="sm" error={err(`contacts[${i}].phoneNumber`)}>
+                    <FormRow label={`등록 담당자 ${i + 1} 전화`} width="sm" required={i === 0 ? 'registration' : undefined} error={err(`contacts[${i}].phoneNumber`)}>
                       {(describedBy, id) => (
                         <DigitsInput id={id} value={c.phoneNumber} onValueChange={(v) => setContact({ phoneNumber: v })} format={formatPhone} maxDigits={12} aria-describedby={describedBy} aria-invalid={!!err(`contacts[${i}].phoneNumber`) || undefined} />
                       )}
@@ -667,8 +690,8 @@ export function BusinessProfileFormScreen({
           </Section>
 
           <Section label="사업 내용" no={2} error={err('categories')}>
-            {categoryRows('businessTypes', '업태')}
-            {categoryRows('businessItems', '종목')}
+            {categoryRow('businessTypes', '업태')}
+            {categoryRow('businessItems', '종목')}
           </Section>
 
           <Section label="주소" no={3} error={err('addresses')}>
@@ -740,8 +763,8 @@ export function BusinessProfileFormScreen({
               {englishRow}
             </div>
             <div className="flex min-w-0 flex-col">
-              {categoryRows('businessTypes', '업태')}
-              {categoryRows('businessItems', '종목')}
+              {categoryRow('businessTypes', '업태')}
+              {categoryRow('businessItems', '종목')}
               {phoneRow}
               {emailRow}
             </div>
@@ -849,6 +872,7 @@ export function BusinessProfileFormScreen({
       <FormRow
         label="사업자등록번호"
         width="sm"
+        required="always"
         error={numberError}
         hint={DRAFT_HINT}
         trailing={
@@ -894,7 +918,7 @@ export function BusinessProfileFormScreen({
         <MapNote title={title} action={onBack && <BackToListButton onClick={onBack} />}>
           <span>{description}</span>
         </MapNote>
-        <div className="cardnote">{requirements}</div>
+        <div className="cardnote">{requirements}<RequiredLegend /></div>
         {formNode}
         {hasNotice && <div className="cardnote">{notices}</div>}
       </>
@@ -904,6 +928,8 @@ export function BusinessProfileFormScreen({
     return (
       <section aria-label="사업자 정보 편집" className="flex flex-col gap-4">
         {detail?.business.registrationStatus === 'DRAFT' && requirements}
+        {/* ADMIN-BIZ-UI-FB-001 ②: 필수 표기 범례(폼마다 한 번). */}
+        <RequiredLegend />
         {detailFormNode}
         {notices}
       </section>
@@ -913,6 +939,7 @@ export function BusinessProfileFormScreen({
     <section className="flex flex-col gap-6">
       <PageHeader title={title} description={description} />
       {requirements}
+      <RequiredLegend />
       {formNode}
       {notices}
     </section>
@@ -931,14 +958,15 @@ function Wrap({ workspace, children }: { workspace: boolean; children: ReactNode
  * 칸 하나 = [FormRow](사용자 결정 2026-11-19 폼 줄 — 이름 왼쪽 · 입력 오른쪽 · 입력 폭 [width] — DB 열 길이 단계). 사업자 등록 탭이 처음 적용했고,
  * LAYOUT-ROLLOUT B5부터 사업자 조회 상세 안 수정 폼도 같은 줄이다(껍데기만 [workspace]로 다르다).
  */
-function Row({ width, label, hint, error, children }: {
+function Row({ width, label, required, hint, error, children }: {
   width: FieldWidth
   label: string
+  required?: RequiredMark
   hint?: ReactNode
   error?: ReactNode
   children: (describedBy: string | undefined, id: string) => ReactNode
 }) {
-  return <FormRow label={label} hint={hint} error={error} width={width}>{children}</FormRow>
+  return <FormRow label={label} required={required} hint={hint} error={error} width={width}>{children}</FormRow>
 }
 
 /**

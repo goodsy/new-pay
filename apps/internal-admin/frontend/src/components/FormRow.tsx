@@ -12,11 +12,19 @@ import { cn } from '../lib/utils'
  *
  * [width] = 입력 칸 폭 단계(DB 열 길이 기준 — xs ≤5자 · sm ≤14자 · md ≤50자 · lg ≤100자 · full >100자). `.fieldcontrol`의 첫 자식(입력 또는 선택 감싸개)에 최대 폭을 준다.
  * 다른 화면이 쓰는 법: [Field] 자리에 `<FormRow label hint error width trailing>{(describedBy, id) => <Input id={id} aria-describedby={describedBy} … />}</FormRow>`.
+ *
+ * [required] = 필수 표기(ADMIN-BIZ-UI-FB-001 — 사용자 Demo 검토 2026-11-29, Coordinator 결정 가역 화면 세부): 'always' = 늘 필수(`*`), 'registration' = 등록 완료 때만 필수(`†`).
+ * 표기는 이름 label의 `data-required` + workspace.css `::after`(보이는 기호 · CSS 대체 글자 "필수"/"등록 완료 시 필수"). 실제 브라우저는 이 대체 글자를 입력의
+ * 접근 가능한 이름 끝에 붙인다(예: "상호 필수"). jsdom은 ::after를 계산하지 않아 시험의 이름은 label 글자 그대로다. 대체 글자 문법을 모르는 브라우저는 기호만 선언으로 떨어진다(리뷰 N-3).
+ * label 글자·aria-describedby는 그대로 둔다. 기호 뜻은 화면이 [RequiredLegend]로 한 번 알린다. 검사·판정은 화면 규칙·서버 그대로(표기는 안내일 뿐).
  */
 export type FieldWidth = 'xs' | 'sm' | 'md' | 'lg' | 'full'
+/** 필수 표기 종류(§6.3 열거형 — boolean 모양 분기 없음). */
+export type RequiredMark = 'always' | 'registration'
 
-export function FormRow({ label, hint, error, width = 'full', trailing, className, children }: {
+export function FormRow({ label, hint, error, width = 'full', required, trailing, className, children }: {
   label: string
+  required?: RequiredMark
   hint?: ReactNode
   error?: ReactNode
   width?: FieldWidth
@@ -32,7 +40,7 @@ export function FormRow({ label, hint, error, width = 'full', trailing, classNam
   // 조건은 입력 칸(input·select·textarea)이 disabled일 때만(reviewFix1 NIT-1 — trailing 버튼만 막힌 경우(예: 보내는 중 '찾기')에는 이름을 흐리지 않는다).
   return (
     <div className={cn('group/fieldrow fieldrow border-b py-2 last:border-b-0', className)}>
-      <label htmlFor={inputId} className="text-xs text-muted-foreground group-has-[:is(input,select,textarea):disabled]/fieldrow:opacity-50">{label}</label>
+      <label htmlFor={inputId} data-required={required} className="text-xs text-muted-foreground group-has-[:is(input,select,textarea):disabled]/fieldrow:opacity-50">{label}</label>
       <div className={cn('fieldcontrol', width !== 'full' && `fw-${width}`)}>
         {children(describedBy, inputId)}
         {trailing}
@@ -43,5 +51,15 @@ export function FormRow({ label, hint, error, width = 'full', trailing, classNam
         </p>
       )}
     </div>
+  )
+}
+
+/** 필수 표기 범례(FormRow [required] 기호 뜻 — 폼마다 한 번). 기호는 aria-hidden, 뜻은 글자로. */
+export function RequiredLegend() {
+  return (
+    <p role="note" aria-label="필수 표기" className="m-0 text-xs text-muted-foreground">
+      <span aria-hidden="true" className="reqsym always">*</span> 필수
+      {' · '}<span aria-hidden="true" className="reqsym registration">†</span> 등록 완료 시 필수
+    </p>
   )
 }

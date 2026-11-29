@@ -77,7 +77,8 @@ const CONTRACT_CHANGED = '사업자 계약이 바뀌었습니다. 다시 불러�
 const INTAKE_CHANGED = '접수 건이 바뀌었습니다. 다시 불러온 내용을 확인하고 새로 여세요.'
 const nullIfEmpty = (value: string) => (value === '' ? null : value)
 
-const STATUS_TONE: Readonly<Record<string, BadgeVariant>> = {
+/** 사업자 계약 상태 배지 색(계약 칸·사업자 상세 머리 — ADMIN-BIZ-UI-FB-001 ④가 같이 쓴다). */
+export const BUSINESS_CONTRACT_STATUS_TONE: Readonly<Record<string, BadgeVariant>> = {
   NOT_YET_EFFECTIVE: 'default', ACTIVE: 'success', SUSPENDED: 'warning', TERMINATED: 'secondary', EXPIRED: 'secondary',
 }
 
@@ -382,7 +383,7 @@ function ContractColumn({ contract, writable, onAction, children }: {
     <div role="group" aria-label="사업자 계약" className="flex flex-col gap-2">
       <div className="flex flex-wrap items-center gap-2">
         <h4 className="text-sm font-semibold">사업자 계약</h4>
-        <Badge variant={STATUS_TONE[contract.status] ?? 'secondary'}>{BUSINESS_CONTRACT_STATUS_LABELS[contract.status] ?? contract.status}</Badge>
+        <Badge variant={BUSINESS_CONTRACT_STATUS_TONE[contract.status] ?? 'secondary'}>{BUSINESS_CONTRACT_STATUS_LABELS[contract.status] ?? contract.status}</Badge>
         {writable && allowedContractActions(contract).map((action) => (
           <Button key={action} type="button" size="sm" variant={action === 'TERMINATE' ? 'outline' : 'secondary'} onClick={() => onAction(action)}>
             {CONTRACT_EVENT_ACTION_LABELS[action]}

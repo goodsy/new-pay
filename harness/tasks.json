@@ -1133,7 +1133,7 @@
       "id": "ADMIN-BIZ-UI-FB-001",
       "title": "사업자 조회·상세·승인 화면 Demo 검토 의견 반영(2026-11-29 사용자 13건)",
       "status": "IN_PROGRESS",
-      "phase": "SPEC",
+      "phase": "VERIFY",
       "owner": "Coordinator",
       "dependsOn": [
         "BIZ-CRIT-APPROVAL-001"
@@ -1146,17 +1146,32 @@
         "docs/rules/BIZ.md",
         "docs/repository/PII-MASKING-POLICY.md",
         "docs/repository/BUSINESS-PROFILE-001*.md",
-        "harness/tasks.json"
+        "harness/tasks.json",
+        "docs/repository/ADMIN-DS-001-DESIGN-SYSTEM.md"
       ],
       "maxRepairAttempts": 3,
-      "lastGate": null,
+      "lastGate": {
+        "type": "SCOPED",
+        "batch": "B1",
+        "verdict": "PASS",
+        "at": "2026-11-29T08:44:56Z",
+        "evidence": "build/harness-evidence/ADMIN-BIZ-UI-FB-001-2026-11-29T084008Z.json",
+        "codeFingerprint": "sha256:214cbda9145ca0418ae09f8fd45223d30024c8edf4cebbfd060d8636fb2083fa",
+        "tests": {
+          "internal-admin": 1356,
+          "vitest": 957,
+          "failures": 0
+        }
+      },
       "openItems": [
         "B1 화면만(Coordinator 결정, 가역): 조회 조건 너비 fw 단계, 필수 표기(항상 필수 * / '등록 완료 시 필수'), 업태·종목 1칸(저장 구조 유지·기존 다건은 첫 값 + 안내), 상단 등록 상태 + 계약 상태, 상단 '목록으로' 항상·스크롤 복원·저장 뒤 목록 갱신(URL 규칙 D-ADMIN-UI-004 ③ 유지), 항목 수정 시 그 항목 오류 지움, 승인 목록 kind 코드 줄 삭제, 승인 화면 EXECUTED '승인 완료'(감사 화면 '실행됨' 유지), 승인 상세 항목·전·후 표 + 중요 강조(값 마스킹 BR-BIZ-043 유지), 본인 요청·본인 대상 요청 승인 버튼 숨김",
         "B2 목록 API: '최초 저장일'(D-GOV-008 ②) 열, 계약 상태 열(계약 상태, 계약 전이면 접수 진행 상태)",
         "B3 D-GOV-028 ①: 목록 대표자 원문(OPERATOR·APPROVER) + 목록 조회 감사(조회자·조건·건수), 정책 문서 갱신",
-        "B4 D-GOV-028 ②: 사업자 담당자(사업자 측 1명, 용어 변경), 내부 등록 담당자(등록 운영자 자동)·영업 담당자(활성 OPERATOR 1명) — 명세·리뷰 필요(기존 1~5 데이터 이전 규칙 포함)"
+        "B4 D-GOV-028 ②: 사업자 담당자(사업자 측 1명, 용어 변경), 내부 등록 담당자(등록 운영자 자동)·영업 담당자(활성 OPERATOR 1명) — 명세·리뷰 필요(기존 1~5 데이터 이전 규칙 포함)",
+        "[B1 구현 2026-11-29] Coordinator 결정: ADMIN-DS-001 경로 허용 추가(FormRow required·FilterField width 문서화 지시), 상태·역할 태그 title의 원문 코드는 후속(시험 title 단언 변경 동반), '목록으로' 위·아래 2개 유지(D-ADMIN-UI-011 ②), 상단 계약 배지는 접수 진행 중이면 B2에서 접수 상태 표시",
+        "[B1 2026-11-29] 리뷰 CHANGES_REQUESTED(M-1 저장 뒤 스크롤, m-1~3) → 수정 → 재리뷰 APPROVED, SCOPED PASS. 후속: N-1 업태·종목 나머지 값 오류 연결·정리 경로, N-6 날짜 칸 폭 Demo 확인, 재리뷰 NIT-a runSearch 성공 시 stale 해제, 승인 태그 title 원문 코드"
       ],
-      "nextResumeAction": "B1 화면 구현 → vitest·SCOPED → Demo → B2 → B3·B4 명세",
+      "nextResumeAction": "B1 Demo 반영(admin --build) → 사용자 화면 확인 목록 → B2 목록 API(최초 저장일·계약/접수 상태) → B3·B4 명세",
       "detail": null
     }
   ]

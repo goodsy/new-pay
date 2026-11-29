@@ -3,7 +3,7 @@ import type { AdminApi, ApprovalView, Justification, PaymentTargetView } from '.
 import { SESSION_ENDING, type ConsoleErrorCode } from '../errors/errorCodes'
 import { codeOf, ERROR_MESSAGES } from '../errors/messages'
 import { formatKst, formatMinor } from '../lib/format'
-import { labelOf } from '../lib/labels'
+import { approvalStatusLabel, labelOf } from '../lib/labels'
 import { tagClass } from '../lib/statusTone'
 import { ErrorNotice, WarningNote } from './Notice'
 
@@ -103,7 +103,8 @@ function statusText(item: ApprovalView): string {
     case 'EXECUTION_UNKNOWN':
       return '결과 확인 중 — 자동으로 다시 확인합니다(수동 종료 없음).'
     case 'EXECUTED':
-      return `실행됨 — 취소 참조 ${owner?.ownerReference ?? '-'}`
+      // ADMIN-BIZ-UI-FB-001 리뷰 N-5: 결과 머리도 승인 화면 배지와 같은 '승인 완료'(감사 화면은 '실행됨' 그대로).
+      return `승인 완료 — 취소 참조 ${owner?.ownerReference ?? '-'}`
     case 'OWNER_REJECTED':
       return `소유 서비스가 거절했습니다: ${owner?.ownerResultCode ?? item.resultCode ?? '-'}`
     default:
@@ -142,7 +143,7 @@ export function OwnerApprovalDetail({ api, item, viewer, onSessionEnded }: Props
       </div>
       <div className="cardbody">
         <div className="flex flex-wrap items-center gap-2 text-sm">
-          <span className={tagClass(item.status)} title={item.status}>{labelOf(item.status)}</span>
+          <span className={tagClass(item.status)} title={item.status}>{approvalStatusLabel(item.status)}</span>
           <p>{statusText(item)}</p>
         </div>
         {flags.length > 0 && <WarningNote>{`조사 필요 — 수동 종료 없음 (${flags.join(', ')})`}</WarningNote>}

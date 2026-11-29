@@ -459,6 +459,13 @@ h2[tabindex="-1"]:focus-visible{outline:3px solid var(--ds-focus-ring)}
 .fw-md > :first-child{max-width:36ch}
 .fw-lg > :first-child{max-width:60ch}
 @media(max-width:720px){.fieldrow{grid-template-columns:minmax(0,1fr)}.fieldnote{grid-column:1}.fieldoffset{padding-left:0}.fw-xs > :first-child,.fw-sm > :first-child,.fw-md > :first-child,.fw-lg > :first-child{max-width:none}}
+/* 필수 표기(ADMIN-BIZ-UI-FB-001 — 사용자 Demo 검토 2026-11-29, Coordinator 결정 가역 세부; components/FormRow.tsx [required]·RequiredLegend): 이름 뒤 기호 — 늘 필수 '*'(위험 글자 토큰), 등록 완료 시 필수 '†'(흐린 글자 토큰).
+   CSS 대체 글자("/ 필수")라 실제 브라우저는 기호 대신 뜻을 접근 가능한 이름 끝에 붙인다(label 글자·설명은 그대로 — jsdom은 ::after를 계산하지 않는다). 대체 글자 문법을 모르는 브라우저용으로 기호만 선언을 먼저 둔다(리뷰 N-3). 기호만 다르고 색은 보조(색만으로 구분하지 않음). 새 색·토큰 없음. */
+[data-required]::after{margin-left:2px;font-weight:600}
+[data-required="always"]::after{content:"*";content:"*" / " 필수";color:var(--ds-tone-danger-fg)}
+[data-required="registration"]::after{content:"†";content:"†" / " 등록 완료 시 필수";color:var(--ds-text-muted)}
+.reqsym{font-weight:600}
+.reqsym.always{color:var(--ds-tone-danger-fg)}
 /* 목록 필터 묶음(MERCHANT-IA-001 B6 — 사용자 결정 D-ADMIN-UI-011 ①, pg-lab 목록 패턴; components/FilterPanel.tsx): 한 카드 안 '항목명 | 입력' 칸(넓은 폭 2열 — 1100px 이하 1열),
    아래 오른쪽 '초기화'·'검색'. 이름 칸 = 표 머리 바탕·글자(.tablewrap th 값), 선 = 카드·표 선 토큰, 아래 버튼 줄 = 보조 바탕. 입력 모양·초점선은 .filters 입력과 같은 값(14px 글자·2px 초점선 — 기존 :where(.filters…) 선택자 목록은 designTokens 시험이 고정해 따로 적는다). 새 색 없음.
    칸 이름 폭 120px(가장 긴 이름 '사업자등록번호' 13px 7자 + 여백), 720px 이하 112px(390px 캡처에서 96px은 이름이 두 줄로 갈라짐 — 같은 이름이 한 줄에 들어가는 최소 폭). 칸 수가 홀수면 마지막 칸이 한 줄 전체. inset = flush 카드 안(.filters·.cardnote와 같은 좌우 23px). */
@@ -479,6 +486,12 @@ h2[tabindex="-1"]:focus-visible{outline:3px solid var(--ds-focus-ring)}
 .filteractions{display:flex;justify-content:flex-end;gap:8px;padding:10px 12px;background:var(--ds-surface-subtle)}
 .filteractions .btn{flex:none;white-space:nowrap}
 .filterpanel.inset + .cardnote{padding-top:0}
+/* 필터 칸 입력 폭(ADMIN-BIZ-UI-FB-001 — FilterField [width]): 칸 안 입력·선택(기간의 두 날짜 칸 포함)이 반 칸을 다 채우지 않고 내용 길이 단계(.fw-* 폼 줄과 같은 ch 값)까지만. 720px 이하는 전체 폭. */
+.filtercontrol.fw-xs > :is(input,select){max-width:10ch}
+.filtercontrol.fw-sm > :is(input,select){max-width:20ch}
+.filtercontrol.fw-md > :is(input,select){max-width:36ch}
+.filtercontrol.fw-lg > :is(input,select){max-width:60ch}
+@media(max-width:720px){.filtercontrol[class*="fw-"] > :is(input,select){max-width:none}}
 @media(max-width:1100px){.filtergrid{grid-template-columns:minmax(0,1fr)}}
 /* 720px 이하 등록일 시작~끝: 두 날짜 칸이 위아래로 쌓이므로 '~'는 숨긴다(순서 = 시작, 끝 — 각 칸 이름은 aria-label). */
 @media(max-width:720px){.filterfield{grid-template-columns:112px minmax(0,1fr)}.filterlabel{padding:10px}.filtercontrol{padding:8px 10px}.filtercontrol .rangesep{display:none}}

@@ -129,7 +129,7 @@
 |---|---|---|
 | 버튼 | `Button` 원자(`.btn`, `.btn.primary`, 위험 동작 variant). ActionButton을 흡수 | shadcn Button 10파일, ActionButton `workspace` 분기, 직접 쓴 `.btn` |
 | 입력 원자 | `Input`·`Select`·`Textarea` 원자 + 업무 입력 `DigitsInput`·`RegistrationNumberInput`·`OneTimeCode` | shadcn Input 17·NativeSelect 9·Textarea 3·Label 3 |
-| 입력 줄 | `FormRow`(왼쪽 140px 이름 열) | `Field`(위에 label) 30곳, BusinessProfileForm 지역 `Row`(hint·error·폭) |
+| 입력 줄 | `FormRow`(왼쪽 140px 이름 열). `required` 열거형(ADMIN-BIZ-UI-FB-001 ②): `'always'` = 늘 필수 `*`, `'registration'` = 등록 완료 시 필수 `†` — 이름 label의 `data-required` + workspace.css `::after`(CSS 대체 글자 "필수"·"등록 완료 시 필수" — label 글자·설명은 그대로). 짝 컴포넌트 `RequiredLegend`(기호 범례 `role=note` "필수 표기", 폼마다 한 번). 첫 사용처: 사업자 등록·상세 편집 폼 | `Field`(위에 label) 30곳, BusinessProfileForm 지역 `Row`(hint·error·폭) |
 | 상세 한 줄 | `DetailRow`(`.detailgrid`) | 등록 화면 지역 `Row`, PaymentOps 직접 `.detailgrid`, 승인 상세 3종의 dt/dd |
 | 섹션 카드 | `InfoCard`(`card`·`cardtop`) | BusinessProfileForm `Section`, shadcn Card |
 | 상세 패널 | 공용 `DetailPanels`(승격) | Merchants·Transactions·Acquisitions 지역 `DetailPanels`·`Panel` |
@@ -139,7 +139,7 @@
 | 제목 줄 | `MapNote`(목록·등록 전환 버튼 포함), `WorkspaceHeader` | `PageHeader`: 사용처를 확인한 뒤 하나로 |
 | 사업자 폼 배치 | `BusinessProfileFormScreen`의 `layout` 열거형 variant(§6.3): `'sections'`(기본 — 사업자 등록 화면 6섹션) / `'detail'`(MERCHANT-IA-001 B5 — 사업자 상세의 항상 편집 폼: 회사(2열)·대표자·담당자, 하단 저장 + 목록으로, 국가 줄 없음). 입력 칸 묶음은 한 번만 정의하고 두 배치가 같이 쓴다 | 사업자 상세 안 별도 수정 화면(흡수함) |
 | 상세 탭 | `DetailTabs`(MERCHANT-IA-001 B4 — 사업자 상세·가맹점 상세). tablist/tab/tabpanel·aria-controls·roving tabIndex·좌우/Home/End 자동 선택, 패널은 `hidden`(언마운트 없음 — 결과 불명 잠금 폼·입력 보존), 탭 알림(`alert` → aria-describedby). 모양은 사업자 상세 탭의 기존 class 그대로(새 class·토큰 없음 — 정본 class·토큰으로 옮기는 일은 후속) | BusinessesScreen 지역 tablist(교체함). 메뉴 카드 탭 막대 `MenuCard`(`.tabs`)는 화면 탭이라 별개 |
-| 목록 필터 묶음 | `FilterPanel` + `FilterField`(MERCHANT-IA-001 B6 — D-ADMIN-UI-011 ① pg-lab 목록 패턴, 사업자 목록·가맹점 목록). 한 카드 안 '항목명 \| 입력' 칸(넓은 폭 2열·1100px 이하 1열, 홀수 마지막 칸은 한 줄 전체), 아래 오른쪽 '초기화'(type=button — 화면 동작만, 서버 호출 없음)·'검색'(submit), 검색 중 둘 다 막음. 이름은 `<label for>`, 여러 입력 칸(기간)은 `role=group` + aria-labelledby, 오류는 칸 아래 글자 + aria-describedby. class `.filterpanel`·`.filtergrid`·`.filterfield`·`.filterlabel`·`.filtercontrol`·`.filtererror`·`.filteractions`(기존 토큰만 — 새 색·토큰 없음). 건수 문구는 `lib/listCount.ts`(keyset — 다 읽었을 때만 '총 n건') | 사업자 목록 `Field` 그리드, 가맹점 목록 `.filters` 줄(두 목록 교체함). 다른 화면의 `.filters` 줄은 그대로(옮길 때 §6.4) |
+| 목록 필터 묶음 | `FilterPanel` + `FilterField`(MERCHANT-IA-001 B6 — D-ADMIN-UI-011 ① pg-lab 목록 패턴, 사업자 목록·가맹점 목록). 한 카드 안 '항목명 \| 입력' 칸(넓은 폭 2열·1100px 이하 1열, 홀수 마지막 칸은 한 줄 전체), 아래 오른쪽 '초기화'(type=button — 화면 동작만, 서버 호출 없음)·'검색'(submit), 검색 중 둘 다 막음. 이름은 `<label for>`, 여러 입력 칸(기간)은 `role=group` + aria-labelledby, 오류는 칸 아래 글자 + aria-describedby. class `.filterpanel`·`.filtergrid`·`.filterfield`·`.filterlabel`·`.filtercontrol`·`.filtererror`·`.filteractions`(기존 토큰만 — 새 색·토큰 없음). `FilterField` `width`(ADMIN-BIZ-UI-FB-001 ①): FormRow와 같은 `FieldWidth` 단계(`.filtercontrol.fw-*` — 칸 안 입력·선택(기간의 두 칸 각각) 최대 폭, 720px 이하 전체 폭), 없으면 칸 폭 전체(기존 모양). 사업자 목록이 처음 적용(번호 sm·상호 md·구분 xs·등록 상태 sm·최초 저장일 sm), 가맹점 목록은 아직 기본값. 건수 문구는 `lib/listCount.ts`(keyset — 다 읽었을 때만 '총 n건') | 사업자 목록 `Field` 그리드, 가맹점 목록 `.filters` 줄(두 목록 교체함). 다른 화면의 `.filters` 줄은 그대로(옮길 때 §6.4) |
 | 등록 단계 | `RegistrationStep`(모양 하나) | `workspace`·`rows` 플래그로 그린 세 모양 |
 | 로딩·빈 상태 | `Spinner`, `EmptyRow` | — |
 | 셸 | `AppLayout`, 사이드바, 상단 경로 | — |
@@ -319,6 +319,7 @@
 | 0.2 | 2026-11-22 | 독립 리뷰(CHANGES_REQUIRED) 반영. 재리뷰 REVIEW_PASS 뒤 MINOR 3건(줄 범위, §7.1 WorkspaceShell 범위, assetsInlineLimit 시험 부재) 반영 |
 | 0.2 | 2026-11-23 | 본문 규칙 변경 없음. §11.1 B1 배치 기록(토큰 이름 확정·결정·매핑표·캡처 요약·미결) 추가 |
 | 0.3 | 2026-11-24 | 본문 규칙 변경 없음. §11.2 V1 경계 대비 보정 배치 기록(바뀐 값 표·시험·캡처 판정) 추가. §4.3 알려진 미달은 V1에서 해소 |
+| 0.3b | 2026-11-29 | §5 입력 줄 `FormRow` `required`·`RequiredLegend`, 목록 필터 `FilterField` `width` 추가(ADMIN-BIZ-UI-FB-001 B1 — 사용자 Demo 검토, Coordinator 결정 가역 세부). §11.3 배치 기록 |
 | 0.3a | 2026-11-25 | 본문 규칙 변경 없음. §11.2 V1 리뷰 반영: 12폭 캡처 2·§7.4 판정 항목별 결과(렌더 대비 검사 포함)·속성+선택자 분류·얇은 여유 쌍과 범위 밖 기존 미달·위치 이동 원인 |
 
 **0.2 반영 내용**
@@ -468,4 +469,19 @@
   - PAIRS에 없는 shadcn 조합: `--muted-foreground` × `--muted`·`--secondary`·`--chip-info-bg`.
   - **범위 밖 기존 미달**: 라이트 `--muted-foreground` / #edf4ff(`--chip-info-bg`·`--ds-brand-soft` 계열) 4.37:1(옛 값 4.29 — V1로 나아졌고 회귀 아님). V1 범위(control-border·.notice)가 아니어서 값은 그대로 두고 후속 항목으로 남긴다.
 - **MINOR-3 위치 이동 24건**: 두 캡처 모두 `audit` 라이트 1440 한 장뿐이고, 24건 전부 사이드바 메뉴(`nav#nav` 안 — x 18~217, y 145.5~576) 버튼·아이콘·묶음 이름이 22px 위아래로 옮겨진 것이다. 원인은 그 상태 첫 촬영에서 메뉴 클릭 뒤 `nav` 안쪽 스크롤이 남아 있던 것(첫 캡처는 전 쪽, 캡처 2는 served = 후 쪽 — 어느 CSS든 먼저 찍힌 쪽에만 생긴다). 같은 상태의 다른 11장은 위치가 같아 CSS 차이가 아니다.
+
+### 11.3 사업자·승인 화면 Demo 검토 반영 (ADMIN-BIZ-UI-FB-001 B1, 2026-11-29, 기준 `c81e2a7`)
+
+- **새 공용 prop·class**(§6.4): `FormRow` `required`(`data-required` + `[data-required]::after` 규칙 — 기호 `*`/`†`, CSS 대체 글자, 색 `--ds-tone-danger-fg`/`--ds-text-muted` 기존 토큰), `RequiredLegend`(`.reqsym`·`.reqsym.always`), `FilterField` `width`(`.filtercontrol.fw-*` — 폼 줄 `.fw-*`와 같은 ch 값, 720px 이하 해제). 새 색·토큰 없음.
+- **바뀐 기대값(행동 변경 — 사용자 요청, 삭제·완화 아님)**:
+
+  | 기존 시험(파일) | 지키던 행동 | 바뀐 단언 |
+  |---|---|---|
+  | 승인 시험 13파일(`ApprovalsScreen.*.test.tsx`, `OwnerApprovalDetail.compare`, `App.test`, `test/noRuntimeStyles`) | 승인 행을 행 이름(`kind target status` 원래 code)으로 찾는다 | 행 이름이 이름표(종류 이름·대상·승인 상태 이름 — ⑦⑧)라 찾는 글자만 이름표로. CSP·style·내부 키·동작 단언 무변경 |
+  | `ApprovalsScreen.workspace` | 종류 칸 = strong 이름 + small code | small code 없음(⑦) |
+  | `ApprovalsScreen.businessCriticalChange` | 변경 항목 목록 줄 `… (중요)/(일반)` | 표 '항목 \| 변경 전 \| 변경 후', 중요 = 배지 + 먼저(⑨). 값·서버 분류 그대로 |
+  | `BusinessProfileFormScreen(.workspace).test`, `MerchantRegistrationScreen.test` | 업태·종목 n행 + 추가·삭제(최대 10) | 업태·종목 한 칸씩(이름 '업태'·'종목'), 추가·삭제 없음(③). 대표자·담당자 버튼 단언 그대로 |
+  | `BusinessesScreen.iaB5`, `DetailViewFocus` | OPERATOR 상세의 '목록으로' 1개(하단) | 위쪽 + 하단 2개(⑤ — 하단 D-ADMIN-UI-011 ② 그대로), 위쪽을 누른다. 초점·이탈 확인 단언 그대로 |
+- **리뷰 반영(CHANGES_REQUESTED 1차)**: `[data-required]::after`에 기호만 선언(`content:"*"`/`"†"`)을 대체 글자 선언 앞에 둠(N-3). 바뀐 기대값 — `ApprovalsScreen.owner`·`.acquiring` 결과 머리 '실행됨 — …' → '승인 완료 — …'(N-5, 감사 화면은 그대로), `BusinessProfileFormScreen.workspace` 사업체 전화 설명 '등록 완료 시 필수' → 없음 + `†` 표기(N-7).
+- **캡처(§7.4)**: 이 배치에서는 찍지 않았다(구현자 범위 밖) — Demo 확인 때 사업자 목록 필터·사업자 등록/상세 폼·승인함·승인 상세를 §7.4 폭으로 확인한다.
 

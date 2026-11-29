@@ -3,7 +3,7 @@ import type { AdminApi, ApprovalView, PinnedContractApproval, ReacquisitionEvide
 import { SESSION_ENDING, type ConsoleErrorCode } from '../errors/errorCodes'
 import { ACTIVATION_REJECTION_MESSAGES, codeOf, ERROR_MESSAGES } from '../errors/messages'
 import { formatKst } from '../lib/format'
-import { labelOf } from '../lib/labels'
+import { approvalStatusLabel, labelOf } from '../lib/labels'
 import { MERCHANT_CODE } from '../lib/merchantCode'
 import { hasInternalKey, TARGET_HIDDEN, type MerchantTargetLabel } from '../lib/merchantTarget'
 import { tagClass } from '../lib/statusTone'
@@ -263,7 +263,7 @@ function statusParts(item: ApprovalView): { head: string; ref?: string } {
     case 'INVALIDATED':
       return { head: '요청 뒤 대상이 바뀌어 무효' }
     default:
-      return { head: `상태: ${labelOf(item.status)}` }
+      return { head: `상태: ${approvalStatusLabel(item.status)}` }
   }
 }
 
@@ -335,7 +335,7 @@ export function MerchantContractApprovalDetail({ api, item, currentLabel, viewer
       </div>
       <div className="cardbody">
         <div className="flex flex-wrap items-center gap-2 text-sm">
-          <span className={tagClass(item.status)} title={item.status}>{labelOf(item.status)}</span>
+          <span className={tagClass(item.status)} title={item.status}>{approvalStatusLabel(item.status)}</span>
           <p>{statusText(item)}</p>
         </div>
         {flags.length > 0 && <WarningNote>{`조사 필요 — 수동 종료 없음 (${flags.join(', ')})`}</WarningNote>}

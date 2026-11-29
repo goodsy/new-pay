@@ -57,7 +57,7 @@ function renderScreen(overrides: Parameters<typeof fakeApi>[0] = {}, viewer = AP
   render(<ApprovalsScreen api={api} view={view} canDecide={view === 'pending'} viewer={viewer} memory={memory} />)
   return api
 }
-const row = () => screen.findByRole('row', { name: /BUSINESS_CRITICAL_CHANGE/ })
+const row = () => screen.findByRole('row', { name: /사업자 중요정보 변경/ })
 async function openPanel() {
   await user.click(within(await row()).getByRole('button', { name: '상세' }))
   return screen.findByRole('region', { name: '사업자 중요정보 변경 승인 상세' })
@@ -78,10 +78,12 @@ describe('ApprovalsScreen — 사업자 중요정보 변경(BIZ-CRIT-APPROVAL-00
     expect(within(r).getByText('사업자 중요정보 변경')).toBeInTheDocument()
     const panel = await openPanel()
     expect(await within(panel).findByText('대상: 데모 사업자 · 778-12-34567')).toBeInTheDocument()
-    const list = await within(panel).findByRole('list', { name: '변경 항목' })
+    // 기대값 변경(ADMIN-BIZ-UI-FB-001 ⑨ — 사용자 Demo 검토 2026-11-29 "항목·변경 전·변경 후 표, 중요 강조"): 목록 줄 '(중요)/(일반)' → 표 행(중요 = '중요' 배지 + 먼저, 일반 = 배지 없음).
+    // 값(서버 마스킹 값)·서버 분류(DRAFT 대표자 추가 = 일반)는 그대로.
+    const table = await within(panel).findByRole('table', { name: '변경 항목' })
     expect(api.businessApprovalChange).toHaveBeenCalledWith(APR)
-    expect(within(list).getAllByRole('listitem').map((li) => li.textContent)).toEqual([
-      '상호: 데모 사업자 → 데모 사업자 새 상호 (중요)', '사업체 전화: ****5678 → ****5679 (일반)', expect.stringMatching(/^대표자: .*\(일반\)$/),
+    expect(within(table).getAllByRole('row').slice(1).map((r) => within(r).getAllByRole('cell').map((c) => c.textContent))).toEqual([
+      ['상호 중요', '데모 사업자', '데모 사업자 새 상호'], ['사업체 전화', '****5678', '****5679'], ['대표자', '—', expect.stringMatching(/^이\*\*/)],
     ])
     for (const key of ['biz_', 'bcp_', REQUESTER]) expect(domOccurrences(document.body, key)).toEqual([])
   })
@@ -280,7 +282,7 @@ describe('ApprovalsScreen — 사업자 중요정보 변경(BIZ-CRIT-APPROVAL-00
     const approve = vi.fn(async () => ({ approvalId: APR, status: 'EXECUTED' }))
     const api = fakeApi({ approvals: vi.fn(async () => ({ approvals: [other] })), approve })
     render(<ApprovalsScreen api={api} view="pending" canDecide viewer={APPROVER} />)
-    const r = await screen.findByRole('row', { name: /ROLE_GRANT/ })
+    const r = await screen.findByRole('row', { name: /역할 부여/ })
     await user.type(within(r).getByLabelText('인증 코드(6자리)'), '123456')
     await user.click(within(r).getByRole('button', { name: '승인' }))
     expect(approve).toHaveBeenCalledWith(APR, '123456')

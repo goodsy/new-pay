@@ -55,7 +55,7 @@ describe('ADMIN-UI-WORKSPACE-001: 승인함 · 내 요청 in the reference list 
       approvals: vi.fn(async () => ({ approvals: [ownerApproval] })), approvalDetail: vi.fn(async () => ownerApproval), paymentTarget: vi.fn(async () => current),
     })
     await userEvent.click(within(await screen.findByRole('navigation', { name: '메뉴' })).getByRole('button', { name: '승인함' }))
-    const row = await screen.findByRole('row', { name: /OPERATOR_CORRECTION_CANCEL/ })
+    const row = await screen.findByRole('row', { name: /운영자 보정 취소/ })
     const card = screen.getByRole('main').querySelector(':scope > section.card')!
     expect(shape(card)).toEqual(['div.mapnote', 'div.tablewrap', 'div.tablebottom'])
     expect(within(card.querySelector('.mapnote') as HTMLElement).getByRole('heading', { level: 2, name: '승인함' })).toBeInTheDocument()
@@ -63,9 +63,10 @@ describe('ADMIN-UI-WORKSPACE-001: 승인함 · 내 요청 in the reference list 
     const wrap = card.querySelector('.tablewrap')!
     expect(wrap.querySelector('table')).toHaveAccessibleName('승인 대기 목록')
     expect(Array.from(wrap.querySelectorAll('th')).map((th) => th.textContent)).toEqual(['종류', '역할·원인', '대상', '요청자', '상태', '작업'])
-    // 종류는 시안 표 칸 모양(strong 이름 + small code), 상태는 .tag(title = 원래 code)
+    // 종류는 시안 표 칸 모양(strong 이름), 상태는 .tag(title = 원래 code).
+    // 기대값 변경(ADMIN-BIZ-UI-FB-001 ⑦ — 사용자 Demo 검토 2026-11-29 "종류 code 줄 삭제"): small code 줄 없음.
     expect(row.querySelector('td > strong')).toHaveTextContent('운영자 보정 취소')
-    expect(row.querySelector('td > small')).toHaveTextContent('OPERATOR_CORRECTION_CANCEL')
+    expect(row.querySelector('td > small')).toBeNull()
     expect(row.querySelector('td .tag')).toHaveAttribute('title', 'PENDING')
     // 결정 양식: 인증 코드 입력은 그대로(도움말 aria-describedby), 승인은 .btn.primary, 거절·상세는 .btn — 6자리 전에는 막혀 있다
     expect(within(row).getByLabelText('인증 코드(6자리)')).toHaveAccessibleDescription('6자리를 입력하면 승인·거절할 수 있습니다.')
@@ -89,7 +90,7 @@ describe('ADMIN-UI-WORKSPACE-001: 승인함 · 내 요청 in the reference list 
     const panel = await screen.findByRole('region', { name: '소유 서비스 실행 상세' })
     expect(shape(card)).toEqual(['div.mapnote', 'div.tablewrap', 'div.tablebottom', 'div.detailarea'])
     // reviewFix1 NIT-1: 상세를 연 행은 기존 tr.selected(거래 조회와 같음)
-    expect(screen.getByRole('row', { name: /OPERATOR_CORRECTION_CANCEL/ })).toHaveClass('selected')
+    expect(screen.getByRole('row', { name: /운영자 보정 취소/ })).toHaveClass('selected')
     const area = card.querySelector('.detailarea')!
     expect(area.querySelector(':scope > div > .eyebrow')).toHaveTextContent('승인함 / 상세')
     expect(within(area as HTMLElement).getByRole('heading', { level: 3 })).toHaveTextContent('승인 상세 apr_P')
@@ -109,7 +110,7 @@ describe('ADMIN-UI-WORKSPACE-001: 승인함 · 내 요청 in the reference list 
     const withdraw = vi.fn(async () => ({ status: 'WITHDRAWN' }))
     const approvals = vi.fn(async () => ({ approvals: [ownerApproval] }))
     const { container } = render(<ApprovalsScreen api={fakeApi({ approvals, withdraw })} view="mine" canDecide={false} />)
-    const row = await screen.findByRole('row', { name: /OPERATOR_CORRECTION_CANCEL/ })
+    const row = await screen.findByRole('row', { name: /운영자 보정 취소/ })
     expect(shape(container)).toEqual(['div.mapnote', 'div.tablewrap', 'div.tablebottom'])
     expect(within(container.querySelector('.mapnote') as HTMLElement).getByRole('heading', { level: 2, name: '내 요청' })).toBeInTheDocument()
     expect(container.querySelector('table')).toHaveAccessibleName('내 승인 요청 목록')
@@ -136,7 +137,7 @@ describe('ADMIN-UI-WORKSPACE-001: 승인함 · 내 요청 in the reference list 
       reacquisitionTargets: vi.fn(async () => ({ fileId: F1, readAt: '2026-11-05T01:00:00Z', items: [{ ...pinnedItem, eligible: true, refusal: null }] })),
     })
     render(<ApprovalsScreen api={api} view="pending" canDecide viewer={{ actorId: 'adm_A', roles: ['APPROVER'] }} />)
-    const row = await screen.findByRole('row', { name: /ACQ_REACQUISITION/ })
+    const row = await screen.findByRole('row', { name: /재매입/ })
     await userEvent.click(within(row).getByRole('button', { name: '상세' }))
     const panel = await screen.findByRole('region', { name: '재매입 승인 상세' })
     expect(panel).toHaveClass('card')

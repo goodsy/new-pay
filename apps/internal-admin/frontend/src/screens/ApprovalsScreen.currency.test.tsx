@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { ApprovalsScreen } from './ApprovalsScreen'
 import { fakeApi, storageIsEmpty } from '../test/fakeApi'
 import type { ApprovalView, MerchantApprovalDetail } from '../api/adminApi'
+import { approvalStatusLabel } from '../lib/labels'
 
 /**
  * 승인함의 B3-2 통화 활성화(MERCHANT-OPS-002 §8.4 B3-2-6 — D-MOPS-009 ② "승인 화면에 표시"): 종류 라벨 "통화 활성화", 상세 pinned — **"효력 시작: 승인 실행 즉시(MASTER 실행 시각으로 확정)"**
@@ -31,7 +32,7 @@ const item = (status: string, pinned: object = atExecution, patch: Partial<Merch
 async function open(view: ApprovalView, viewer = { actorId: 'adm_A', roles: ['APPROVER'] }, extra: Parameters<typeof fakeApi>[0] = {}) {
   const api = fakeApi({ approvals: vi.fn(async () => ({ approvals: [view] })), approvalDetail: vi.fn(async () => view), ...extra })
   render(<ApprovalsScreen api={api} view="pending" canDecide viewer={viewer} />)
-  const row = await screen.findByRole('row', { name: new RegExp(view.status) })
+  const row = await screen.findByRole('row', { name: new RegExp(approvalStatusLabel(view.status)) })
   return { api, row }
 }
 

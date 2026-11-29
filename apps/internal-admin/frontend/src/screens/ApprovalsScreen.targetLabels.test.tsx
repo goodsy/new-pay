@@ -6,6 +6,7 @@ import { apiError, fakeApi } from '../test/fakeApi'
 import { settle } from '../test/settle'
 import { domOccurrences } from '../test/domScan'
 import type { AdminApi, ApprovalView, MerchantApprovalDetail, MerchantTargetLabelPage } from '../api/adminApi'
+import { labelOf } from '../lib/labels'
 
 /**
  * MERCHANT-CODE-001 §8 MC-3-19 승인함·내 요청(§5.6.2 — D-ADMIN-UI-004 ③·D-MCODE-003): 가맹점 대상 기존 행(target_ref `mer_`)·새 행(target_ref 코드) 모두 "데모상점 · demoshop01",
@@ -65,10 +66,10 @@ describe('MC-3-19 승인함·내 요청 — 가맹점 대상 칸·행 접근 이
       renderScreen([legacyRow, newRow, accountRow], { merchantLabels }, view)
       // FLAKY-FIX-001: 목록·라벨 응답(이미 끝난 Promise)이 반영될 때까지 microtask를 비운 뒤 한 번만 질의한다 — findAllByRole 1초 polling은 게이트 부하에서 넘쳤다(단언 그대로).
       await settle()
-      const merchantRows = screen.getAllByRole('row', { name: `MERCHANT_CONTRACT_APPROVAL ${LABEL} PENDING` })
+      const merchantRows = screen.getAllByRole('row', { name: `가맹점 계약 승인 ${LABEL} 대기` })
       expect(merchantRows).toHaveLength(2)
       for (const row of merchantRows) expect(within(row).getByText(LABEL)).toBeInTheDocument()
-      expect(screen.getByRole('row', { name: 'ROLE_GRANT adm_T PENDING' })).toBeInTheDocument()
+      expect(screen.getByRole('row', { name: '역할 부여 adm_T 대기' })).toBeInTheDocument()
       expect(merchantLabels).toHaveBeenCalledTimes(1)
       expect(merchantLabels).toHaveBeenCalledWith([MER])
       expect(screen.queryByText(NOTE)).toBeNull()
@@ -81,7 +82,7 @@ describe('MC-3-19 승인함·내 요청 — 가맹점 대상 칸·행 접근 이
     const merchantLabels = okLabels({})
     renderScreen([accountRow], { merchantLabels })
     await settle()
-    screen.getByRole('row', { name: 'ROLE_GRANT adm_T PENDING' })
+    screen.getByRole('row', { name: '역할 부여 adm_T 대기' })
     expect(merchantLabels).not.toHaveBeenCalled()
   })
 
@@ -99,7 +100,7 @@ describe('MC-3-19 승인함·내 요청 — 가맹점 대상 칸·행 접근 이
     })
     renderScreen(rows, { merchantLabels })
     // 120행 렌더 + 순차 3회 — 전체 시험 동시 실행 부하에서도 기다리도록 findBy 대기 상한만 늘린다(기대값 불변).
-    expect(await screen.findByRole('row', { name: `MERCHANT_CONTRACT_APPROVAL 상점 · shop${ids[119]!.slice(-6)} PENDING` }, { timeout: 10000 })).toBeInTheDocument()
+    expect(await screen.findByRole('row', { name: `가맹점 계약 승인 상점 · shop${ids[119]!.slice(-6)} 대기` }, { timeout: 10000 })).toBeInTheDocument()
     const sorted = [...ids].sort()
     expect(merchantLabels.mock.calls.map(([batch]) => batch)).toEqual([sorted.slice(0, 50), sorted.slice(50, 100), sorted.slice(100)])
     expect(maxInFlight).toBe(1)
@@ -109,7 +110,7 @@ describe('MC-3-19 승인함·내 요청 — 가맹점 대상 칸·행 접근 이
   it('OK but the key is absent → "가맹점 정보 없음" (no note line)', async () => {
     renderScreen([legacyRow], { merchantLabels: okLabels({}) })
     await settle()
-    expect(screen.getByRole('row', { name: 'MERCHANT_CONTRACT_APPROVAL 가맹점 정보 없음 PENDING' })).toBeInTheDocument()
+    expect(screen.getByRole('row', { name: '가맹점 계약 승인 가맹점 정보 없음 대기' })).toBeInTheDocument()
     expect(screen.queryByText(NOTE)).toBeNull()
     noInternalKeys()
   })
@@ -125,7 +126,7 @@ describe('MC-3-19 승인함·내 요청 — 가맹점 대상 칸·행 접근 이
       await settle()
       expect(screen.getByText(NOTE)).toHaveAttribute('role', 'note')
       expect(screen.getAllByText(NOTE)).toHaveLength(1)
-      const rows = screen.getAllByRole('row', { name: 'MERCHANT_CONTRACT_APPROVAL — PENDING' })
+      const rows = screen.getAllByRole('row', { name: '가맹점 계약 승인 — 대기' })
       expect(rows).toHaveLength(2)
       expect(within(rows[1]!).getByText('—')).toBeInTheDocument()
       expect(screen.queryByRole('alert')).toBeNull()
@@ -144,12 +145,12 @@ describe('MC-3-19 승인함·내 요청 — 가맹점 대상 칸·행 접근 이
     const merchantLabels = vi.fn(() => new Promise<MerchantTargetLabelPage>((resolve) => { release = resolve }))
     renderScreen([legacyRow], { merchantLabels })
     await settle()
-    expect(screen.getByRole('row', { name: 'MERCHANT_CONTRACT_APPROVAL — PENDING' })).toBeInTheDocument()
+    expect(screen.getByRole('row', { name: '가맹점 계약 승인 — 대기' })).toBeInTheDocument()
     expect(screen.queryByText(NOTE)).toBeNull()
     noInternalKeys()
     release({ items: [{ merchantId: MER, name: '데모상점', code: 'demoshop01' }], labels: 'OK' })
     await settle()
-    expect(screen.getByRole('row', { name: `MERCHANT_CONTRACT_APPROVAL ${LABEL} PENDING` })).toBeInTheDocument()
+    expect(screen.getByRole('row', { name: `가맹점 계약 승인 ${LABEL} 대기` })).toBeInTheDocument()
   })
 })
 
@@ -179,7 +180,7 @@ describe('MC-3-19 승인 상세 5종 — 요청 시 코드 → 현재 코드', (
   async function openDetail(row: ApprovalView, labels: Record<string, [string, string]>) {
     renderScreen([row], { merchantLabels: okLabels(labels) })
     await settle()
-    const tr = screen.getByRole('row', { name: new RegExp(`^${row.kind} `) })
+    const tr = screen.getByRole('row', { name: new RegExp(`^${labelOf(row.kind)} `) })
     await userEvent.click(within(tr).getByRole('button', { name: '상세' }))
     await settle()
     return tr

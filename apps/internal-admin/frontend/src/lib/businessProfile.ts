@@ -485,3 +485,70 @@ export function changeText(change: BusinessHistoryChange): string {
   if (!('before' in change)) return `${label}: ${valueText(change.field, change.after)}`
   return `${label}: ${valueText(change.field, change.before)} → ${valueText(change.field, change.after)}`
 }
+
+/** 변경 표 한 행(ADMIN-BIZ-UI-FB-001 ⑨ — 승인 상세 '항목 | 변경 전 | 변경 후'). 값은 저장 마스킹 값 그대로(BR-BIZ-043), 이전 값이 없는 첫 입력은 '—'. */
+export interface ChangeCells { field: string; label: string; before: string; after: string }
+
+/**
+ * [changeText]와 같은 값으로 전·후 칸을 나눈다: 목록 항목(대표자·업태·종목·주소·담당자)은 종료 행을 변경 전, 추가 행을 변경 후에(없으면 '—'),
+ * 단일 값은 before → after(before key가 없으면 '—').
+ */
+export function changeCells(change: BusinessHistoryChange): ChangeCells {
+  const label = HISTORY_FIELD_LABELS[change.field] ?? change.field
+  const NONE = '—'
+  if (change.ended !== undefined || change.added !== undefined) {
+    const rows = (list: Record<string, unknown>[] | undefined) => (list && list.length > 0 ? list.map((r) => rowText(change.field, r)).join(', ') : NONE)
+    return { field: change.field, label, before: rows(change.ended), after: rows(change.added) }
+  }
+  return { field: change.field, label, before: 'before' in change ? valueText(change.field, change.before) : NONE, after: valueText(change.field, change.after) }
+}
+
+// ── 고친 칸의 오류 지우기(ADMIN-BIZ-UI-FB-001 ⑥) ───────────────────────
+
+const SCALAR_ERROR_KEYS: readonly (readonly [keyof BusinessForm, string])[] = [
+  ['businessType', 'businessType'], ['displayName', 'displayName'], ['corporateRegistrationNumber', 'registration.corporateRegistrationNumber'],
+  ['openingDate', 'registration.openingDate'], ['englishName', 'registration.englishName'], ['phoneNumber', 'registration.phoneNumber'], ['email', 'registration.email'],
+]
+const ADDRESS_FIELDS = ['postalCode', 'baseAddress', 'detailAddress'] as const
+
+/**
+ * 폼 [before] → [after]로 바뀐 칸의 오류 key(화면 칸 key — [fieldKeyOf])를 뺀 오류(⑥ — 사용자 Demo 검토 2026-11-29, 가역 화면 세부). 목록 행이 바뀌면 그 목록 전체 오류
+ * (`categories`·`addresses`·`representatives`·`contacts`)도 뺀다. 바뀌지 않은 칸의 오류는 그대로(다음 저장 때 화면 검사가 다시 정한다 — 판정 권위는 서버).
+ */
+export function errorsAfterEdit(errors: Readonly<Record<string, string>>, before: BusinessForm, after: BusinessForm): Readonly<Record<string, string>> {
+  const stale = new Set<string>()
+  for (const [field, key] of SCALAR_ERROR_KEYS) if (before[field] !== after[field]) stale.add(key)
+  for (const list of ['businessTypes', 'businessItems'] as const) {
+    for (let i = 0; i < Math.max(before[list].length, after[list].length); i += 1) {
+      if (before[list][i] !== after[list][i]) {
+        stale.add(`${list}[${i}]`)
+        stale.add('categories')
+      }
+    }
+  }
+  for (const prefix of ['registeredAddress', 'actualAddress'] as const) {
+    for (const f of ADDRESS_FIELDS) {
+      if (before[prefix][f] !== after[prefix][f] || (prefix === 'actualAddress' && before.actualDifferent !== after.actualDifferent)) {
+        stale.add(`${prefix}.${f}`)
+        stale.add('addresses')
+      }
+    }
+  }
+  if (before.actualDifferent !== after.actualDifferent) stale.add('addresses')
+  const rows = <T extends object>(list: 'representatives' | 'contacts', b: readonly T[], a: readonly T[], keyOf: (field: string) => string | null) => {
+    for (let i = 0; i < Math.max(b.length, a.length); i += 1) {
+      const x = (b[i] ?? {}) as Record<string, unknown>
+      const y = (a[i] ?? {}) as Record<string, unknown>
+      for (const field of new Set([...Object.keys(x), ...Object.keys(y)])) {
+        if (x[field] === y[field]) continue
+        const key = keyOf(field)
+        if (key) stale.add(`${list}[${i}].${key}`)
+        stale.add(list)
+      }
+    }
+  }
+  rows('representatives', before.representatives, after.representatives, (f) => f)
+  rows('contacts', before.contacts, after.contacts, (f) => (f === 'primary' ? null : f))
+  if (stale.size === 0) return errors
+  return Object.fromEntries(Object.entries(errors).filter(([key]) => !stale.has(key)))
+}

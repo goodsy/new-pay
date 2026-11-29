@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { ApprovalsScreen } from './ApprovalsScreen'
 import { apiError, fakeApi, storageIsEmpty } from '../test/fakeApi'
 import type { ApprovalView, OwnerDetail } from '../api/adminApi'
+import { approvalStatusLabel } from '../lib/labels'
 
 const owner: OwnerDetail = {
   amountMinor: 7000, currency: 'KRW', purposeKind: 'INCIDENT_OR_RECON_CORRECTION', pinnedTarget: { paymentId: 'pay_1' }, approvedAt: '2026-10-28T00:00:00Z',
@@ -23,7 +24,7 @@ const approver = { actorId: 'adm_A', roles: ['APPROVER'] }
 async function openDetail(view: ApprovalView, viewer = approver, extra: Parameters<typeof fakeApi>[0] = {}) {
   const api = fakeApi({ approvals: vi.fn(async () => ({ approvals: [view] })), approvalDetail: vi.fn(async () => view), ...extra })
   render(<ApprovalsScreen api={api} view="mine" canDecide={false} viewer={viewer} />)
-  const row = await screen.findByRole('row', { name: new RegExp(view.status) })
+  const row = await screen.findByRole('row', { name: new RegExp(approvalStatusLabel(view.status)) })
   await userEvent.click(within(row).getByRole('button', { name: '상세' }))
   return { api, panel: await screen.findByRole('region', { name: '소유 서비스 실행 상세' }) }
 }
@@ -45,7 +46,8 @@ describe('ApprovalsScreen — owner-service approvals (S8 §4.20, I-105)', () =>
 
   it('EXECUTED shows the cancellation reference', async () => {
     const executed = await openDetail(item('EXECUTED', { ownerReference: 'pcn_1' }))
-    expect(executed.panel).toHaveTextContent('실행됨 — 취소 참조 pcn_1')
+    // 기대값 변경(ADMIN-BIZ-UI-FB-001 리뷰 N-5): 결과 머리 '실행됨' → 배지와 같은 '승인 완료'.
+    expect(executed.panel).toHaveTextContent('승인 완료 — 취소 참조 pcn_1')
   })
 
   it('OWNER_REJECTED shows the owner code', async () => {
@@ -86,7 +88,7 @@ describe('ApprovalsScreen — owner-service approvals (S8 §4.20, I-105)', () =>
     const pending = { ...item('PENDING'), decidedBy: null, decidedByDisplayName: null, decidedAt: null, owner: undefined }
     const api = fakeApi({ approvals: vi.fn(async () => ({ approvals: [pending] })), approve: vi.fn(async () => ({ approvalId: 'apr_PENDING', status: 'EXECUTING' })) })
     render(<ApprovalsScreen api={api} view="pending" canDecide viewer={approver} />)
-    const row = await screen.findByRole('row', { name: /OPERATOR_CORRECTION_CANCEL pay_1 PENDING/ })
+    const row = await screen.findByRole('row', { name: /운영자 보정 취소 pay_1 대기/ })
     const approve = within(row).getByRole('button', { name: '승인' })
     expect(approve).toBeDisabled()
     await userEvent.type(within(row).getByLabelText('인증 코드(6자리)'), '123456')
@@ -104,7 +106,7 @@ describe('ApprovalsScreen — owner-service approvals (S8 §4.20, I-105)', () =>
     const approvalDetail = vi.fn(async () => state)
     const api = fakeApi({ approvals: vi.fn(async () => ({ approvals: [state] })), approvalDetail, reject })
     render(<ApprovalsScreen api={api} view="pending" canDecide viewer={approver} />)
-    const row = await screen.findByRole('row', { name: /PENDING/ })
+    const row = await screen.findByRole('row', { name: /대기/ })
     await userEvent.click(within(row).getByRole('button', { name: '상세' }))
     expect(within(await screen.findByRole('region', { name: '소유 서비스 실행 상세' })).getByTitle('PENDING')).toBeInTheDocument()
     await userEvent.type(within(row).getByLabelText('인증 코드(6자리)'), '123456')

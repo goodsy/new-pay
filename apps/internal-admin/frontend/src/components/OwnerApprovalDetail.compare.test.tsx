@@ -24,7 +24,7 @@ async function open(target: () => Promise<PaymentTargetView>) {
     approve: vi.fn(async () => ({ approvalId: 'apr_P', status: 'EXECUTING' })),
   })
   render(<ApprovalsScreen api={api} view="pending" canDecide viewer={{ actorId: 'adm_A', roles: ['APPROVER'] }} />)
-  const row = await screen.findByRole('row', { name: /PENDING/ })
+  const row = await screen.findByRole('row', { name: /대기/ })
   await userEvent.click(within(row).getByRole('button', { name: '상세' }))
   const panel = await screen.findByRole('region', { name: '소유 서비스 실행 상세' })
   return { api, row, panel }

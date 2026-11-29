@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { ApprovalsScreen } from './ApprovalsScreen'
 import { fakeApi, storageIsEmpty } from '../test/fakeApi'
 import type { ApprovalView, MerchantApprovalDetail } from '../api/adminApi'
+import { approvalStatusLabel } from '../lib/labels'
 
 /**
  * 승인함의 B3-1 종류(MERCHANT-OPS-002 §8.3 B3-1 9 — §9.17): 종류 라벨 "결제수단 개통 승인"·"Site 심사 승인", pinned 상세(대상 상태·PRIMARY·Site·등록자), "근거 보기"(라벨이 의미를 말한다 —
@@ -43,7 +44,7 @@ const item = (kind: string, status: string, patch: Partial<MerchantApprovalDetai
 async function open(view: ApprovalView, viewer = { actorId: 'adm_A', roles: ['APPROVER'] }, extra: Parameters<typeof fakeApi>[0] = {}) {
   const api = fakeApi({ approvals: vi.fn(async () => ({ approvals: [view] })), approvalDetail: vi.fn(async () => view), ...extra })
   render(<ApprovalsScreen api={api} view="pending" canDecide viewer={viewer} />)
-  const row = await screen.findByRole('row', { name: new RegExp(view.status) })
+  const row = await screen.findByRole('row', { name: new RegExp(approvalStatusLabel(view.status)) })
   return { api, row }
 }
 

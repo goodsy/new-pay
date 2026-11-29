@@ -1,5 +1,6 @@
 import { useId, type FormEvent, type ReactNode } from 'react'
 import { cn } from '../lib/utils'
+import type { FieldWidth } from './FormRow'
 
 /**
  * 목록 필터 묶음(MERCHANT-IA-001 B6 — 사용자 결정 D-ADMIN-UI-011 ①, pg-lab 목록 패턴): 검색 조건을 한 카드 안에 '항목명 | 입력' 칸으로 묶고(넓은 폭 2열, 1100px 이하 1열),
@@ -36,8 +37,9 @@ export function FilterPanel({ label, onSubmit, onReset, busy = false, resetWhile
  * 필터 묶음의 칸 하나: 왼쪽 이름, 오른쪽 입력. [group]이면 입력이 여럿(예: 등록일 시작~끝)이라 이름을 role=group의 이름으로 잇고(각 입력은 자기 aria-label),
  * 아니면 `<label for>`. [error]가 있으면 입력 아래 오류 글자(id = [errorId] 또는 자동) — children 둘째 인자 describedBy로 받아 입력의 aria-describedby에 붙인다.
  * [wide]는 넓은 폭에서도 한 줄 전체(두 칸 자리)를 쓴다.
+ * [width] = 칸 안 입력·선택의 최대 폭 단계(ADMIN-BIZ-UI-FB-001 — FormRow와 같은 .fw-* 단계, 기간처럼 입력이 여럿이면 각각). 없으면(full) 칸 폭을 다 쓴다(기존 모양).
  */
-export function FilterField({ label, hint, error, errorId, describedBy, group = false, wide = false, children }: {
+export function FilterField({ label, hint, error, errorId, describedBy, group = false, wide = false, width = 'full', children }: {
   label: string
   /** 칸 아래 늘 보이는 짧은 설명(B6 리뷰 M-1 — 예: 가맹점 코드 '예전 코드도 찾음'). aria-describedby로 잇는다. */
   hint?: string
@@ -48,6 +50,7 @@ export function FilterField({ label, hint, error, errorId, describedBy, group = 
   describedBy?: string
   group?: boolean
   wide?: boolean
+  width?: FieldWidth
   children: (id: string, describedBy: string | undefined) => ReactNode
 }) {
   const base = useId()
@@ -61,7 +64,7 @@ export function FilterField({ label, hint, error, errorId, describedBy, group = 
       {group
         ? <span id={labelId} className="filterlabel">{label}</span>
         : <label htmlFor={inputId} className="filterlabel">{label}</label>}
-      <div className="filtercontrol" role={group ? 'group' : undefined} aria-labelledby={group ? labelId : undefined}>
+      <div className={cn('filtercontrol', width !== 'full' && `fw-${width}`)} role={group ? 'group' : undefined} aria-labelledby={group ? labelId : undefined}>
         {children(inputId, described)}
         {error && <p id={ownErrorId} className="filtererror">{error}</p>}
         {hint && <p id={hintId} className="filterhint">{hint}</p>}

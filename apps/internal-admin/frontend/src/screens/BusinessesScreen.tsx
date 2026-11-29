@@ -22,7 +22,8 @@ import { defaultSubmissionId, type BusinessRef, type HandoffState } from '../lib
 import { displayRegistrationNumber, isRegistrationNumber } from '../lib/registrationNumber'
 import { useRemembered, type ScreenMemory } from '../lib/screenMemory'
 import { BusinessProfileFormScreen } from './BusinessProfileFormScreen'
-import { BusinessContractProgressSection } from './BusinessContractProgressSection'
+import { BusinessContractProgressSection, BUSINESS_CONTRACT_STATUS_TONE } from './BusinessContractProgressSection'
+import { BUSINESS_CONTRACT_STATUS_LABELS } from '../lib/contractProgress'
 
 /**
  * 사업자 조회 탭(BUSINESS-PROFILE-001 §8.2 — BIZ-4): 목록·검색(keyset "더 보기") → 상세(섹션 1~6 원문 — D-BIZ-006 ②, 열람마다 서버 감사) → 이력·수정·등록 완료.
@@ -62,7 +63,7 @@ interface Filters { displayNamePrefix: string; businessType: string; registratio
 /** 목록 결과(검색 = keyset 쪽 이어붙임, 번호 조회 = 0/1건 — 같은 표 모양). */
 /** 목록 결과 — 일반 검색(BusinessListItem)과 번호 조회(BusinessLookupItem, 짧은 결과 모양 — MERCHANT-IA-001 B2)는 행 모양이 달라 출처로 나눈다. */
 type ListState =
-  | { source: 'search'; criteria: BusinessSearchInput; items: BusinessListItem[]; next: string | null }
+  | { source: 'search'; criteria: BusinessSearchInput; items: BusinessListItem[]; next: string | null; /** 읽은 쪽 수(첫 쪽 + '더 보기' — 리뷰 m-1 다시 읽기 상한). 옛 메모리 값에는 없다. */ pages?: number }
   | { source: 'lookup'; criteria: BusinessSearchInput; items: BusinessLookupItem[]; next: null }
 interface HistoryState { businessId: string; items: BusinessHistoryEntry[]; nextAfter: number | null }
 
@@ -96,13 +97,23 @@ const clearEdit = (memory: ScreenMemory) => {
 }
 
 /** 다른 화면의 상세 링크(중복 안내 — D-BIZ-003, 가맹점 등록 ① DRAFT — D-BIZ-006 ③): 메모리에 선택만 두고 상세를 다시 읽게 한다(URL 없음). */
-export function openBusinessIn(memory: ScreenMemory, businessId: string) {
+export function openBusinessIn(memory: ScreenMemory, businessId: string, { keepListScroll = false }: { keepListScroll?: boolean } = {}) {
   memory.write('view', { kind: 'detail', businessId })
   memory.write('detail.tab', 'info')
   memory.remove('detail.doc')
   memory.remove('history')
   // B5 리뷰 MINOR-1: 같은 사업자를 다시 열어도 연결 가맹점은 다시 읽는다(이력과 같은 규칙).
   memory.remove('linked')
+  // ADMIN-BIZ-UI-FB-001 ⑤: 목록 밖(다른 화면 링크·상세 안 다른 사업자 링크)에서 연 상세는 되돌릴 목록 스크롤이 없다(목록 '상세'는 연 뒤 다시 적는다).
+  // 리뷰 M-1: 상세 안에서 같은 사업자를 다시 열 때(저장 성공·다시 불러오기·결과 불명 포기 뒤 다시 읽기)는 목록 스크롤을 그대로 둔다([keepListScroll]).
+  if (!keepListScroll) memory.remove('list.scrollY')
+}
+
+/**
+ * ADMIN-BIZ-UI-FB-001 리뷰 m-3(Coordinator 결정 — 등록도 포함): 사업자 등록 탭에서 등록이 성공하면 사업자 목록을 낡은 것으로 표시한다 — 목록으로 돌아오면 같은 조건으로 다시 읽어 새 사업자가 보인다.
+ */
+export function markBusinessListStale(memory: ScreenMemory) {
+  memory.write('list.stale', true)
 }
 
 /**
@@ -146,6 +157,14 @@ export function BusinessesScreen({
   const [handoff, setHandoff] = useState<'locked' | 'confirm' | null>(null)
   const [editBase] = useRemembered<BusinessDetail | null>(memory, EDIT_BASE, null)
   const [editStatus] = useRemembered<{ kind?: string } | null>(memory, `${EDIT_KEY}.cmd.status`, null)
+  /**
+   * ADMIN-BIZ-UI-FB-001 ⑤: 상세에서 저장이 성공했다 — 목록으로 돌아오면 같은 조건으로 다시 읽는다(읽은 쪽 수 유지). 목록 스크롤 위치는 목록에서 상세를 열 때 App 메모리에만
+   * (`list.scrollY` — 숫자 하나, URL·history·저장소 없음 — D-ADMIN-UI-004 ③).
+   */
+  const [stale, setStale] = useRemembered<boolean>(memory, 'list.stale', false)
+  const restoreScroll = useRef<number | null>(null)
+  const reloading = useRef(false)
+  const reloadFailed = useRef(false)
 
   const fail = (e: unknown, lookup = false, target: (m: string) => void = setError) => {
     const code = codeOf(e)
@@ -158,7 +177,8 @@ export function BusinessesScreen({
     setError(null)
     try {
       const page = await api.searchBusinesses(append && list?.next ? { ...criteria, after: list.next } : criteria)
-      setList({ source: 'search', criteria, items: append && list?.source === 'search' ? [...list.items, ...page.items] : page.items, next: page.next })
+      const prev = append && list?.source === 'search' ? list : null
+      setList({ source: 'search', criteria, items: prev ? [...prev.items, ...page.items] : page.items, next: page.next, pages: prev ? (prev.pages ?? 1) + 1 : 1 })
     } catch (e) {
       fail(e)
     } finally {
@@ -170,6 +190,52 @@ export function BusinessesScreen({
   useEffect(() => {
     if (view.kind === 'list' && list === null && !cleared && !busy && error === null) void runSearch({}, false)
   }, [view.kind, list])
+
+  /**
+   * ⑤ 저장·등록 뒤 목록 다시 읽기: 같은 조건으로 첫 쪽부터, 전에 읽은 쪽 수까지만(리뷰 m-1 — 더 읽지 않는다). 빈 쪽이 오거나 다음 쪽이 없으면 멈춘다.
+   * 번호 조회 결과는 번호를 다시 보내지 않는다(그대로). 실패하면 낡은 목록을 그대로 두고 list.stale을 남긴다(리뷰 m-2 — 오류 줄 '다시 읽기', 다음에 목록으로 돌아올 때 다시).
+   * 다시 읽기 한 번의 목록 조회 감사 단위(쪽마다/한 번)는 B3(D-GOV-028 ① 목록 조회 감사)가 정한다 — 지금은 쪽마다 일반 목록 조회와 같다.
+   */
+  const reloadList = async (criteria: BusinessSearchInput, pages: number) => {
+    reloading.current = true
+    setBusy(true)
+    setError(null)
+    try {
+      let items: BusinessListItem[] = []
+      let next: string | null = null
+      let read = 0
+      do {
+        const page = await api.searchBusinesses(next === null ? criteria : { ...criteria, after: next })
+        read += 1
+        items = [...items, ...page.items]
+        next = page.next
+        if (page.items.length === 0) break
+      } while (next !== null && read < pages)
+      reloading.current = false
+      setStale(false)
+      setList({ source: 'search', criteria, items, next, pages: read })
+    } catch (e) {
+      reloading.current = false
+      reloadFailed.current = true
+      fail(e)
+    } finally {
+      reloading.current = false
+      setBusy(false)
+    }
+  }
+  const reloadCurrent = () => {
+    if (list?.source === 'search') void reloadList(list.criteria, list.pages ?? 1)
+  }
+  // 리뷰 N-4: busy가 풀린 뒤에도 다시 본다(deps에 busy). 실패한 방문에서는 자동으로 되풀이하지 않는다(reloadFailed — 목록을 떠나면 풀린다).
+  useEffect(() => {
+    if (view.kind !== 'list') {
+      reloadFailed.current = false
+      return
+    }
+    if (!stale || busy || reloadFailed.current) return
+    if (list?.source === 'search') reloadCurrent()
+    else setStale(false)
+  }, [view.kind, stale, busy])
 
   // 상세: 선택한 사업자 문서가 없으면 읽는다(열람마다 서버 감사 BUSINESS_VIEWED).
   useEffect(() => {
@@ -228,17 +294,25 @@ export function BusinessesScreen({
   useEffect(() => {
     if (focusTitle.current && titleRef.current) {
       focusTitle.current = false
-      titleRef.current.focus()
+      // ⑤: 스크롤을 되돌릴 목록이면 초점 이동이 화면을 맨 위로 끌어올리지 않게 한다.
+      titleRef.current.focus(restoreScroll.current !== null ? { preventScroll: true } : undefined)
     }
   })
+  // ⑤ 목록 스크롤 복원(제목 초점 다음 — 초점은 preventScroll): 목록으로 돌아온 뒤(다시 읽는 중이면 다 읽은 뒤) 상세를 열 때의 위치로. 0이면 부르지 않는다(맨 위 그대로).
+  useEffect(() => {
+    if (view.kind !== 'list' || restoreScroll.current === null || reloading.current) return
+    const y = restoreScroll.current
+    restoreScroll.current = null
+    if (y > 0) window.scrollTo(0, y)
+  })
 
-  const openDetail = (businessId: string) => {
+  const openDetail = (businessId: string, keepListScroll = false) => {
     setHandoff(null)
     setLeave(null)
     // B5 리뷰 NIT-1: 사업자를 바꾸면 연결 가맹점 읽기 상태(진행·오류)도 새로.
     setLinkedBusy(false)
     setLinkedError(null)
-    openBusinessIn(memory, businessId)
+    openBusinessIn(memory, businessId, { keepListScroll })
   }
 
   /**
@@ -357,6 +431,8 @@ export function BusinessesScreen({
       if (unresolvedEditOf(memory) === null) clearEdit(memory)
       if (to.kind === 'list') {
         setHandoff(null)
+        const y = memory.read('list.scrollY')
+        restoreScroll.current = typeof y === 'number' ? y : null
         setView(LIST)
         focusTitle.current = true
       } else onOpenMerchant?.(to.merchantId)
@@ -377,12 +453,10 @@ export function BusinessesScreen({
     }
     return (
       <section aria-label="사업자 상세" className="flex flex-col gap-4">
-        {/* B5: OPERATOR 편집 폼은 하단 저장 줄에 '목록으로'가 있다(pg-lab식) — 위쪽 버튼은 편집 폼이 없을 때(조회 역할·편집 불가)만. */}
-        {!editable && (
-          <div>
-            <Button type="button" variant="outline" size="sm" onClick={() => request({ kind: 'list' })}>목록으로</Button>
-          </div>
-        )}
+        {/* ADMIN-BIZ-UI-FB-001 ⑤(사용자 Demo 검토 2026-11-29): 위쪽 '목록으로'는 늘(OPERATOR 편집 폼 포함 — 하단 저장 줄의 '목록으로'도 그대로). 저장하지 않은 변경 확인 그대로. */}
+        <div>
+          <Button type="button" variant="outline" size="sm" onClick={() => request({ kind: 'list' })}>목록으로</Button>
+        </div>
         {detailError && <ErrorNotice>{detailError}</ErrorNotice>}
         {!current && !detailError && <p className="text-sm text-muted-foreground"><Spinner active /> 불러오는 중…</p>}
         {current && (
@@ -390,7 +464,15 @@ export function BusinessesScreen({
             <div className="flex flex-wrap items-center gap-2">
               {/* 리뷰 MINOR-2: 상세 화면 제목 — 버튼 전환 초점 자리(h2 tabIndex -1, 같은 초점 링). 목록 제목(h2)과 같은 단계(목록이 숨겨진 화면 — 모양 class 그대로). */}
               <h2 ref={titleRef} tabIndex={-1} className="text-base font-bold text-heading">{current.business.businessName}</h2>
-              <Badge variant={current.business.registrationStatus === 'REGISTERED' ? 'success' : 'warning'}>{labelIn(REGISTRATION_STATUS_LABELS, current.business.registrationStatus)}</Badge>
+              {/* ADMIN-BIZ-UI-FB-001 ④: 등록 상태 + 지금 사업자 계약 상태(같은 상세 응답의 계약 진행 — 다시 부르지 않는다). 계약 진행을 읽지 못하면 계약 배지 없음. */}
+              <span role="group" aria-label="사업자 상태" className="flex flex-wrap items-center gap-2">
+                <Badge variant={current.business.registrationStatus === 'REGISTERED' ? 'success' : 'warning'}>{labelIn(REGISTRATION_STATUS_LABELS, current.business.registrationStatus)}</Badge>
+                {current.contractProgress?.available && (
+                  current.contractProgress.businessContract
+                    ? <Badge variant={BUSINESS_CONTRACT_STATUS_TONE[current.contractProgress.businessContract.status] ?? 'secondary'}>{`계약 ${labelIn(BUSINESS_CONTRACT_STATUS_LABELS, current.contractProgress.businessContract.status)}`}</Badge>
+                    : <Badge variant="secondary">계약 없음</Badge>
+                )}
+              </span>
               {/* BIZ-CRIT-APPROVAL-001 §5.3: 미해결 중요정보 변경 승인 — 상태·요청 시각만(내용·요청자 없음). 요청 철회는 승인함 '내 요청'. */}
               {current.pendingCriticalChange && (
                 <span role="status" aria-label="중요정보 변경 승인 대기" className="flex flex-wrap items-center gap-1 text-xs">
@@ -505,17 +587,18 @@ export function BusinessesScreen({
                       onSessionEnded={onSessionEnded}
                       onSaved={(businessId) => {
                         clearEdit(memory)
-                        openDetail(businessId)
+                        setStale(true)
+                        openDetail(businessId, businessId === current.business.businessId)
                       }}
                       onOpenBusiness={openDetail}
                       onReload={() => {
                         clearEdit(memory)
-                        openDetail(current.business.businessId)
+                        openDetail(current.business.businessId, true)
                       }}
                       onAbandon={() => {
                         // 결과 불명 포기: 편집 메모리를 비우고 상세를 다시 읽는다(다음 편집은 최신 상세가 기준).
                         clearEdit(memory)
-                        openDetail(current.business.businessId)
+                        openDetail(current.business.businessId, true)
                       }}
                       onBack={() => request({ kind: 'list' })}
                       // BIZ-CRIT-APPROVAL-001 §5.3: 대기 여부는 최신 상세 값(편집 기준은 version이 같으면 다시 고정하지 않는다), 승인 요청 뒤 상세를 다시 읽어 배지를 보인다.
@@ -573,6 +656,13 @@ export function BusinessesScreen({
   }
 
   // ── 목록 ──
+  /** 목록 '상세': 지금 목록 스크롤 위치를 App 메모리에 두고(⑤ 돌아올 때 복원) 상세를 연다 — 제목으로 초점. */
+  const openFromList = (businessId: string) => {
+    const y = window.scrollY
+    openDetail(businessId)
+    memory.write('list.scrollY', y)
+    focusTitle.current = true
+  }
   const set = (patch: Partial<Filters>) => setFilters({ ...filters, ...patch })
   /** B6 '초기화': 입력·오류·결과를 비우는 화면 동작만(서버 호출 없음 — 자동 첫 쪽 읽기도 막는다). 검색 중에는 버튼이 막혀 있다. */
   const resetSearch = () => {
@@ -596,13 +686,13 @@ export function BusinessesScreen({
       {/* MERCHANT-IA-001 B6(사용자 결정 D-ADMIN-UI-011 ① — pg-lab 목록 패턴, 명세 §4.1): 검색 조건을 한 카드 안 '항목명 | 입력' 칸으로 묶고 아래 오른쪽 '초기화'·'검색'('조회' → '검색' 용어 통일).
           번호를 넣으면 다른 조건은 비활성·번호는 보낸 즉시 비움·검색 조건과 호출 인자는 그대로. 감사 안내는 묶음 아래 한 줄. */}
       <FilterPanel label="사업자 검색" onSubmit={search} onReset={resetSearch} busy={busy}>
-        <FilterField label="사업자등록번호" error={numberError ? '사업자등록번호는 숫자 10자리입니다.' : null} describedBy={numberNoteId}>
+        <FilterField label="사업자등록번호" width="sm" error={numberError ? '사업자등록번호는 숫자 10자리입니다.' : null} describedBy={numberNoteId}>
           {(id, describedBy) => <RegistrationNumberInput plain id={id} placeholder="000-00-00000" value={number} onValueChange={(v) => { setNumber(v); setNumberError(false) }} aria-describedby={describedBy} aria-invalid={numberError || undefined} />}
         </FilterField>
-        <FilterField label="상호">
+        <FilterField label="상호" width="md">
           {(id) => <input id={id} value={filters.displayNamePrefix} disabled={byNumber} autoComplete="off" placeholder="앞부분 일치" onChange={(e) => set({ displayNamePrefix: e.target.value })} />}
         </FilterField>
-        <FilterField label="사업체 구분">
+        <FilterField label="사업체 구분" width="xs">
           {(id) => (
             <select id={id} value={filters.businessType} disabled={byNumber} onChange={(e) => set({ businessType: e.target.value })}>
               <option value="">전체</option>
@@ -611,7 +701,7 @@ export function BusinessesScreen({
             </select>
           )}
         </FilterField>
-        <FilterField label="등록 상태">
+        <FilterField label="등록 상태" width="sm">
           {(id) => (
             <select id={id} value={filters.registrationStatus} disabled={byNumber} onChange={(e) => set({ registrationStatus: e.target.value })}>
               <option value="">전체</option>
@@ -621,7 +711,7 @@ export function BusinessesScreen({
           )}
         </FilterField>
         {/* D-GOV-008 ②: '등록일' → '최초 저장일'(검색 조건·호출 인자 createdFrom/createdTo 그대로). */}
-        <FilterField label="최초 저장일" group>
+        <FilterField label="최초 저장일" group width="sm">
           {() => (
             <>
               <input type="date" aria-label="최초 저장일 시작" value={filters.createdFrom} disabled={byNumber} onChange={(e) => set({ createdFrom: e.target.value })} />
@@ -638,6 +728,10 @@ export function BusinessesScreen({
           <ErrorNotice>{error}</ErrorNotice>
           {list === null && (
             <div><Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => runSearch(criteriaOf(filters), false)}>다시 시도</Button></div>
+          )}
+          {/* 리뷰 m-2: 저장·등록 뒤 다시 읽기가 실패하면 낡은 목록이 그대로 보인다 — 같은 조건·쪽 수로 다시 읽는다. */}
+          {list !== null && stale && list.source === 'search' && (
+            <div><Button type="button" variant="outline" size="sm" disabled={busy} onClick={reloadCurrent}>다시 읽기</Button></div>
           )}
         </div>
       )}
@@ -660,7 +754,7 @@ export function BusinessesScreen({
                       <TableCell className="font-medium">{item.businessName}</TableCell>
                       <TableCell>{labelIn(REGISTRATION_STATUS_LABELS, item.registrationStatus)}</TableCell>
                       <TableCell>
-                        <Button type="button" variant="outline" size="sm" aria-label={`${item.businessName} 상세`} onClick={() => { openDetail(item.businessId); focusTitle.current = true }}>상세</Button>
+                        <Button type="button" variant="outline" size="sm" aria-label={`${item.businessName} 상세`} onClick={() => openFromList(item.businessId)}>상세</Button>
                       </TableCell>
                     </TableRow>
                 )) : list.items.map((item) => (
@@ -673,7 +767,7 @@ export function BusinessesScreen({
                       <TableCell>{item.merchantCount}</TableCell>
                       <TableCell><KstTime iso={item.updatedAt} /></TableCell>
                       <TableCell>
-                        <Button type="button" variant="outline" size="sm" aria-label={`${item.businessName} 상세`} onClick={() => { openDetail(item.businessId); focusTitle.current = true }}>상세</Button>
+                        <Button type="button" variant="outline" size="sm" aria-label={`${item.businessName} 상세`} onClick={() => openFromList(item.businessId)}>상세</Button>
                       </TableCell>
                     </TableRow>
                 ))

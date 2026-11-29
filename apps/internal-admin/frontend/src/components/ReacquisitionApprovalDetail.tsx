@@ -3,7 +3,7 @@ import type { AdminApi, ApprovalView, PinnedReacquisitionItem, ReacquisitionEvid
 import { SESSION_ENDING, type ConsoleErrorCode } from '../errors/errorCodes'
 import { codeOf, ERROR_MESSAGES } from '../errors/messages'
 import { formatKst, formatMinor } from '../lib/format'
-import { labelOf } from '../lib/labels'
+import { approvalStatusLabel } from '../lib/labels'
 import { tagClass } from '../lib/statusTone'
 import { ErrorNotice, WarningNote } from './Notice'
 import { REACQUISITION_REASONS, REFUSALS } from './ReacquisitionRequest'
@@ -27,8 +27,9 @@ function statusText(item: ApprovalView): string {
       return '결과 확인 중 — 자동으로 다시 확인합니다(수동 종료 없음).'
     case 'EXECUTED':
       return a?.ownerResultCode === 'NOT_REQUIRED'
-        ? '실행됨 — 실행 시점 순액이 0원이라 파일 없이 "재매입 불요"로 종결했습니다.'
-        : `실행됨 — 재매입 파일 ${a?.ownerReference ?? '-'} 봉인(전송·결과는 매입 현황에서 확인)`
+        // ADMIN-BIZ-UI-FB-001 리뷰 N-5: 결과 머리도 승인 화면 배지와 같은 '승인 완료'(감사 화면은 '실행됨' 그대로).
+        ? '승인 완료 — 실행 시점 순액이 0원이라 파일 없이 "재매입 불요"로 종결했습니다.'
+        : `승인 완료 — 재매입 파일 ${a?.ownerReference ?? '-'} 봉인(전송·결과는 매입 현황에서 확인)`
     case 'OWNER_REJECTED':
       return `매입 정보 서비스가 거절했습니다: ${REFUSALS[a?.ownerResultCode ?? item.resultCode ?? ''] ?? a?.ownerResultCode ?? item.resultCode ?? '-'}`
     default:
@@ -95,7 +96,7 @@ export function ReacquisitionApprovalDetail({ api, item, viewer, onSessionEnded 
       </div>
       <div className="cardbody">
         <div className="flex flex-wrap items-center gap-2 text-sm">
-          <span className={tagClass(item.status)} title={item.status}>{labelOf(item.status)}</span>
+          <span className={tagClass(item.status)} title={item.status}>{approvalStatusLabel(item.status)}</span>
           <p>{statusText(item)}</p>
         </div>
         {flags.length > 0 && <WarningNote>{`조사 필요 — 수동 종료 없음 (${flags.join(', ')})`}</WarningNote>}

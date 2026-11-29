@@ -88,7 +88,7 @@ describe('ADMIN-UI-001: no runtime <style>, style attribute or external resource
       justification: vi.fn(async () => ({ approvalId: 'apr_P', purposeReference: 'RECON-2026-0001', reason: 'duplicate charge' })),
     })
     render(<ApprovalsScreen api={api} view="pending" canDecide viewer={{ actorId: 'adm_A', roles: ['APPROVER'] }} />)
-    const row = await screen.findByRole('row', { name: /PENDING/ })
+    const row = await screen.findByRole('row', { name: /대기/ })
     await userEvent.click(within(row).getByRole('button', { name: '상세' }))
     const panel = await screen.findByRole('region', { name: '소유 서비스 실행 상세' })
     expect(await within(panel).findByText('승인 시 무효(TARGET_CHANGED) — TOTP가 소비됩니다')).toBeInTheDocument()
@@ -108,7 +108,7 @@ describe('ADMIN-UI-001: no runtime <style>, style attribute or external resource
     }
     const api = fakeApi({ approvals: vi.fn(async () => ({ approvals: [codeChange] })), approvalDetail: vi.fn(async () => codeChange) })
     render(<ApprovalsScreen api={api} view="mine" canDecide={false} viewer={{ actorId: 'adm_R', roles: ['OPERATOR'] }} />)
-    const row = await screen.findByRole('row', { name: /MERCHANT_CODE_CHANGE/ })
+    const row = await screen.findByRole('row', { name: /가맹점 코드 변경/ })
     expect(within(row).getByRole('button', { name: '철회' })).toBeInTheDocument()
     await userEvent.click(within(row).getByRole('button', { name: '상세' }))
     expect(await screen.findByRole('region', { name: '가맹점 코드 변경 승인 상세' })).toHaveTextContent('demo01 → demo02')

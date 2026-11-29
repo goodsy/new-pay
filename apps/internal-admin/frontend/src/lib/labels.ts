@@ -199,3 +199,12 @@ export const REVISION_AWAITING_APPROVAL = '승인 전'
 export function labelOf(code: string): string {
   return Object.prototype.hasOwnProperty.call(CODE_LABELS, code) ? CODE_LABELS[code]! : code
 }
+
+/**
+ * 승인 화면(승인함·내 요청·승인 상세)의 승인 상태 이름(ADMIN-BIZ-UI-FB-001 ⑧ — 사용자 Demo 검토 2026-11-29, Coordinator 결정 가역 화면 세부): EXECUTED = '승인 완료'.
+ * 감사 화면은 같은 code를 공용 이름([labelOf] — '실행됨')으로 그대로 읽는다(공용 표는 바꾸지 않는다). 나머지 상태는 공용 이름.
+ */
+const APPROVAL_STATUS_LABELS: Readonly<Record<string, string>> = { EXECUTED: '승인 완료' }
+export function approvalStatusLabel(code: string): string {
+  return Object.prototype.hasOwnProperty.call(APPROVAL_STATUS_LABELS, code) ? APPROVAL_STATUS_LABELS[code]! : labelOf(code)
+}

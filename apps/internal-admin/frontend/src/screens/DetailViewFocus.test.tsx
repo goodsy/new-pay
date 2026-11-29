@@ -74,7 +74,8 @@ describe('detail screen switch moves focus to the new screen title (review MINOR
     await screen.findByRole('heading', { level: 2, name: REG.business.businessName })
     expectFocusedTitle(REG.business.businessName)
 
-    await userEvent.click(screen.getByRole('button', { name: '목록으로' }))
+    // ADMIN-BIZ-UI-FB-001 ⑤: OPERATOR 편집 폼에도 위쪽 '목록으로'가 생겨 둘(위쪽 + 하단 저장 줄) — 위쪽을 누른다(초점 단언 그대로).
+    await userEvent.click(screen.getAllByRole('button', { name: '목록으로' })[0]!)
     expect(await screen.findByRole('table', { name: '사업자 목록' })).toBeInTheDocument()
     expectFocusedTitle('사업자 조회')
   })

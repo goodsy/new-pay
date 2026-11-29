@@ -6,6 +6,7 @@ import { apiError, fakeApi, storageIsEmpty } from '../test/fakeApi'
 import type { ApprovalView, MerchantApprovalDetail } from '../api/adminApi'
 import { hasUnresolvedRequest, createScreenMemory } from '../lib/screenMemory'
 import { domOccurrences } from '../test/domScan'
+import { approvalStatusLabel } from '../lib/labels'
 
 /**
  * 승인함의 가맹점 계약 승인(MERCHANT-OPS-002 §8.2 B2-2-12 — §9.6): 종류 라벨, 상세(Scope·KST 날짜·"0시 종료(미포함)"·Revision 등록자), 등록자 본인이면 승인 버튼 대신 안내,
@@ -34,7 +35,7 @@ async function open(view: ApprovalView, viewer = { actorId: 'adm_A', roles: ['AP
   const merchantLabels = vi.fn(async (ids: string[]) => ({ items: ids.map((merchantId) => ({ merchantId, name: '데모상점', code: 'demoshop01' })), labels: 'OK' as const }))
   const api = fakeApi({ approvals: vi.fn(async () => ({ approvals: [view] })), approvalDetail: vi.fn(async () => view), merchantLabels, ...extra })
   render(<ApprovalsScreen api={api} view="pending" canDecide viewer={viewer} />)
-  const row = await screen.findByRole('row', { name: new RegExp(view.status) })
+  const row = await screen.findByRole('row', { name: new RegExp(approvalStatusLabel(view.status)) })
   return { api, row }
 }
 

@@ -7,6 +7,7 @@ import { domOccurrences } from '../test/domScan'
 import type { ApprovalView, MerchantApprovalDetail, MerchantTargetLabelPage } from '../api/adminApi'
 import { ACTIVATION_REJECTION_MESSAGES } from '../errors/messages'
 import { statusText } from '../components/MerchantContractApprovalDetail'
+import { approvalStatusLabel } from '../lib/labels'
 
 /**
  * MERCHANT-CODE-001 §8 MC-1b-9 — 승인함의 가맹점 코드 변경(§5.5): 종류 라벨 "가맹점 코드 변경", 상세 "현재 → 새 코드"·사유, 등록자 안내 문구 0건(D-MCODE-002 Q-MC-10),
@@ -28,7 +29,7 @@ const item = (status: string, resultCode: string | null = null): ApprovalView =>
 async function openPanel(view: ApprovalView, viewer = { actorId: 'adm_A', roles: ['APPROVER'] }) {
   const api = fakeApi({ approvals: vi.fn(async () => ({ approvals: [view] })), approvalDetail: vi.fn(async () => view) })
   render(<ApprovalsScreen api={api} view="pending" canDecide viewer={viewer} />)
-  const row = await screen.findByRole('row', { name: new RegExp(view.status) })
+  const row = await screen.findByRole('row', { name: new RegExp(approvalStatusLabel(view.status)) })
   expect(within(row).getByText('가맹점 코드 변경')).toBeInTheDocument()
   await userEvent.click(within(row).getByRole('button', { name: '상세' }))
   return screen.findByRole('region', { name: '가맹점 코드 변경 승인 상세' })
@@ -73,7 +74,7 @@ describe('ApprovalsScreen — MC-1b merchant code change (MERCHANT-CODE-001 §5.
       approvals: vi.fn(async () => ({ approvals: [done ? executed : pending] })), approvalDetail: vi.fn(async () => (done ? executed : pending)), approve, merchantLabels: executedLabels,
     })
     render(<ApprovalsScreen api={api} view="pending" canDecide viewer={{ actorId: 'adm_A', roles: ['APPROVER'] }} />)
-    const row = await screen.findByRole('row', { name: /PENDING/ })
+    const row = await screen.findByRole('row', { name: /대기/ })
     await userEvent.click(within(row).getByRole('button', { name: '상세' }))
     await screen.findByRole('region', { name: '가맹점 코드 변경 승인 상세' })
     await userEvent.type(within(row).getByLabelText('인증 코드(6자리)'), '123456')
@@ -88,7 +89,7 @@ describe('ApprovalsScreen — MC-1b merchant code change (MERCHANT-CODE-001 §5.
     const executed = mc3a('EXECUTED', { ownerReference: MER })
     const api = fakeApi({ approvals: vi.fn(async () => ({ approvals: [executed] })), approvalDetail: vi.fn(async () => executed), merchantLabels: executedLabels })
     render(<ApprovalsScreen api={api} view="mine" canDecide={false} viewer={{ actorId: 'adm_REQ', roles: ['OPERATOR'] }} />)
-    const row = await screen.findByRole('row', { name: /EXECUTED/ })
+    const row = await screen.findByRole('row', { name: /승인 완료/ })
     await userEvent.click(within(row).getByRole('button', { name: '상세' }))
     const panel = await screen.findByRole('region', { name: '가맹점 코드 변경 승인 상세' })
     expect(panel).toHaveTextContent('변경됨 — shopnew2026')
@@ -100,7 +101,7 @@ describe('ApprovalsScreen — MC-1b merchant code change (MERCHANT-CODE-001 §5.
     const executed = mc3a('EXECUTED', { ownerReference: MER }, noNewCode)
     const api = fakeApi({ approvals: vi.fn(async () => ({ approvals: [executed] })), approvalDetail: vi.fn(async () => executed), merchantLabels: executedLabels })
     render(<ApprovalsScreen api={api} view="mine" canDecide={false} viewer={{ actorId: 'adm_REQ', roles: ['OPERATOR'] }} />)
-    const row = await screen.findByRole('row', { name: /EXECUTED/ })
+    const row = await screen.findByRole('row', { name: /승인 완료/ })
     await userEvent.click(within(row).getByRole('button', { name: '상세' }))
     const panel = await screen.findByRole('region', { name: '가맹점 코드 변경 승인 상세' })
     expect(within(panel).getByText('변경됨')).toBeInTheDocument()

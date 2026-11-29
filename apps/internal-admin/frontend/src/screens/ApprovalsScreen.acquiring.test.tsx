@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { ApprovalsScreen } from './ApprovalsScreen'
 import { apiError, fakeApi, storageIsEmpty } from '../test/fakeApi'
 import type { AcquiringDetail, ApprovalView, ReacquisitionTargets } from '../api/adminApi'
+import { approvalStatusLabel } from '../lib/labels'
 
 /**
  * 승인함의 재매입 승인(ACQ-ADMIN-001 B1-A §5.2 — 새 종류 "재매입", 고정 값 vs 현재 값, 예상 순액은 표시용, TOTP 승인·거절). 명시 Fixture: 원 파일 001의 레코드 1·3(세대 0 거절),
@@ -40,7 +41,7 @@ const current = (generation3 = 0, eligible3 = true): ReacquisitionTargets => ({
 async function open(view: ApprovalView, extra: Parameters<typeof fakeApi>[0] = {}) {
   const api = fakeApi({ approvals: vi.fn(async () => ({ approvals: [view] })), approvalDetail: vi.fn(async () => view), ...extra })
   render(<ApprovalsScreen api={api} view="pending" canDecide viewer={{ actorId: 'adm_A', roles: ['APPROVER'] }} />)
-  const row = await screen.findByRole('row', { name: new RegExp(view.status) })
+  const row = await screen.findByRole('row', { name: new RegExp(approvalStatusLabel(view.status)) })
   return { api, row }
 }
 
@@ -84,7 +85,7 @@ describe('ApprovalsScreen — re-acquisition approvals (ACQ-ADMIN-001 B1-A §5.2
     const reacquisitionEvidence = vi.fn(async () => { throw apiError(403, 'FORBIDDEN') })
     const api = fakeApi({ approvals: vi.fn(async () => ({ approvals: [view] })), approvalDetail: vi.fn(async () => view), reacquisitionEvidence })
     render(<ApprovalsScreen api={api} view="mine" canDecide={false} viewer={{ actorId: 'adm_R', roles: ['OPERATOR'] }} />)
-    await userEvent.click(within(await screen.findByRole('row', { name: /EXECUTION_UNKNOWN/ })).getByRole('button', { name: '상세' }))
+    await userEvent.click(within(await screen.findByRole('row', { name: /결과 확인 중/ })).getByRole('button', { name: '상세' }))
     const panel = await screen.findByRole('region', { name: '재매입 승인 상세' })
     await userEvent.click(within(panel).getByRole('button', { name: '근거 보기' }))
     expect(await within(panel).findByRole('alert')).toHaveTextContent('권한이 없습니다')
@@ -100,7 +101,7 @@ describe('ApprovalsScreen — re-acquisition approvals (ACQ-ADMIN-001 B1-A §5.2
       const view = item('EXECUTION_UNKNOWN')
       const api = fakeApi({ approvals: vi.fn(async () => ({ approvals: [view] })), approvalDetail: vi.fn(async () => view) })
       const { unmount } = render(<ApprovalsScreen api={api} view="mine" canDecide={false} viewer={viewer} />)
-      await userEvent.click(within(await screen.findByRole('row', { name: /EXECUTION_UNKNOWN/ })).getByRole('button', { name: '상세' }))
+      await userEvent.click(within(await screen.findByRole('row', { name: /결과 확인 중/ })).getByRole('button', { name: '상세' }))
       const panel = await screen.findByRole('region', { name: '재매입 승인 상세' })
       expect(within(panel).queryByRole('button', { name: '근거 보기' })).toBeNull()
       expect(panel).not.toHaveTextContent('INQ-2026-0001')
@@ -155,7 +156,7 @@ describe('ApprovalsScreen — re-acquisition approvals (ACQ-ADMIN-001 B1-A §5.2
     const reacquisitionTargets = vi.fn(async () => current())
     const api = fakeApi({ approvals: vi.fn(async () => ({ approvals: [state] })), approvalDetail, approve, reacquisitionTargets })
     render(<ApprovalsScreen api={api} view="pending" canDecide viewer={{ actorId: 'adm_A', roles: ['APPROVER'] }} />)
-    const row = await screen.findByRole('row', { name: /PENDING/ })
+    const row = await screen.findByRole('row', { name: /대기/ })
     await userEvent.click(within(row).getByRole('button', { name: '상세' }))
     const panel = await screen.findByRole('region', { name: '재매입 승인 상세' })
     expect(within(panel).getByTitle('PENDING')).toBeInTheDocument()
@@ -164,7 +165,7 @@ describe('ApprovalsScreen — re-acquisition approvals (ACQ-ADMIN-001 B1-A §5.2
     const reread = await screen.findByRole('region', { name: '재매입 승인 상세' })
     expect(await within(reread).findByTitle('EXECUTED')).toBeInTheDocument()
     expect(within(reread).queryByTitle('PENDING')).toBeNull()
-    expect(reread).toHaveTextContent('실행됨 — 재매입 파일 ACQ.SIMACQA.TEST.20261105.002 봉인')
+    expect(reread).toHaveTextContent('승인 완료 — 재매입 파일 ACQ.SIMACQA.TEST.20261105.002 봉인' /* 기대값 변경 ADMIN-BIZ-UI-FB-001 리뷰 N-5 */)
     expect(reread).not.toHaveTextContent('예상 순액은 표시용입니다')
     expect(approvalDetail).toHaveBeenCalledTimes(2)
     expect(reacquisitionTargets).toHaveBeenCalledTimes(1)
@@ -179,7 +180,7 @@ describe('ApprovalsScreen — re-acquisition approvals (ACQ-ADMIN-001 B1-A §5.2
     const approvalDetail = vi.fn(async () => state)
     const api = fakeApi({ approvals: vi.fn(async () => ({ approvals: [state] })), approvalDetail, withdraw, reacquisitionTargets: vi.fn(async () => current()) })
     render(<ApprovalsScreen api={api} view="mine" canDecide={false} viewer={{ actorId: 'adm_R', roles: ['OPERATOR'] }} />)
-    const row = await screen.findByRole('row', { name: /PENDING/ })
+    const row = await screen.findByRole('row', { name: /대기/ })
     await userEvent.click(within(row).getByRole('button', { name: '상세' }))
     expect(within(await screen.findByRole('region', { name: '재매입 승인 상세' })).getByTitle('PENDING')).toBeInTheDocument()
     await userEvent.click(within(row).getByRole('button', { name: '철회' }))
@@ -191,7 +192,7 @@ describe('ApprovalsScreen — re-acquisition approvals (ACQ-ADMIN-001 B1-A §5.2
 
   it('results: EXECUTED shows the new re-acquisition file, NOT_REQUIRED says closed without a file, OWNER_REJECTED shows the refusal, UNKNOWN re-checks automatically', async () => {
     const cases: [ApprovalView, string][] = [
-      [item('EXECUTED', { ownerReference: 'ACQ.SIMACQA.TEST.20261105.002' }), '실행됨 — 재매입 파일 ACQ.SIMACQA.TEST.20261105.002 봉인'],
+      [item('EXECUTED', { ownerReference: 'ACQ.SIMACQA.TEST.20261105.002' }), '승인 완료 — 재매입 파일 ACQ.SIMACQA.TEST.20261105.002 봉인' /* 기대값 변경 ADMIN-BIZ-UI-FB-001 리뷰 N-5 */],
       [item('EXECUTED', { ownerResultCode: 'NOT_REQUIRED' }, 'NOT_REQUIRED'), '"재매입 불요"로 종결했습니다'],
       [item('OWNER_REJECTED', { ownerResultCode: 'TARGET_CHANGED' }, 'TARGET_CHANGED'), '매입 정보 서비스가 거절했습니다: 대상이 바뀜'],
       [item('EXECUTION_UNKNOWN', { lastFailure: 'HTTP_503' }), '결과 확인 중 — 자동으로 다시 확인합니다'],
@@ -199,7 +200,7 @@ describe('ApprovalsScreen — re-acquisition approvals (ACQ-ADMIN-001 B1-A §5.2
     for (const [view, text] of cases) {
       const api = fakeApi({ approvals: vi.fn(async () => ({ approvals: [view] })), approvalDetail: vi.fn(async () => view) })
       const { unmount } = render(<ApprovalsScreen api={api} view="mine" canDecide={false} viewer={{ actorId: 'adm_R', roles: ['OPERATOR'] }} />)
-      await userEvent.click(within(await screen.findByRole('row', { name: new RegExp(view.status) })).getByRole('button', { name: '상세' }))
+      await userEvent.click(within(await screen.findByRole('row', { name: new RegExp(approvalStatusLabel(view.status)) })).getByRole('button', { name: '상세' }))
       expect(await screen.findByRole('region', { name: '재매입 승인 상세' })).toHaveTextContent(text)
       unmount()
     }

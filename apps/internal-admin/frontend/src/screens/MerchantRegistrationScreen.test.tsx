@@ -5,7 +5,7 @@ import { MerchantRegistrationScreen, offerBusiness, offerMerchant } from './Merc
 import { kstDate, type BusinessRef, type MerchantRef } from '../lib/registration'
 import { domOccurrences } from '../test/domScan'
 import { App } from '../App'
-import type { MerchantDetail, Me, RegistrationOutcome } from '../api/adminApi'
+import type { BusinessSearchInput, MerchantDetail, Me, RegistrationOutcome } from '../api/adminApi'
 import { apiError, callsContaining, fakeApi, leakedCalls, storageIsEmpty } from '../test/fakeApi'
 import { ERROR_MESSAGES } from '../errors/messages'
 import { createScreenMemory } from '../lib/screenMemory'
@@ -987,7 +987,8 @@ describe('App wiring (MERCHANT-OPS-002 §5.1 + BUSINESS-PROFILE-001 §8.1 — �
   const openTab = async (name: keyof typeof TAB_OF) => {
     await user.click(screen.getByRole('tab', { name: TAB_OF[name] }))
     if (name !== '사업자 등록' && name !== '가맹점 등록') return
-    const toList = screen.queryByRole('button', { name: '목록으로' })
+    // ADMIN-BIZ-UI-FB-001 ⑤: OPERATOR 상세에는 위쪽·하단 '목록으로' 둘 — 위쪽(첫째)을 누른다.
+    const toList = screen.queryAllByRole('button', { name: '목록으로' })[0]
     if (toList) await user.click(toList)
     await user.click(await screen.findByRole('button', { name: `＋ ${name}` }))
   }
@@ -1006,7 +1007,7 @@ describe('App wiring (MERCHANT-OPS-002 §5.1 + BUSINESS-PROFILE-001 §8.1 — �
   async function registerBusinessOnScreen(number = BRN, name = '데모 사업자') {
     await fillDraftBusiness(number, name)
     for (const [label, value] of [
-      ['개업일', '2026-01-01'], ['업태 1', '도소매'], ['종목 1', '전자상거래'], ['사업장 우편번호', '04524'], ['사업장 기본주소', '서울특별시 중구 세종대로 110'],
+      ['개업일', '2026-01-01'], ['업태', '도소매'], ['종목', '전자상거래'], ['사업장 우편번호', '04524'], ['사업장 기본주소', '서울특별시 중구 세종대로 110'],
       ['대표자 1 이름', '홍길동'], ['사업체 전화', '0212345678'], ['등록 담당자 1 이름', '김담당'], ['등록 담당자 1 이메일', 'contact.demo@example.test'], ['등록 담당자 1 전화', '01012345678'],
     ] as const) await typeIn(page(), label, value)
     await user.click(screen.getByRole('button', { name: '등록 완료' }))
@@ -1063,6 +1064,25 @@ describe('App wiring (MERCHANT-OPS-002 §5.1 + BUSINESS-PROFILE-001 §8.1 — �
     expect(api.registerMerchant).toHaveBeenCalledWith({ submissionId: expect.stringMatching(/^[0-9a-f]{32}$/), businessId: BIZ, displayName: '데모 가맹점', merchantCode: 'shopabcd12' })
     expect(window.location.href).not.toContain('biz_')
     expect(storageIsEmpty()).toBe(true)
+  })
+
+  // ADMIN-BIZ-UI-FB-001 리뷰 m-3(Coordinator 결정 — 등록도 포함): 사업자 등록 탭에서 등록이 성공하면 상세로 가고, 목록으로 돌아오면 목록을 다시 읽어 새 사업자가 보인다.
+  it('ADMIN-BIZ-UI-FB-001 m-3: a successful 사업자 등록 marks the 사업자 list stale — 목록으로 re-reads it with the same criteria', async () => {
+    let created = false
+    const searchBusinesses = vi.fn(async (_input: BusinessSearchInput) => ({ items: created ? [{ businessId: BIZ, businessName: '데모 사업자', registrationNumber: BRN, businessType: 'INDIVIDUAL' as const,
+      registrationStatus: 'REGISTERED' as const, verificationStatus: 'NOT_CHECKED', representativeNameMasked: '홍**', representativeCount: 1, merchantCount: 0,
+      updatedAt: '2026-11-29T00:00:00.000Z' }] : [], next: null }))
+    signedInWithApi(['OPERATOR'], { searchBusinesses, createBusiness: vi.fn(async () => { created = true; return succeeded(BIZ) }) })
+    await openMerchants()
+    await user.click(screen.getByRole('tab', { name: '사업자' }))
+    await screen.findByText('조건에 맞는 사업자가 없습니다.')
+    const before = searchBusinesses.mock.calls.length
+    await openTab('사업자 등록')
+    await registerBusinessOnScreen()
+    await detailRegion()
+    await user.click(screen.getAllByRole('button', { name: '목록으로' })[0]!)
+    expect(await screen.findByRole('button', { name: '데모 사업자 상세' })).toBeInTheDocument()
+    expect(searchBusinesses.mock.calls.slice(before).map(([i]) => i)).toEqual([{}])
   })
 
   it('BIZ-4-4 (D-BIZ-006 ③): a DRAFT business found in 가맹점 등록 ① links to its 사업자 조회 detail (memory only — no biz_ in the URL or DOM)', async () => {

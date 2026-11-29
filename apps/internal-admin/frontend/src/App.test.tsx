@@ -150,7 +150,7 @@ describe('App (session, role menu, error mapping)', () => {
     expect(sideMenu().getByRole('button', { name: '승인함' })).toHaveAttribute('aria-current', 'page')
     expect(breadcrumb()).toHaveTextContent('워크스페이스/승인함')
     expect(screen.queryByRole('tablist')).toBeNull()
-    expect(await screen.findByRole('row', { name: /ROLE_GRANT adm_T PENDING/ })).toBeInTheDocument()
+    expect(await screen.findByRole('row', { name: /역할 부여 adm_T 대기/ })).toBeInTheDocument()
   })
 
   it('the top search finds only menus the role can see and jumps there (no transaction search)', async () => {

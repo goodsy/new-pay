@@ -18,7 +18,7 @@ describe('ApprovalsScreen (inbox — approve/reject with TOTP)', () => {
       approve: vi.fn(async () => ({ approvalId: 'apr_1', status: 'EXECUTED', enrollmentCode: 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567' })),
     })
     render(<ApprovalsScreen api={api} view="pending" canDecide />)
-    const row = await screen.findByRole('row', { name: /PASSWORD_RESET/ })
+    const row = await screen.findByRole('row', { name: /비밀번호 재설정/ })
     const approve = within(row).getByRole('button', { name: '승인' })
     expect(approve).toBeDisabled()
     await userEvent.type(within(row).getByLabelText('인증 코드(6자리)'), '12345')
@@ -39,20 +39,20 @@ describe('ApprovalsScreen (inbox — approve/reject with TOTP)', () => {
       reject: vi.fn(async () => { throw apiError(403, 'STEP_UP_FAILED') }),
     })
     render(<ApprovalsScreen api={api} view="pending" canDecide />)
-    const row = await screen.findByRole('row', { name: /PASSWORD_RESET/ })
+    const row = await screen.findByRole('row', { name: /비밀번호 재설정/ })
     await userEvent.type(within(row).getByLabelText('인증 코드(6자리)'), '123456')
     await userEvent.click(within(row).getByRole('button', { name: '승인' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('이 계정의 자격을 발급한 관리자')
     await userEvent.type(within(row).getByLabelText('인증 코드(6자리)'), '654321')
     await userEvent.click(within(row).getByRole('button', { name: '거절' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('인증 코드가 올바르지 않습니다')
-    expect(screen.getByRole('row', { name: /PASSWORD_RESET/ })).toBeInTheDocument()
+    expect(screen.getByRole('row', { name: /비밀번호 재설정/ })).toBeInTheDocument()
   })
 
   it('"my requests" offers withdraw (no TOTP) instead of decisions', async () => {
     const api = fakeApi({ approvals: vi.fn(async () => ({ approvals: [pending] })), withdraw: vi.fn(async () => ({ status: 'WITHDRAWN' })) })
     render(<ApprovalsScreen api={api} view="mine" canDecide={false} />)
-    const row = await screen.findByRole('row', { name: /PASSWORD_RESET/ })
+    const row = await screen.findByRole('row', { name: /비밀번호 재설정/ })
     expect(within(row).queryByRole('button', { name: '승인' })).toBeNull()
     await userEvent.click(within(row).getByRole('button', { name: '철회' }))
     expect(api.withdraw).toHaveBeenCalledWith('apr_1')
