@@ -1006,7 +1006,7 @@
     {
       "id": "MCODE-SNAPSHOT-GUARD-001",
       "title": "PAYMENT 가맹점 코드 불변 방어 — 코드 변경 Snapshot 차단·기존 코드 유지·Hold(D-GOV-019 ③)",
-      "status": "WAITING_DECISION",
+      "status": "IN_PROGRESS",
       "phase": "SPEC",
       "owner": "Coordinator",
       "dependsOn": [
@@ -1025,9 +1025,10 @@
       "maxRepairAttempts": 3,
       "lastGate": null,
       "openItems": [
-        "명세 rev 0.2(리뷰 반영). Q-MSG-1~3 아침 질문 — Q-MSG-3 답 전 G-4·G-6 분기와 V37 최종 값 목록 대기라 구현 착수 보류(migration 두 번 방지)"
+        "명세 rev 0.2(리뷰 반영). Q-MSG-1~3 아침 질문 — Q-MSG-3 답 전 G-4·G-6 분기와 V37 최종 값 목록 대기라 구현 착수 보류(migration 두 번 방지)",
+        "[2026-11-29] Q-MSG-1~3 답(모두 권장) → D-GOV-027. 다음: rev 0.3(답 반영·재리뷰 m-1·m-2, BR-PAY-138~140 확정 사용자, BR-PAY-139 문구 확정, V37 값에 LEASE_EXTENDED_CODE_HELD 포함) → 리뷰 → TDD S-1~S-5"
       ],
-      "nextResumeAction": "Q-MSG-1~3 질문(아침) → 답 반영 rev 0.3(재리뷰 m-1·m-2) → TDD",
+      "nextResumeAction": "rev 0.3 명세 → 리뷰 → TDD S-1~S-5 → SCOPED·FULL → Demo",
       "detail": null
     },
     {
@@ -1092,6 +1093,28 @@
         "출처: BIZ-CRIT-APPROVAL-001 S4 리뷰 N-5 — 승인 상세 제목 apr_(모든 종류), 이력 행위자 열 admin:adm_…"
       ],
       "nextResumeAction": "현재 내부 키 노출 화면 조사 → 접힌 기술 정보 명세 → 리뷰",
+      "detail": null
+    },
+    {
+      "id": "MCODE-DEFECT-CORRECTION-001",
+      "title": "MASTER 가맹점 코드 배정 결함 정정 경로(2인 승인 + 사고 근거, append-only)",
+      "status": "BACKLOG",
+      "phase": "SPEC",
+      "owner": "Coordinator",
+      "dependsOn": [
+        "MCODE-SNAPSHOT-GUARD-001"
+      ],
+      "spec": "D-GOV-027 ②",
+      "allowedWritePaths": [
+        "docs/repository/**",
+        "harness/tasks.json"
+      ],
+      "maxRepairAttempts": 3,
+      "lastGate": null,
+      "openItems": [
+        "출처: Q-MSG-2 — 승인 뒤 잘못 들어간 배정 seq를 무효 표시하고 원래 코드를 현재 코드로 되살림, 정정 발행 revision+1, BR-BIZ-068 예외 범위 명시"
+      ],
+      "nextResumeAction": "MASTER 배정 이력·BR-BIZ-068 조사 → 정정 명세 → 리뷰 → 사용자 확인",
       "detail": null
     }
   ]
