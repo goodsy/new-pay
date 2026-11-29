@@ -7047,8 +7047,8 @@
       ],
       "askedAt": "2026-11-30",
       "origin": "docs/repository/BIZ-GUIDE-ALIGN-001-BUSINESS-GUIDE-ALIGNMENT.md §6.2 (S4 시작 시 질문)",
-      "humanAnswer": "권장안 — xlsx(Apache POI 새 의존성, 버전 고정·보안 검토), 내려받기 사유 입력 없음. '=', '+', '-', '@' 시작 값 수식 주입 방어",
-      "humanEvidence": "AskUserQuestion 답 (2026-11-30, S4 시작)",
+      "humanAnswer": "대안 ⓑ — xlsx(Apache POI 새 의존성, 버전 고정·보안 검토), 내려받을 때마다 사유 입력 필수(감사에는 사유 입력 여부만 — 사유 원문 저장 안 함). '=', '+', '-', '@' 시작 값 수식 주입 방어",
+      "humanEvidence": "AskUserQuestion 답 (2026-11-30, S4 시작) 뒤 사용자 정정 '사유 있음으로 해줘' (2026-11-30)",
       "appliedSpec": "D-GOV-031"
     }
   ]
