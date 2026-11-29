@@ -116,8 +116,11 @@ class BusinessContractArchitectureSpec : FunSpec({
         // 대조군(검출력): 허용된 쓰는 곳·읽는 곳이 실제로 의존한다(jOOQ 생성 표 포함).
         dependents(::basisTarget) shouldContainAll setOf("MerchantOnboardingService", "JooqMerchantDetailReader", "JpaMerchantRegistrationBasisStore")
         dependents { it.packageName.startsWith(generated) && it.simpleName.startsWith("MerchantRegistrationBasis") } shouldBe setOf("JooqMerchantDetailReader")
-        // jOOQ 생성 BusinessContract* 표는 섹션 Reader만(판정은 잠금 뒤 JPA Port — §4B.8).
-        dependents { it.packageName.startsWith(generated) && it.simpleName.startsWith("BusinessContract") } shouldBe setOf("JooqContractIntakeReader")
+        // jOOQ 생성 BusinessContract* 표는 조회 전용 복원 도우미만(판정은 잠금 뒤 JPA Port — §4B.8).
+        // 기대값 변경(ADMIN-BIZ-UI-FB-001 B2 — 구조 이동, 완화 아님): 섹션 Reader의 최신 계약 복원을 목록과 공용인 `JooqLatestBusinessContracts`로 옮겼다. 그 도우미를 쓰는 곳은
+        // 표시용 조회 Reader 둘(섹션·목록)뿐이다 — 명령·판정 경로는 여전히 이 표를 jOOQ로 읽지 않는다.
+        dependents { it.packageName.startsWith(generated) && it.simpleName.startsWith("BusinessContract") } shouldBe setOf("JooqLatestBusinessContracts")
+        dependents { it.simpleName == "JooqLatestBusinessContracts" } shouldBe setOf("JooqContractIntakeReader", "JooqBusinessDirectoryReader")
     }
 
     test("FLOW-3 §4B.12 ③ (MINOR-H — method calls): the registration path calls only read methods of BusinessContract, latest() of the port and insert() of the basis store") {

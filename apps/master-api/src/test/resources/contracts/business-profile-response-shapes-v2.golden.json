@@ -11,6 +11,11 @@
         "representativeNameMasked": "D******",
         "representativeCount": 1,
         "merchantCount": 1,
+        "contractSummary": {
+          "kind": "CONTRACT",
+          "status": "ACTIVE"
+        },
+        "createdAt": "2026-11-17T00:30:00.000Z",
         "updatedAt": "2026-11-17T01:00:00.000Z"
       },
       {
@@ -23,6 +28,11 @@
         "representativeNameMasked": null,
         "representativeCount": 0,
         "merchantCount": 0,
+        "contractSummary": {
+          "kind": "NONE",
+          "status": null
+        },
+        "createdAt": "2026-10-09T02:00:00.000Z",
         "updatedAt": "2026-10-09T02:00:00.000Z"
       }
     ],

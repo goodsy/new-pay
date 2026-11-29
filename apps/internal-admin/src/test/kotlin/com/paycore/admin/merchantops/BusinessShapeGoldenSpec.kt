@@ -100,6 +100,34 @@ class BusinessShapeGoldenSpec : BehaviorSpec({
             parses(MasterResponseShape.BUSINESS_DUPLICATE_REJECTED, copy("duplicateRejected").also { (it.get("existing") as ObjectNode).put("businessContractStatus", "ACTIVE") }) shouldBe false
         }
 
+        Then("ADMIN-BIZ-UI-FB-001 B2: list items carry createdAt (UTC ms) and contractSummary {kind, status} — CONTRACT + one of 5 contract statuses, INTAKE + one of 4 intake statuses, NONE + null; anything else fails") {
+            golden.get("list").get("items").get(0).get("contractSummary").toString() shouldBe """{"kind":"CONTRACT","status":"ACTIVE"}"""
+            golden.get("list").get("items").get(1).get("contractSummary").toString() shouldBe """{"kind":"NONE","status":null}"""
+            fun withSummary(kind: String, status: String?) = copy("list").also { list ->
+                val summary = mapper.createObjectNode().put("kind", kind)
+                if (status == null) summary.putNull("status") else summary.put("status", status)
+                firstItem(list).set("contractSummary", summary)
+            }
+            val contract = listOf("NOT_YET_EFFECTIVE", "ACTIVE", "SUSPENDED", "TERMINATED", "EXPIRED")
+            val intake = listOf("CONSULTING", "DOCUMENT_RECEIVED", "COMPLETED", "REJECTED")
+            contract.forEach { v -> withClue(v) { parses(MasterResponseShape.BUSINESS_LIST, withSummary("CONTRACT", v)) shouldBe true } }
+            intake.forEach { v -> withClue(v) { parses(MasterResponseShape.BUSINESS_LIST, withSummary("INTAKE", v)) shouldBe true } }
+            parses(MasterResponseShape.BUSINESS_LIST, withSummary("NONE", null)) shouldBe true
+            // 종류와 상태 목록이 엇갈리면(계약 종류 + 접수 상태 등)·상태 누락·NONE에 상태·모르는 종류/상태('승인' 류 포함)·옛 접수 TERMINATED는 해석 불가.
+            intake.forEach { v -> withClue(v) { parses(MasterResponseShape.BUSINESS_LIST, withSummary("CONTRACT", v)) shouldBe false } }
+            contract.forEach { v -> withClue(v) { parses(MasterResponseShape.BUSINESS_LIST, withSummary("INTAKE", v)) shouldBe false } }
+            listOf("CONTRACT" to null, "INTAKE" to null, "NONE" to "ACTIVE", "NONE" to "", "APPROVED" to "ACTIVE", "CONTRACT" to "APPROVED", "INTAKE" to "TERMINATED", "contract" to "ACTIVE")
+                .forEach { (k, v) -> withClue("$k/$v") { parses(MasterResponseShape.BUSINESS_LIST, withSummary(k, v)) shouldBe false } }
+            parses(MasterResponseShape.BUSINESS_LIST, copy("list").also { firstItem(it).remove("contractSummary") }) shouldBe false
+            parses(MasterResponseShape.BUSINESS_LIST, copy("list").also { (firstItem(it).get("contractSummary") as ObjectNode).remove("status") }) shouldBe false
+            parses(MasterResponseShape.BUSINESS_LIST, copy("list").also { (firstItem(it).get("contractSummary") as ObjectNode).put("contractSeq", 1) }) shouldBe false
+            parses(MasterResponseShape.BUSINESS_LIST, copy("list").also { firstItem(it).put("contractSummary", "ACTIVE") }) shouldBe false
+            // 최초 저장일: 필수·시각 형식(UTC ms).
+            parses(MasterResponseShape.BUSINESS_LIST, copy("list").also { firstItem(it).remove("createdAt") }) shouldBe false
+            parses(MasterResponseShape.BUSINESS_LIST, copy("list").also { firstItem(it).putNull("createdAt") }) shouldBe false
+            parses(MasterResponseShape.BUSINESS_LIST, copy("list").also { firstItem(it).put("createdAt", "2026-11-17") }) shouldBe false
+        }
+
         Then("control: verification other than NOT_CHECKED, two lookup items, an existing on another rejection and a duplicate without existing fail") {
             parses(MasterResponseShape.BUSINESS_DETAIL, copy("detail").also { (it.get("business") as ObjectNode).put("verificationStatus", "VERIFIED") }) shouldBe false
             parses(MasterResponseShape.BUSINESS_LOOKUP, copy("lookupFound").also { (it.get("items") as ArrayNode).add(firstItem(it).deepCopy()) }) shouldBe false

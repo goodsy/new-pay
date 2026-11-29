@@ -3,10 +3,14 @@ package com.paycore.master.merchant.adapter.query
 import com.paycore.master.jooq.generated.Tables.BUSINESS
 import com.paycore.master.jooq.generated.Tables.BUSINESS_REPRESENTATIVE
 import com.paycore.master.jooq.generated.Tables.MERCHANT
-import com.paycore.master.merchant.application.provided.BusinessDirectoryItem
-import com.paycore.master.merchant.application.provided.BusinessDirectoryPage
+import com.paycore.master.jooq.generated.Tables.CONTRACT_INTAKE
 import com.paycore.master.merchant.application.provided.BusinessSearchFilter
 import com.paycore.master.merchant.application.required.BusinessDirectoryReader
+import com.paycore.master.merchant.application.required.BusinessDirectoryRow
+import com.paycore.master.merchant.application.required.BusinessDirectorySnapshot
+import com.paycore.master.merchant.application.required.StoredRowInvariantViolation
+import com.paycore.master.merchant.domain.BusinessId
+import com.paycore.master.merchant.domain.ContractIntakeStatus
 import org.jooq.Condition
 import org.jooq.DSLContext
 import org.jooq.impl.DSL
@@ -23,12 +27,17 @@ import java.time.Instant
  * 가맹점 수. **원문 번호·대표자 원문·연락처·주소·법인등록번호는 SELECT하지 않는다**(§9).
  * 상호 앞부분 일치는 `LIKE ? ESCAPE '!'`(`%`·`_`·`!`를 `!`로 이스케이프 — 입력이 와일드카드가 되지 않는다, C-5 — [MasterSqlText.likePrefix], 가맹점명 검색과 공유). 상호 접두·상태·기간 조건은 색인 범위를 읽은 뒤
  * `business_id` 내림차순으로 다시 정렬한다(filesort — L-11, LIVE Gate에서 EXPLAIN 기록).
+ *
+ * ADMIN-BIZ-UI-FB-001 B2: 행에 `created_at`('최초 저장일' — D-GOV-008 ②). 같은 TX에서 그 쪽 사업자들의 최신 사업자 계약([JooqLatestBusinessContracts] — 머리 1 + 하위 표 4)·최신 접수 건
+ * 상태(1)를 `IN (…)` 일괄로 읽는다 — 쪽 크기와 무관한 고정 문장 수(행마다 조회 없음). 계약 상태는 SQL이 아니라 Query Service가 Domain으로 계산한다. 사유 원문은 읽지 않는다.
  */
 @Component
 class JooqBusinessDirectoryReader(private val dsl: DSLContext) : BusinessDirectoryReader {
 
+    private val latestContracts = JooqLatestBusinessContracts(dsl)
+
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
-    override fun search(filter: BusinessSearchFilter): BusinessDirectoryPage {
+    override fun search(filter: BusinessSearchFilter): BusinessDirectorySnapshot {
         val conditions = mutableListOf<Condition>()
         filter.displayNamePrefix?.let { conditions += BUSINESS.DISPLAY_NAME.like(MasterSqlText.likePrefix(it.value), MasterSqlText.ESCAPE) }
         filter.businessType?.let { conditions += BUSINESS.BUSINESS_TYPE.eq(it.name) }
@@ -47,20 +56,49 @@ class JooqBusinessDirectoryReader(private val dsl: DSLContext) : BusinessDirecto
 
         val rows = dsl.select(
             BUSINESS.BUSINESS_ID, BUSINESS.DISPLAY_NAME, MasterSqlText.registrationNumber(), BUSINESS.BUSINESS_TYPE, BUSINESS.REGISTRATION_STATUS,
-            BUSINESS.VERIFICATION_STATUS, firstRepresentative, representativeCount, merchantCount, MasterSqlText.instant(BUSINESS.UPDATED_AT),
+            BUSINESS.VERIFICATION_STATUS, firstRepresentative, representativeCount, merchantCount, MasterSqlText.instant(BUSINESS.CREATED_AT),
+            MasterSqlText.instant(BUSINESS.UPDATED_AT),
         )
             .from(BUSINESS)
             .where(conditions)
             .orderBy(BUSINESS.BUSINESS_ID.desc())
             .limit(filter.limit + 1)
             .fetch { r ->
-                BusinessDirectoryItem(
+                BusinessDirectoryRow(
                     businessId = r.value1(), businessName = r.value2(), registrationNumber = r.value3(), businessType = r.value4(),
                     registrationStatus = r.value5(), verificationStatus = r.value6(), representativeNameMasked = r.value7(),
-                    representativeCount = r.value8().toLong(), merchantCount = r.value9().toLong(), updatedAt = Instant.parse(r.value10()),
+                    representativeCount = r.value8().toLong(), merchantCount = r.value9().toLong(), createdAt = Instant.parse(r.value10()),
+                    updatedAt = Instant.parse(r.value11()),
                 )
             }
         val page = rows.take(filter.limit)
-        return BusinessDirectoryPage(page, if (rows.size > filter.limit) page.last().businessId else null)
+        val ids = page.map { BusinessId(it.businessId) }
+        return BusinessDirectorySnapshot(
+            rows = page,
+            next = if (rows.size > filter.limit) page.last().businessId else null,
+            latestContracts = latestContracts.of(ids),
+            latestIntakeStatuses = latestIntakeStatuses(ids),
+        )
+    }
+
+    /** ADMIN-BIZ-UI-FB-001 B2: 쪽 사업자들의 최신 접수 건(접수 순번 최대) 상태 — 한 문장 일괄. 상태 문자열은 Domain 열거로 읽는다(모르는 값 = 불변식 위반 → 위로). */
+    private fun latestIntakeStatuses(ids: List<BusinessId>): Map<BusinessId, ContractIntakeStatus> {
+        if (ids.isEmpty()) return emptyMap()
+        val i = CONTRACT_INTAKE
+        val newer = CONTRACT_INTAKE.`as`("newer")
+        return dsl.select(i.BUSINESS_ID, i.STATUS)
+            .from(i)
+            .where(i.BUSINESS_ID.`in`(ids.map { it.value }))
+            .andNotExists(DSL.selectOne().from(newer).where(newer.BUSINESS_ID.eq(i.BUSINESS_ID).and(newer.INTAKE_SEQ.gt(i.INTAKE_SEQ))))
+            .fetch()
+            .associate { r ->
+                val id = BusinessId(r.value1())
+                val status = try {
+                    ContractIntakeStatus.valueOf(r.value2())
+                } catch (violation: IllegalArgumentException) {
+                    throw StoredRowInvariantViolation(id, StoredRowInvariantViolation.Aggregate.INTAKE, violation)
+                }
+                id to status
+            }
     }
 }

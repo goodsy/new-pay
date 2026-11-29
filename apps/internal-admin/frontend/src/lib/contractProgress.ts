@@ -1,5 +1,5 @@
 import type {
-  BusinessContractView, BusinessContractVersionView, ContractIntakeKind, ContractIntakeView, ContractProgress, ContractTransitionView,
+  BusinessContractSummary, BusinessContractView, BusinessContractVersionView, ContractIntakeKind, ContractIntakeView, ContractProgress, ContractTransitionView,
 } from '../api/adminApi'
 import { isCalendarDate, reasonError } from './businessProfile'
 
@@ -57,6 +57,24 @@ export const VERSION_IMMUTABLE_NOTE = '저장 뒤에는 버전 내용(기간·�
 export const NOT_CHANGEABLE_NOTE = '계약이 해지·만료되어 계약 불가로만 닫을 수 있습니다'
 
 const label = (labels: Readonly<Record<string, string>>, code: string) => labels[code] ?? code
+
+// ── ADMIN-BIZ-UI-FB-001 B2 '계약 상태' 한 줄(목록 칸·상세 머리 배지) ─────────────
+// 계약이 있으면 사업자 계약 상태 이름(효력 전·유효·정지·해지·만료), 계약 전이면 "계약 진행 · <접수 건 상태>"(상세 '계약 진행' 섹션과 같은 이름), 둘 다 없으면 '없음'.
+// '계약 완료'는 영업 기록이다 — '승인'이라는 말을 쓰지 않는다(D-GOV-008 ⑥).
+export const CONTRACT_PROGRESS_PREFIX = '계약 진행'
+export const intakeProgressLabel = (status: string) => `${CONTRACT_PROGRESS_PREFIX} · ${label(CONTRACT_STATUS_LABELS, status)}`
+
+/** 목록 '계약 상태' 칸(MASTER가 계산한 값의 이름표만 고른다 — 상태 규칙을 화면이 다시 만들지 않는다). */
+export function contractSummaryLabel(summary: BusinessContractSummary): string {
+  if (summary.kind === 'CONTRACT') return label(BUSINESS_CONTRACT_STATUS_LABELS, summary.status)
+  if (summary.kind === 'INTAKE') return intakeProgressLabel(summary.status)
+  return '없음'
+}
+
+/** 상세 머리 배지용: 사업자 계약이 없을 때 보일 최신 접수 건(접수 순번 최대 — 응답 순서에 기대지 않는다). 없으면 null. */
+export function latestIntake(progress: ContractProgress): ContractIntakeView | null {
+  return progress.intakes.reduce<ContractIntakeView | null>((latest, i) => (latest === null || i.intakeSeq > latest.intakeSeq ? i : latest), null)
+}
 
 /** 접수 건 요약 줄: 상태(이관 완료 = '계약 완료(이관)') + 계약 완료 건이면 " · 근거: …"(이관 건 = '이관', 아니면 계약 완료 전이의 근거 참조 원문). */
 export function intakeSummary(intake: ContractIntakeView): string {

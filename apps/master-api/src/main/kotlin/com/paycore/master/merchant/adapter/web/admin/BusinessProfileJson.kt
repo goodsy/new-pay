@@ -19,7 +19,8 @@ object BusinessProfileJson {
                 "businessId" to it.businessId, "businessName" to it.businessName, "registrationNumber" to it.registrationNumber,
                 "businessType" to it.businessType, "registrationStatus" to it.registrationStatus, "verificationStatus" to it.verificationStatus,
                 "representativeNameMasked" to it.representativeNameMasked, "representativeCount" to it.representativeCount, "merchantCount" to it.merchantCount,
-                "updatedAt" to AdminChannelResponses.time(it.updatedAt),
+                "contractSummary" to linkedMapOf("kind" to it.contractSummary.kind.name, "status" to it.contractSummary.status),
+                "createdAt" to AdminChannelResponses.time(it.createdAt), "updatedAt" to AdminChannelResponses.time(it.updatedAt),
             )
         },
         "next" to page.next,

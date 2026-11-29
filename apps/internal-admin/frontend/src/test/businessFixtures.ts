@@ -60,6 +60,9 @@ export function listItemOf(detail: BusinessDetail): BusinessListItem {
     representativeNameMasked: first ? `${[...first.name][0]}${'*'.repeat([...first.name].length - 1)}` : null,
     representativeCount: detail.representatives.length,
     merchantCount: detail.business.merchantCount,
+    // ADMIN-BIZ-UI-FB-001 B2: '계약 상태'(기본 — 계약·접수 건 없음)·'최초 저장일'(상세 createdAt과 같은 값).
+    contractSummary: { kind: 'NONE', status: null },
+    createdAt: detail.business.createdAt,
     updatedAt: detail.business.updatedAt,
   }
 }

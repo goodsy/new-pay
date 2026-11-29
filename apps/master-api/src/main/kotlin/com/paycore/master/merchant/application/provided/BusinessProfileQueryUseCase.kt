@@ -80,7 +80,10 @@ data class BusinessSearchFilter(
 /** 목록 한 쪽. [next] = 다음 쪽이 있을 때 마지막 항목의 businessId. */
 data class BusinessDirectoryPage(val items: List<BusinessDirectoryItem>, val next: String?)
 
-/** 목록 항목(§6.2). 등록번호 원문(D-BIZ-007), 대표자 원문·연락처 없음 — [representativeNameMasked]는 현재 첫 순서 대표자의 마스킹 이름(없으면 null). */
+/**
+ * 목록 항목(§6.2). 등록번호 원문(D-BIZ-007), 대표자 원문·연락처 없음 — [representativeNameMasked]는 현재 첫 순서 대표자의 마스킹 이름(없으면 null).
+ * ADMIN-BIZ-UI-FB-001 B2: [contractSummary] = '계약 상태' 칸(표시용 — [BusinessContractSummary]), [createdAt] = '최초 저장일'(D-GOV-008 ② — `business.created_at`).
+ */
 data class BusinessDirectoryItem(
     val businessId: String,
     val businessName: String,
@@ -91,13 +94,15 @@ data class BusinessDirectoryItem(
     val representativeNameMasked: String?,
     val representativeCount: Long,
     val merchantCount: Long,
+    val contractSummary: BusinessContractSummary,
+    val createdAt: Instant,
     val updatedAt: Instant,
 ) {
     /** 로그 마스킹 유지(D-BIZ-007) — 번호는 [registrationNumberLogText]. */
     override fun toString(): String =
         "BusinessDirectoryItem(businessId=$businessId, businessName=$businessName, registrationNumber=${registrationNumberLogText(registrationNumber)}, " +
             "businessType=$businessType, registrationStatus=$registrationStatus, verificationStatus=$verificationStatus, representativeNameMasked=$representativeNameMasked, " +
-            "representativeCount=$representativeCount, merchantCount=$merchantCount, updatedAt=$updatedAt)"
+            "representativeCount=$representativeCount, merchantCount=$merchantCount, contractSummary=$contractSummary, createdAt=$createdAt, updatedAt=$updatedAt)"
 }
 
 /** 번호 조회 항목·중복 요약(§6.3·§6.7 — 상호·원문 번호(D-BIZ-007)·내부 키(화면 미표시 — D-BIZLOOKUP-001)·등록 상태(D-BIZ-006 ③)). */

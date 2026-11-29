@@ -560,6 +560,34 @@ class BusinessProfileApiSpec(
                 listOf("BUSINESS_CONTRACT_LOAD_INVARIANT businessId=${id.value} aggregate=contract")
             lines.forEach { it shouldNotContain "CANARY-RESUME-REASON"; it shouldNotContain n }
         }
+
+        Then("ADMIN-BIZ-UI-FB-001 B2: the business list fails closed the same way — a stored contract breaking a domain invariant → 503 with a value-free ERROR alert (not shown as NONE)") {
+            val n = number()
+            val name = "목록불변식 " + java.util.UUID.randomUUID().toString().take(8)
+            val id = BusinessId(created(content = BusinessBodies.individual(name = name), n = n))
+            OnboardingFixture.contracted(id)
+            MasterDbAccounts.connect(container, MasterDbAccounts.MASTER_DATABASE, MasterDbAccounts.MASTER_RUNTIME_USER).use { c ->
+                c.prepareStatement(
+                    "INSERT INTO business_contract_event (business_id, contract_seq, event_seq, kind, reason, evidence_ref, actor_ref, occurred_at) " +
+                        "VALUES (?, 1, 1, 'RESUME', 'CANARY-LIST-REASON', NULL, 'admin:x', '2026-11-25 00:00:00.000')",
+                ).use { it.setString(1, id.value); it.executeUpdate() }
+            }
+            try {
+                val (res, lines) = CapturedLogs().use { logs -> post(BusinessBodies.SEARCHES, """{"displayNamePrefix":"$name"}""") to logs.lines() }
+                listOf(res.response.status, res.body()) shouldBe listOf(503, """{"error":"TEMPORARILY_UNAVAILABLE"}""")
+                lines.filter { it.contains("alert=BUSINESS_CONTRACT_LOAD_INVARIANT") }.map { it.substringAfter("alert=") } shouldBe
+                    // 리뷰 m-1: 어느 사업자인지(내부 키 ULID만) 남긴다 — 사유·번호·상호는 없다(아래).
+                    listOf("BUSINESS_CONTRACT_LOAD_INVARIANT scope=businessList businessId=${id.value} aggregate=contract")
+                lines.forEach { it shouldNotContain "CANARY-LIST-REASON"; it shouldNotContain n; it shouldNotContain name }
+            } finally {
+                // 공유 DB: 손상 행을 지워 다른 목록 시험(조건 없는 첫 쪽)에 번지지 않게 한다(시험 정리 — root).
+                MasterDbAccounts.root(container).use { c ->
+                    c.prepareStatement("DELETE FROM business_contract_event WHERE business_id = ? AND kind = 'RESUME'").use { it.setString(1, id.value); it.executeUpdate() shouldBe 1 }
+                }
+            }
+            post(BusinessBodies.SEARCHES, """{"displayNamePrefix":"$name"}""").tree().get("items").get(0).get("contractSummary").toString() shouldBe
+                """{"kind":"CONTRACT","status":"ACTIVE"}"""
+        }
     }
 
     Given("BIZ-2-7 query endpoints over HTTP (shapes — Reader behaviour is BusinessReaderSpec)") {
@@ -570,8 +598,10 @@ class BusinessProfileApiSpec(
             list.keys() shouldBe listOf("items", "next")
             list.get("items").get(0).keys() shouldBe listOf(
                 "businessId", "businessName", "registrationNumber", "businessType", "registrationStatus", "verificationStatus", "representativeNameMasked",
-                "representativeCount", "merchantCount", "updatedAt",
+                // 기대값 변경(ADMIN-BIZ-UI-FB-001 B2 — 추가형·완화 아님): '계약 상태' contractSummary(kind·status)·'최초 저장일' createdAt.
+                "representativeCount", "merchantCount", "contractSummary", "createdAt", "updatedAt",
             )
+            list.get("items").get(0).get("contractSummary").toString() shouldBe """{"kind":"NONE","status":null}"""
             val found = post(BusinessBodies.LOOKUPS, """{"registrationNumber":"$n"}""")
             // 기대값 변경(BRN-UNMASK-001 — D-BIZ-007·D-PII-001 ①): 조회 응답 번호는 저장 원문 10자리(응답 필드 `registrationNumber` — v2 계약, M-1).
             // 기대값 변경(MERCHANT-FLOW-001 FLOW-2d — Coordinator 결정(가역) (a): 가맹점 등록 ① 사전 안내용 응답 키 추가, 완화 아님): `businessContractStatus`(계약 없음 = null).

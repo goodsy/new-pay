@@ -1,5 +1,6 @@
 package com.paycore.master.merchant.adapter.web.admin
 
+import com.paycore.master.merchant.application.provided.BusinessContractSummary
 import com.paycore.master.merchant.application.provided.BusinessDetailView
 import com.paycore.master.merchant.application.provided.BusinessDirectoryItem
 import com.paycore.master.merchant.application.provided.BusinessDirectoryPage
@@ -47,13 +48,20 @@ class BusinessProfileShapeGoldenSpec : BehaviorSpec({
             )
         }
 
-        Then("list (10 item keys, next), lookup found / not found (same shape) and detail equal the golden") {
+        Then("list (12 item keys — B2 adds contractSummary·createdAt, next), lookup found / not found (same shape) and detail equal the golden") {
             same(
                 BusinessProfileJson.directory(
                     BusinessDirectoryPage(
                         listOf(
-                            BusinessDirectoryItem(id, name, "0000000000", "INDIVIDUAL", "REGISTERED", "NOT_CHECKED", "D******", 1, 1, at("2026-11-17T01:00:00Z")),
-                            BusinessDirectoryItem("biz_01JC0000000000000000000000", "DEMO 옛 사업자", "9999999999", null, "DRAFT", "NOT_CHECKED", null, 0, 0, at("2026-10-09T02:00:00Z")),
+                            // 기대값 변경(ADMIN-BIZ-UI-FB-001 B2 — 사용자 Demo 검토, 추가형·완화 아님): 항목에 '계약 상태' `contractSummary`(kind·status)와 '최초 저장일' `createdAt`.
+                            BusinessDirectoryItem(
+                                id, name, "0000000000", "INDIVIDUAL", "REGISTERED", "NOT_CHECKED", "D******", 1, 1,
+                                BusinessContractSummary(BusinessContractSummary.Kind.CONTRACT, "ACTIVE"), at("2026-11-17T00:30:00Z"), at("2026-11-17T01:00:00Z"),
+                            ),
+                            BusinessDirectoryItem(
+                                "biz_01JC0000000000000000000000", "DEMO 옛 사업자", "9999999999", null, "DRAFT", "NOT_CHECKED", null, 0, 0,
+                                BusinessContractSummary.NONE, at("2026-10-09T02:00:00Z"), at("2026-10-09T02:00:00Z"),
+                            ),
                         ),
                         "biz_01JC0000000000000000000000",
                     ),

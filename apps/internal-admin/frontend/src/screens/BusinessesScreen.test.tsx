@@ -58,7 +58,8 @@ describe('BusinessesScreen — 목록·검색 (BIZ-4-3, §8.2)', () => {
     const headers = within(screen.getByRole('table', { name: '사업자 목록' })).getAllByRole('columnheader').map((h) => h.textContent)
     // 기대값 변경(MERCHANT-IA-001 B2 — 사용자 결정 D-ADMIN-UI-010 ② "늘 같은 값은 화면에서 뺀다": 진위확인은 늘 '미검증'(DB CHECK NOT_CHECKED만), 값·API는 그대로).
     // 기대값 변경(MERCHANT-IA-001 B6 — 사용자 결정 D-ADMIN-UI-011 ① 목록 필터 묶음·용어 통일, 명세 §4.1·§7.7): 마지막 열 이름 '보기' → '상세'.
-    expect(headers).toEqual(['사업자등록번호', '상호', '대표자', '사업체 구분', '등록 상태', '가맹점 수', '수정일', '상세'])
+    // 기대값 변경(ADMIN-BIZ-UI-FB-001 B2 — 사용자 Demo 검토 2026-11-29, 열 추가·완화 아님): '계약 상태'·'최초 저장일'(D-GOV-008 ②) 열.
+    expect(headers).toEqual(['사업자등록번호', '상호', '대표자', '사업체 구분', '등록 상태', '계약 상태', '가맹점 수', '최초 저장일', '수정일', '상세'])
     await vi.waitFor(() => expect(rows()).toHaveLength(3))
     expect(rows()[0]).toHaveTextContent('778-12-34567')
     expect(rows()[0]).toHaveTextContent('데모 사업자')

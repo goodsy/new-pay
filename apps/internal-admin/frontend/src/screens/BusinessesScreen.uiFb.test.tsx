@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { BusinessesScreen } from './BusinessesScreen'
-import type { BusinessContractView, BusinessDetail, BusinessSearchInput } from '../api/adminApi'
+import type { BusinessContractView, BusinessDetail, BusinessListItem, BusinessSearchInput, ContractIntakeView } from '../api/adminApi'
 import { createScreenMemory } from '../lib/screenMemory'
 import { domOccurrences } from '../test/domScan'
 import { apiError, fakeApi, storageIsEmpty } from '../test/fakeApi'
@@ -267,3 +267,105 @@ describe('ADMIN-BIZ-UI-FB-001 ⑤ 상세 → 목록', () => {
   })
 })
 
+/**
+ * ADMIN-BIZ-UI-FB-001 B2(사용자 Demo 검토 2026-11-29 — 명시 Demo fixture·운영값 아님): 목록 '계약 상태'(MASTER가 계산한 contractSummary — 화면은 이름표만 고른다)·'최초 저장일'(D-GOV-008 ②),
+ * 상세 머리 — 계약이 없고 접수 건이 있으면 '계약 없음' 대신 최신 접수 건 상태. 이름표에 '승인'을 쓰지 않는다(D-GOV-008 ⑥).
+ */
+const intake = (intakeSeq: number, status: ContractIntakeView['status']): ContractIntakeView => ({
+  intakeSeq, status, kind: 'NEW', targetContractSeq: null, migrated: false, receivedOn: '2026-11-28', intakeChannel: 'PHONE', contractManagerName: '영업 담당',
+  desiredServices: ['CARD_AUTH'], version: 0, createdAt: '2026-11-28T01:00:00.000Z', updatedAt: '2026-11-28T01:00:00.000Z', transitions: [],
+})
+
+describe('ADMIN-BIZ-UI-FB-001 B2 목록 — 계약 상태 · 최초 저장일', () => {
+  const item = (n: number, name: string, contractSummary: BusinessListItem['contractSummary'], createdAt: string): BusinessListItem =>
+    ({ ...listItemOf(individualRegisteredDetail(n, name)), contractSummary, createdAt })
+
+  it('열: … 등록 상태 · 계약 상태 · 가맹점 수 · 최초 저장일 · 수정일 · 상세 — 계약은 상태 이름, 계약 전이면 "계약 진행 · 접수 상태", 둘 다 없으면 "없음"; 최초 저장일은 KST', async () => {
+    const items = [
+      item(1, '계약 유효 사업자', { kind: 'CONTRACT', status: 'ACTIVE' }, '2026-11-17T15:30:00.000Z'),
+      item(2, '효력 전 사업자', { kind: 'CONTRACT', status: 'NOT_YET_EFFECTIVE' }, '2026-11-16T01:00:00.000Z'),
+      item(3, '해지 사업자', { kind: 'CONTRACT', status: 'TERMINATED' }, '2026-11-15T01:00:00.000Z'),
+      item(4, '상담 사업자', { kind: 'INTAKE', status: 'CONSULTING' }, '2026-11-14T01:00:00.000Z'),
+      item(5, '접수 사업자', { kind: 'INTAKE', status: 'DOCUMENT_RECEIVED' }, '2026-11-13T01:00:00.000Z'),
+      item(6, '불가 사업자', { kind: 'INTAKE', status: 'REJECTED' }, '2026-11-12T01:00:00.000Z'),
+      item(7, '없음 사업자', { kind: 'NONE', status: null }, '2026-11-11T01:00:00.000Z'),
+    ]
+    renderScreen({ searchBusinesses: vi.fn(async () => ({ items, next: null })) })
+    const table = await screen.findByRole('table', { name: '사업자 목록' })
+    expect(within(table).getAllByRole('columnheader').map((h) => h.textContent)).toEqual(
+      ['사업자등록번호', '상호', '대표자', '사업체 구분', '등록 상태', '계약 상태', '가맹점 수', '최초 저장일', '수정일', '상세'],
+    )
+    const cells = (name: string) => within(within(table).getByRole('cell', { name }).closest('tr')!).getAllByRole('cell')
+    const contractCell = (name: string) => cells(name)[5]!.textContent
+    expect(contractCell('계약 유효 사업자')).toBe('유효')
+    expect(contractCell('효력 전 사업자')).toBe('효력 전')
+    expect(contractCell('해지 사업자')).toBe('해지')
+    expect(contractCell('상담 사업자')).toBe('계약 진행 · 상담 중')
+    expect(contractCell('접수 사업자')).toBe('계약 진행 · 계약서 접수')
+    expect(contractCell('불가 사업자')).toBe('계약 진행 · 계약 불가')
+    expect(contractCell('없음 사업자')).toBe('없음')
+    // 최초 저장일 = createdAt을 KST로(상세와 같은 표시 — 원문 ISO는 dateTime). 2026-11-17T15:30Z = KST 2026-11-18 00:30.
+    const created = cells('계약 유효 사업자')[7]!.querySelector('time')!
+    expect(created.getAttribute('dateTime')).toBe('2026-11-17T15:30:00.000Z')
+    expect(created.textContent).toContain('2026-11-18')
+    expect(cells('계약 유효 사업자')[8]!.querySelector('time')!.getAttribute('dateTime')).toBe(items[0]!.updatedAt)
+    expect(table.textContent).not.toContain('승인')
+    expect(table.textContent).not.toMatch(/CONTRACT|INTAKE|NONE|CONSULTING|ACTIVE/)
+  })
+})
+
+describe('ADMIN-BIZ-UI-FB-001 B2 상세 머리 — 계약 전이면 접수 상태', () => {
+  const progress = (businessContract: BusinessContractView | null, intakes: ContractIntakeView[]): BusinessDetail =>
+    ({ ...individualRegisteredDetail(1), contractProgress: { available: true, today: '2026-11-29', businessContract, intakes } })
+
+  it('계약 없음 + 접수 건 → 최신(접수 순번 최대) 접수 건 상태 "계약 진행 · 계약서 접수" ("계약 없음" 아님)', async () => {
+    renderScreen({ businessDetail: vi.fn(async () => progress(null, [intake(1, 'REJECTED'), intake(2, 'DOCUMENT_RECEIVED')])) })
+    await openDetail()
+    const header = await screen.findByRole('group', { name: '사업자 상태' })
+    expect(within(header).getByText('계약 진행 · 계약서 접수')).toBeInTheDocument()
+    expect(within(header).queryByText('계약 없음')).toBeNull()
+  })
+
+  it('접수 건 순서와 무관하게 접수 순번 최대 — 계약 불가(끝난 건)도 그대로 보인다', async () => {
+    renderScreen({ businessDetail: vi.fn(async () => progress(null, [intake(3, 'REJECTED'), intake(1, 'CONSULTING')])) })
+    await openDetail()
+    expect(within(await screen.findByRole('group', { name: '사업자 상태' })).getByText('계약 진행 · 계약 불가')).toBeInTheDocument()
+  })
+
+  it('계약이 있으면 열린 변경 접수가 있어도 계약 상태("계약 유효")', async () => {
+    renderScreen({ businessDetail: vi.fn(async () => progress(contract('ACTIVE'), [{ ...intake(2, 'CONSULTING'), kind: 'CHANGE', targetContractSeq: 1 }])) })
+    await openDetail()
+    const header = await screen.findByRole('group', { name: '사업자 상태' })
+    expect(within(header).getByText('계약 유효')).toBeInTheDocument()
+    expect(within(header).queryByText(/계약 진행/)).toBeNull()
+  })
+})
+
+describe('ADMIN-BIZ-UI-FB-001 B1 재리뷰 NIT-a — 검색 성공은 낡은 목록 표시를 지운다', () => {
+  it('다시 읽기 실패 뒤 직접 검색이 성공하면 list.stale이 풀린다 — 다음 검색 실패에 "다시 읽기"가 없다', async () => {
+    const REG = individualRegisteredDetail(1)
+    let mode: 'ok' | 'fail' = 'ok'
+    const searchBusinesses = vi.fn(async () => {
+      if (mode === 'fail') throw apiError(503, 'MASTER_UNAVAILABLE')
+      return { items: [listItemOf(REG)], next: null }
+    })
+    const { memory } = renderScreen({ searchBusinesses, updateBusiness: vi.fn(async () => { mode = 'fail'; return commandSucceeded(bizId(1)) }), businessDetail: vi.fn(async () => REG) })
+    await screen.findByRole('table', { name: '사업자 목록' })
+    await openDetail()
+    await user.click(await screen.findByLabelText('사업체 이메일(선택)'))
+    await user.paste('biz.demo@example.test')
+    await user.click(screen.getByRole('button', { name: '저장' }))
+    await screen.findByText('바뀐 칸이 없습니다.')
+    await user.click(screen.getAllByRole('button', { name: '목록으로' })[0]!)
+    await screen.findByRole('alert')
+    expect(screen.getByRole('button', { name: '다시 읽기' })).toBeInTheDocument()
+    mode = 'ok'
+    await user.click(screen.getByRole('button', { name: '검색' }))
+    await vi.waitFor(() => expect(screen.queryByRole('alert')).toBeNull())
+    expect(memory.read('list.stale')).toBe(false)
+    mode = 'fail'
+    await user.click(screen.getByRole('button', { name: '검색' }))
+    await screen.findByRole('alert')
+    expect(screen.queryByRole('button', { name: '다시 읽기' })).toBeNull()
+  })
+})

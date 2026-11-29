@@ -1,5 +1,6 @@
 package com.paycore.master.merchant.application
 
+import com.paycore.master.merchant.application.provided.BusinessContractSummary
 import com.paycore.master.merchant.application.provided.BusinessDetailView
 import com.paycore.master.merchant.application.provided.BusinessDirectoryPage
 import com.paycore.master.merchant.application.provided.BusinessHistoryPage
@@ -13,6 +14,7 @@ import com.paycore.master.merchant.application.required.BusinessHistoryReader
 import com.paycore.master.merchant.application.required.BusinessLookupReader
 import com.paycore.master.merchant.application.required.ContractIntakeReader
 import com.paycore.master.merchant.application.required.MasterClock
+import com.paycore.master.merchant.application.required.StoredRowInvariantViolation
 import com.paycore.master.merchant.domain.BusinessContract
 import java.time.Instant
 import java.time.temporal.ChronoUnit
@@ -35,7 +37,32 @@ class BusinessProfileQueryService(
     private val clock: MasterClock,
 ) : BusinessProfileQueryUseCase {
 
-    override fun search(filter: BusinessSearchFilter): BusinessDirectoryPage = directory.search(filter)
+    /**
+     * ADMIN-BIZ-UI-FB-001 B2: 목록 한 쪽 + 항목마다 '계약 상태'([BusinessContractSummary] — 최신 계약이 있으면 조회 시각(MASTER 시계, ms)에 Domain `statusAt`, 없으면 최신 접수 건 상태,
+     * 둘 다 없으면 NONE). 계약·접수 건은 Reader가 같은 스냅샷에서 쪽 단위 일괄로 읽는다. 저장 행 불변식 위반은 숨기지 않는다 — 값 없는 ERROR 경보 뒤 결함(호출자 503, 번호 조회 MINOR-3와 같은 규칙).
+     */
+    override fun search(filter: BusinessSearchFilter): BusinessDirectoryPage {
+        val snapshot = try {
+            directory.search(filter)
+        } catch (e: StoredRowInvariantViolation) {
+            // 리뷰 m-1: 어느 사업자(내부 키)·어느 묶음(contract|intake)인지 — 값·사유·번호·이름 없음.
+            log.error(
+                "stored rows violate a domain invariant alert=BUSINESS_CONTRACT_LOAD_INVARIANT scope=businessList businessId={} aggregate={}",
+                e.businessId.value, e.aggregate.label,
+            )
+            throw e
+        } catch (e: IllegalArgumentException) {
+            // 리뷰 n-1: 계약·접수 건 복원 밖(행 키 형식 등)은 묶음을 단정하지 않는다.
+            log.error("stored rows violate a domain invariant alert=BUSINESS_DIRECTORY_LOAD_INVARIANT scope=businessList aggregate=unknown")
+            throw e
+        }
+        val at = clock.now().truncatedTo(ChronoUnit.MILLIS)
+        val items = snapshot.rows.map { row ->
+            val id = BusinessId(row.businessId)
+            row.toItem(BusinessContractSummary.of(snapshot.latestContracts[id], snapshot.latestIntakeStatuses[id], at))
+        }
+        return BusinessDirectoryPage(items, snapshot.next)
+    }
 
     override fun lookup(number: BusinessRegistrationNumber): List<BusinessSummary> = listOfNotNull(lookups.lookup(number))
 

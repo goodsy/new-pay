@@ -588,8 +588,18 @@ export interface BusinessListItem {
   representativeNameMasked: string | null
   representativeCount: number
   merchantCount: number
+  /** ADMIN-BIZ-UI-FB-001 B2 '계약 상태'(MASTER 계산 — 표시용): 최신 사업자 계약 상태 / 계약이 없으면 최신 접수 건 상태 / 둘 다 없음. */
+  contractSummary: BusinessContractSummary
+  /** '최초 저장일'(D-GOV-008 ② — 사업자 첫 저장 시각, UTC ISO). */
+  createdAt: string
   updatedAt: string
 }
+
+/** ADMIN-BIZ-UI-FB-001 B2: 목록 '계약 상태' 값(종류와 상태 목록이 짝 — ADMIN 응답 모양 검사가 엇갈린 값을 막는다). */
+export type BusinessContractSummary =
+  | { kind: 'CONTRACT'; status: BusinessContractStatus }
+  | { kind: 'INTAKE'; status: ContractIntakeStatus }
+  | { kind: 'NONE'; status: null }
 
 export interface BusinessSearchPage {
   items: BusinessListItem[]

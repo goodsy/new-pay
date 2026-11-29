@@ -1071,7 +1071,7 @@ describe('App wiring (MERCHANT-OPS-002 §5.1 + BUSINESS-PROFILE-001 §8.1 — �
     let created = false
     const searchBusinesses = vi.fn(async (_input: BusinessSearchInput) => ({ items: created ? [{ businessId: BIZ, businessName: '데모 사업자', registrationNumber: BRN, businessType: 'INDIVIDUAL' as const,
       registrationStatus: 'REGISTERED' as const, verificationStatus: 'NOT_CHECKED', representativeNameMasked: '홍**', representativeCount: 1, merchantCount: 0,
-      updatedAt: '2026-11-29T00:00:00.000Z' }] : [], next: null }))
+      contractSummary: { kind: 'NONE' as const, status: null }, createdAt: '2026-11-29T00:00:00.000Z', updatedAt: '2026-11-29T00:00:00.000Z' }] : [], next: null }))
     signedInWithApi(['OPERATOR'], { searchBusinesses, createBusiness: vi.fn(async () => { created = true; return succeeded(BIZ) }) })
     await openMerchants()
     await user.click(screen.getByRole('tab', { name: '사업자' }))

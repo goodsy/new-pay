@@ -37,11 +37,12 @@ describe('MERCHANT-IA-001 B2 — 사업자 목록', () => {
     renderScreen({ searchBusinesses: vi.fn(async () => pageOf([REG, DRAFT])) })
     await screen.findByRole('table', { name: '사업자 목록' })
     // 기대값 변경(MERCHANT-IA-001 B6 — 사용자 결정 D-ADMIN-UI-011 ① 목록 필터 묶음·용어 통일, 명세 §4.1·§7.7): 마지막 열 이름 '보기' → '상세'.
-    expect(headers()).toEqual(['사업자등록번호', '상호', '대표자', '사업체 구분', '등록 상태', '가맹점 수', '수정일', '상세'])
+    // 기대값 변경(ADMIN-BIZ-UI-FB-001 B2 — 사용자 Demo 검토 2026-11-29, 열 추가·완화 아님): '계약 상태'·'최초 저장일'(D-GOV-008 ②) 열.
+    expect(headers()).toEqual(['사업자등록번호', '상호', '대표자', '사업체 구분', '등록 상태', '계약 상태', '가맹점 수', '최초 저장일', '수정일', '상세'])
     await vi.waitFor(() => expect(rows()).toHaveLength(2))
     expect(rows()[0]).toHaveTextContent('등록 완료')
     expect(rows()[0]).not.toHaveTextContent('미검증')
-    expect(within(rows()[0]!).getAllByRole('cell')).toHaveLength(8)
+    expect(within(rows()[0]!).getAllByRole('cell')).toHaveLength(10)
   })
 
   it('⑦ 번호 조회 결과: 사업자등록번호·상호·등록 상태·상세 4열만, "—" 칸 없음; 0건은 같은 4열 빈 행; 번호는 번호 조회 요청에만', async () => {
@@ -70,7 +71,7 @@ describe('MERCHANT-IA-001 B2 — 사업자 목록', () => {
     expect(leakedCalls(api, BRN)).toEqual([])
   })
 
-  it('⑦ 번호 조회 뒤 일반 조회로 돌아오면 일반 표 열(8열)로 돌아온다', async () => {
+  it('⑦ 번호 조회 뒤 일반 조회로 돌아오면 일반 표 열(10열 — B2 기대값 변경: 계약 상태·최초 저장일 추가)로 돌아온다', async () => {
     const lookup = vi.fn(async () => ({ items: [lookupItemOf(DRAFT)] }))
     renderScreen({ searchBusinesses: vi.fn(async () => pageOf([REG])), lookupBusinessByRegistrationNumber: lookup })
     await screen.findByRole('table', { name: '사업자 목록' })
@@ -79,7 +80,7 @@ describe('MERCHANT-IA-001 B2 — 사업자 목록', () => {
     await user.click(screen.getByRole('button', { name: '검색' }) /* B6: '조회' → '검색' */)
     await vi.waitFor(() => expect(headers()).toHaveLength(4))
     await user.click(screen.getByRole('button', { name: '검색' }) /* B6: '조회' → '검색' */)
-    await vi.waitFor(() => expect(headers()).toHaveLength(8))
+    await vi.waitFor(() => expect(headers()).toHaveLength(10))
   })
 })
 

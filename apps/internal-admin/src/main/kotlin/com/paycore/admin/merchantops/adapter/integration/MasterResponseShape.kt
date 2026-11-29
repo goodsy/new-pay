@@ -59,6 +59,14 @@ internal sealed interface MasterResponseShape {
         }
     }
 
+    /** ADMIN-BIZ-UI-FB-001 B2: 값이 JSON null이어야만 한다(키 필수 — '계약 상태' NONE의 status). */
+    data object NullOnly : MasterResponseShape {
+        override fun read(node: JsonNode?): Any? {
+            require(node != null && node.isNull) { "null" }
+            return null
+        }
+    }
+
     class Nullable(private val inner: MasterResponseShape) : MasterResponseShape {
         override fun read(node: JsonNode?): Any? {
             require(node != null) { "missing" }
@@ -282,13 +290,28 @@ internal sealed interface MasterResponseShape {
             "businessId" to BUSINESS_ID, "businessName" to DISPLAY_NAME, "registrationNumber" to REGISTRATION_NUMBER, "registrationStatus" to REGISTRATION_STATUS,
         )
 
-        /** 목록(§6.2 — 항목 10키, 50 이하, keyset `next`). 번호 원문(D-BIZ-007), 대표자 원문·연락처 없음. */
+        /**
+         * ADMIN-BIZ-UI-FB-001 B2 '계약 상태'(MASTER 표시용 계산 — 판정 아님): `{kind, status}` 세 모양 중 정확히 하나 — 계약(`CONTRACT` + 사업자 계약 상태 5개, MASTER 시계로 Domain 계산),
+         * 접수(`INTAKE` + 접수 건 상태 4개 — 옛 `TERMINATED` 없음, BR-BIZ-338), 없음(`NONE` + null). 종류와 상태 목록이 엇갈리면 해석 불가(fail-closed).
+         */
+        private val BUSINESS_CONTRACT_SUMMARY = AnyOf(
+            listOf(
+                obj("kind" to oneOf("CONTRACT"), "status" to oneOf("NOT_YET_EFFECTIVE", "ACTIVE", "SUSPENDED", "TERMINATED", "EXPIRED")),
+                obj("kind" to oneOf("INTAKE"), "status" to oneOf("CONSULTING", "DOCUMENT_RECEIVED", "COMPLETED", "REJECTED")),
+                obj("kind" to oneOf("NONE"), "status" to NullOnly),
+            ),
+        )
+
+        /**
+         * 목록(§6.2 — 항목 12키, 50 이하, keyset `next`). 번호 원문(D-BIZ-007), 대표자 원문·연락처 없음. ADMIN-BIZ-UI-FB-001 B2: `contractSummary`('계약 상태')·`createdAt`('최초 저장일' —
+         * D-GOV-008 ②). MASTER와 **같은 배포 단위**(MERCHANT-CODE-001 C-22 관례 — 한쪽만 올라가면 키 집합이 달라 목록이 503 fail-closed, 과도기 모양을 받지 않는다).
+         */
         val BUSINESS_LIST: MasterResponseShape = obj(
             "items" to Arr(
                 obj(
                     "businessId" to BUSINESS_ID, "businessName" to DISPLAY_NAME, "registrationNumber" to REGISTRATION_NUMBER, "businessType" to opt(BUSINESS_TYPE),
                     "registrationStatus" to REGISTRATION_STATUS, "verificationStatus" to VERIFICATION_STATUS, "representativeNameMasked" to opt(PERSON_NAME),
-                    "representativeCount" to COUNT, "merchantCount" to COUNT, "updatedAt" to TIME,
+                    "representativeCount" to COUNT, "merchantCount" to COUNT, "contractSummary" to BUSINESS_CONTRACT_SUMMARY, "createdAt" to TIME, "updatedAt" to TIME,
                 ),
                 max = 50,
             ),

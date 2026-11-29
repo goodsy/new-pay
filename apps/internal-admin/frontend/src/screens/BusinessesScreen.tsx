@@ -23,7 +23,7 @@ import { displayRegistrationNumber, isRegistrationNumber } from '../lib/registra
 import { useRemembered, type ScreenMemory } from '../lib/screenMemory'
 import { BusinessProfileFormScreen } from './BusinessProfileFormScreen'
 import { BusinessContractProgressSection, BUSINESS_CONTRACT_STATUS_TONE } from './BusinessContractProgressSection'
-import { BUSINESS_CONTRACT_STATUS_LABELS } from '../lib/contractProgress'
+import { BUSINESS_CONTRACT_STATUS_LABELS, contractSummaryLabel, intakeProgressLabel, latestIntake } from '../lib/contractProgress'
 
 /**
  * 사업자 조회 탭(BUSINESS-PROFILE-001 §8.2 — BIZ-4): 목록·검색(keyset "더 보기") → 상세(섹션 1~6 원문 — D-BIZ-006 ②, 열람마다 서버 감사) → 이력·수정·등록 완료.
@@ -75,7 +75,8 @@ interface LinkedState { businessId: string; items: MerchantListItem[]; next: str
 type Leave = { kind: 'list' } | { kind: 'tab'; tab: DetailTabKey } | { kind: 'merchant'; merchantId: string }
 /** 일반 검색 결과 열(MERCHANT-IA-001 B2 — 진위확인 열은 늘 '미검증'이라 뺐다, D-ADMIN-UI-010 ②). */
 // B6(명세 §4.1): 마지막 열 이름 '보기' → '상세'(가맹점 목록·번호 조회 결과와 같은 이름).
-const SEARCH_COLUMNS = ['사업자등록번호', '상호', '대표자', '사업체 구분', '등록 상태', '가맹점 수', '수정일', '상세'] as const
+// ADMIN-BIZ-UI-FB-001 B2(사용자 Demo 검토 2026-11-29): '계약 상태'(MASTER 계산 contractSummary)·'최초 저장일'(D-GOV-008 ② — createdAt KST) 열 추가.
+const SEARCH_COLUMNS = ['사업자등록번호', '상호', '대표자', '사업체 구분', '등록 상태', '계약 상태', '가맹점 수', '최초 저장일', '수정일', '상세'] as const
 /** 사업자등록번호 조회 결과 열(D-ADMIN-UI-010 ⑦ 짧은 결과 모양 — 번호 조회 응답에 있는 값만). */
 const LOOKUP_COLUMNS = ['사업자등록번호', '상호', '등록 상태', '상세'] as const
 const NO_FILTERS: Filters = Object.freeze({ displayNamePrefix: '', businessType: '', registrationStatus: '', createdFrom: '', createdTo: '' })
@@ -179,6 +180,9 @@ export function BusinessesScreen({
       const page = await api.searchBusinesses(append && list?.next ? { ...criteria, after: list.next } : criteria)
       const prev = append && list?.source === 'search' ? list : null
       setList({ source: 'search', criteria, items: prev ? [...prev.items, ...page.items] : page.items, next: page.next, pages: prev ? (prev.pages ?? 1) + 1 : 1 })
+      // B1 재리뷰 NIT-a: 첫 쪽부터 새로 읽은 검색이 지금 목록이다 — 저장 뒤 다시 읽기 실패로 남은 낡은 표시를 지운다(다음 실패에 엉뚱한 '다시 읽기'·다음 방문의 불필요한 다시 읽기 없음).
+      // '더 보기'(append)는 낡은 목록에 이어 붙이므로 표시를 그대로 둔다.
+      if (!append) setStale(false)
     } catch (e) {
       fail(e)
     } finally {
@@ -467,11 +471,15 @@ export function BusinessesScreen({
               {/* ADMIN-BIZ-UI-FB-001 ④: 등록 상태 + 지금 사업자 계약 상태(같은 상세 응답의 계약 진행 — 다시 부르지 않는다). 계약 진행을 읽지 못하면 계약 배지 없음. */}
               <span role="group" aria-label="사업자 상태" className="flex flex-wrap items-center gap-2">
                 <Badge variant={current.business.registrationStatus === 'REGISTERED' ? 'success' : 'warning'}>{labelIn(REGISTRATION_STATUS_LABELS, current.business.registrationStatus)}</Badge>
-                {current.contractProgress?.available && (
-                  current.contractProgress.businessContract
-                    ? <Badge variant={BUSINESS_CONTRACT_STATUS_TONE[current.contractProgress.businessContract.status] ?? 'secondary'}>{`계약 ${labelIn(BUSINESS_CONTRACT_STATUS_LABELS, current.contractProgress.businessContract.status)}`}</Badge>
-                    : <Badge variant="secondary">계약 없음</Badge>
-                )}
+                {/* ADMIN-BIZ-UI-FB-001 B2: 계약이 없고 접수 건이 있으면 '계약 없음' 대신 최신 접수 건 상태("계약 진행 · 상담 중" 등 — 목록 '계약 상태' 칸과 같은 이름). */}
+                {current.contractProgress?.available && (() => {
+                  const progress = current.contractProgress
+                  if (progress.businessContract) {
+                    return <Badge variant={BUSINESS_CONTRACT_STATUS_TONE[progress.businessContract.status] ?? 'secondary'}>{`계약 ${labelIn(BUSINESS_CONTRACT_STATUS_LABELS, progress.businessContract.status)}`}</Badge>
+                  }
+                  const intake = latestIntake(progress)
+                  return <Badge variant="secondary">{intake ? intakeProgressLabel(intake.status) : '계약 없음'}</Badge>
+                })()}
               </span>
               {/* BIZ-CRIT-APPROVAL-001 §5.3: 미해결 중요정보 변경 승인 — 상태·요청 시각만(내용·요청자 없음). 요청 철회는 승인함 '내 요청'. */}
               {current.pendingCriticalChange && (
@@ -764,7 +772,9 @@ export function BusinessesScreen({
                       <TableCell>{representativeSummary(item.representativeNameMasked, item.representativeCount)}</TableCell>
                       <TableCell>{labelIn(BUSINESS_TYPE_LABELS, item.businessType)}</TableCell>
                       <TableCell>{labelIn(REGISTRATION_STATUS_LABELS, item.registrationStatus)}</TableCell>
+                      <TableCell>{contractSummaryLabel(item.contractSummary)}</TableCell>
                       <TableCell>{item.merchantCount}</TableCell>
+                      <TableCell><KstTime iso={item.createdAt} /></TableCell>
                       <TableCell><KstTime iso={item.updatedAt} /></TableCell>
                       <TableCell>
                         <Button type="button" variant="outline" size="sm" aria-label={`${item.businessName} 상세`} onClick={() => openFromList(item.businessId)}>상세</Button>
