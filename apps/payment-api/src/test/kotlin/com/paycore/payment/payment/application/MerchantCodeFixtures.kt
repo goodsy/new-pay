@@ -19,7 +19,12 @@ val NO_MERCHANT_CODE: MerchantCodePort = MerchantCodePort { null }
 object MerchantCodeProjection {
     private val at: LocalDateTime = LocalDateTime.of(2026, 10, 14, 0, 0)
 
-    /** [mid]의 head를 만든다. [code]가 있으면 v4 head(revision 1·코드), null이면 v3 head(코드 없음 — 승격 전). 만든 가맹점 내부 키를 돌려준다. */
+    /**
+     * [mid]의 head를 만든다. [code]가 있으면 v4 head(revision 1·코드), null이면 v3 head(코드 없음 — 승격 전). 만든 가맹점 내부 키를 돌려준다.
+     * **Invalid Fixture**: head를 직접 INSERT해 `entitlement_snapshot` 행·`source_event_id`가 없다(채워진 head의 저장 내용 불변식 — `EntitlementEvaluator.kt:70` — 위반).
+     * 응답·웹훅이 head 코드를 그대로 읽는지만 보는 용도이며, 이 head에 Snapshot을 수신시키면 STORED_CONTENT_MISSING으로 거부되고(MCODE-SNAPSHOT-GUARD-001 T-10b)
+     * 코드 Hold gauge에는 EVIDENCE_MISSING으로 세어진다.
+     */
     fun project(db: DbAccess, mid: String, code: String?): String {
         val merchantId = "mer_" + UUID.randomUUID().toString().replace("-", "").substring(0, 26).uppercase()
         db.withRoot { c ->

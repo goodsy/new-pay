@@ -123,6 +123,8 @@
 
 1. **우선순위**: revision이 바뀐 Snapshot(변경 발행)은 `priority = HIGH`, lease 갱신은 `LOW`. Relay는 HIGH를 먼저 집는다(§4.7). 차단만 골라내지 않고 모든 변경을 HIGH로 두는 이유: "권리 축소인지"를 판정하는 별도 로직이 틀릴 위험보다 변경 빈도가 낮다(관례). 커밋 직후 Relay를 깨우는 신호(afterCommit)는 지연 단축용이며 정확성 근거가 아니다.
 2. **ACK**: PAYMENT Inbox 응답(내구 커밋 후)은 `outcome`과 `appliedRevision`(처리 뒤 PAYMENT head revision)을 준다. MASTER Relay는 2xx를 받은 뒤 별도 MASTER TX로 Outbox `PUBLISHED`와 `entitlement_snapshot_ack`(append-only)를 기록한다.
+   - **ACK 모양(2026-11-29 추가 — MCODE-SNAPSHOT-GUARD-001 §3.6)**: `{consumer, eventId, outcome, appliedRevision[, originalOutcome][, merchantCodeHeld]}`. `outcome`·`originalOutcome`은 언제나 기본 6종(APPLIED·LEASE_EXTENDED·STALE·DUPLICATE·INTEGRITY_CONFLICT·UNSUPPORTED) 중 하나다 — PAYMENT 내부 저장 값 `APPLIED_CODE_HELD`·`LEASE_EXTENDED_CODE_HELD`는 기본 값(`APPLIED`·`LEASE_EXTENDED`)으로 보낸다. **선택 필드 `merchantCodeHeld: true`**는 가맹점 코드 Hold 상태의 수락(권리는 적용, 코드는 PAYMENT 기존 값 유지 — D-GOV-019 ③)일 때만 싣고, 아니면 키를 생략한다(DUPLICATE는 최초 결과 기준).
+   - **모르는 필드는 무시한다**: MASTER ACK parser(`HttpEntitlementDispatcher`)는 위 기본 키만 읽고 다른 키를 무시한다(시험 `HttpEntitlementDispatcherAckSpec` T-27). 효력 확인(§3.4-5, `appliedRevision ≥ r`)의 의미는 바뀌지 않는다. MASTER의 `merchantCodeHeld` 저장·표시는 후속 작업이다.
 3. **인스턴스 ACK와의 관계(해석)**: PAYMENT eligibility는 **프로세스 내 캐시 없이** 매 평가 PAYMENT DB를 읽는다(§5.4, ArchUnit·시험으로 고정). 모든 PAYMENT 인스턴스가 같은 PAYMENT DB를 읽으므로 "Inbox 커밋 = 모든 인스턴스 적용"이고, 신규/재시작 인스턴스는 적재할 메모리 상태가 없어 R5의 "적재 전 트래픽 금지"를 구조적으로 만족한다. 캐시를 도입하는 변경은 인스턴스별 ACK·적재 게이트를 함께 설계해야 한다(불변식으로 기록).
 4. **생성 TX와의 경계**: Port는 head 행을 `FOR SHARE`로 읽고 Inbox 적용은 같은 행을 `FOR UPDATE`로 잡는다. 그래서 차단 Snapshot 적용은 이전 권리로 평가 중인 CreatePayment TX가 끝날 때까지 기다리고, ACK가 나간 뒤에는 이전 권리로 평가된 생성이 커밋될 수 없다(§12 경쟁 시험). 승인 전송 게이트의 drain/fencing(허용 §4.2 일곱째 줄)은 AUTH-001 범위다.
 5. **세 시점 구분(R6)**: 요청 접수 = `admin_request.created_at`(LIFECYCLE 명령), MASTER 차단 커밋 = 그 revision의 `entitlement_snapshot_issue.issued_at`, 전체 효력 확인 = (a) `appliedRevision ≥ r`(또는 `outcome = UNSUPPORTED`로 PAYMENT가 fail-closed가 된 경우)인 ACK 시각, 또는 (b) r 미만 revision으로 발행된 모든 lease의 `leaseUntil` 최댓값 경과 — 둘 중 이른 시각과 근거(ACK/LEASE_EXPIRY)를 jOOQ 조회로 계산한다(§4.8). 발행(PUBLISHED)만으로 효력 확인을 표시하지 않는다.
@@ -140,6 +142,17 @@ head(Merchant별 현재 적용 상태) 잠금 아래 한 PAYMENT 로컬 TX에서
 | 더 작은 revision | 순서 역전·늦은 과거 허용 | `STALE`(기록만) | 없음 — **R2** |
 | 지원하지 않는 schemaVersion | 봉투(envelope v1)는 해석 가능 | `UNSUPPORTED`(원문 보존) | `revision > head.revision`이면 head를 `VERSION_UNSUPPORTED`로 막음 — 더 새 권리(차단일 수 있음)를 못 읽으면서 옛 권리를 계속 쓰지 않는다 |
 | 봉투 해석 불가·서명 불일치 | 계약 오류 | 4xx(저장 없음) → MASTER가 `QUARANTINED` + 경보 | 없음 |
+
+**가맹점 코드가 있는 head의 추가 규칙(2026-11-29 — MCODE-SNAPSHOT-GUARD-001 §3.3, D-GOV-019 ③·D-GOV-027)**: 위 표는 코드가 없는 head(H = null)에 그대로 적용된다. head에 이미 가맹점 코드 H가 있으면 다음이 더해진다(상세·Hold 정의는 그 명세).
+
+| 수신 | 조건 | 결과(outcome) | head 변경 |
+|---|---|---|---|
+| 더 큰 revision(또는 막은 미지원 revision의 재처리) | 코드 = H, businessId = head.revision 저장 내용 | `APPLIED` | 위와 같음(코드 H) — 직전 코드 Hold면 자동 해소(D-GOV-027 ①) |
+| 더 큰 revision(또는 재처리) | 코드 ≠ H(코드 없음 포함), businessId 같음 | `APPLIED_CODE_HELD`(ACK는 `APPLIED` + `merchantCodeHeld`) | 권리 내용·lease 교체, **코드는 H 유지**, 코드 Hold |
+| 더 큰 revision(또는 재처리) | businessId 다름 | `INTEGRITY_CONFLICT` | 반영하지 않고 head 막음(D-GOV-027 ③①) + 코드 Hold |
+| 같은 revision·같은 hash | lease 더 김, 적용 뒤 Hold | `LEASE_EXTENDED_CODE_HELD`(ACK `LEASE_EXTENDED` + `merchantCodeHeld`) | lease만 |
+| 같은 revision·다른 hash | 저장 내용과 **코드만** 다름(같은 schemaVersion), lease 더 김 | `LEASE_EXTENDED_CODE_HELD` | lease·sourceEventId만(내용·revision·hash·코드 H 그대로) + 코드 Hold(D-GOV-027 ③②) — lease가 길지 않으면 `STALE` |
+| 같은 revision·다른 hash | 코드 외 필드·schemaVersion도 다름 | `INTEGRITY_CONFLICT`(위 표와 같음) | head 막음. 수신 코드 ≠ H 또는 소속 다름이면 코드 Hold도 |
 
 누락: 전체 상태 Snapshot이므로 중간 revision 누락은 판정에 영향이 없다. 최신 revision이 끝내 오지 않으면 lease 만료로 fail-closed가 되고, 갱신 재발행이 최신 상태를 다시 보낸다(anti-entropy). 막힌 head는 PAYMENT 업그레이드 후 보존 원문 재처리 또는 다음 더 큰 revision 적용으로 풀린다. **보존 원문 재처리는 신뢰된 내부 운영 명령이어야 한다**(review n-4): `inbox_event.payload`는 MySQL JSON 정규화로 바이트가 바뀌어 HMAC을 다시 검증할 수 없으므로 외부 endpoint로 다시 받지 않고, 저장 원문(수신 시 서명 검증됨)을 관리자 인증(Q-ADMIN-AUTH)·감사 기록이 있는 명령으로 적용한다. MASTER 쪽에서는 같은 revision을 다시 발행(갱신 재발행)하는 것이 더 단순한 대안이다.
 
@@ -511,4 +524,5 @@ Coordinator 채택(2026-10-13, 질문으로 승격하지 않음): §4.3 통화 �
 
 | 일자 | 내용 |
 |---|---|
+| 2026-11-29 | MCODE-SNAPSHOT-GUARD-001 S-5: §3.4-2에 ACK 모양·선택 필드 `merchantCodeHeld`·"모르는 필드는 무시" 규칙, §3.5 표 아래 코드가 있는 head의 추가 규칙 표(D-GOV-019 ③, D-GOV-027 ①·③①·③②). 기존 표·원문 무변경 |
 | 2026-11-25 | S3-DOC-001 갈래 A(문서 정합, NP-94·PC-58 일부): §4.4 "재심사 허용 여부는 새 질문 후보 Q-MS-05"에 '→ 답: D-MS-005' 표시, 관련 후속 결정 D-GOV-004 ①(심사 거절 Site 채널 점유 해제) 참조 추가. 원문 무변경, 정책 변경 없음 |

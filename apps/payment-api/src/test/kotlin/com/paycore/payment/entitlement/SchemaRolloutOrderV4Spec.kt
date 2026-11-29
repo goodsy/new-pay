@@ -34,7 +34,7 @@ import java.util.UUID
  *   PAYMENT가 이미 4를 지원하므로 "해석 못 하는 새 버전"은 지원 집합 밖 첫 값(5)으로 대표한다. 코드 없는 head는 외부 필드를 생략한다(null).
  * - 정순: v3 head에 MASTER 승격 발행(v4, revision + 1)이 APPLIED되면 코드가 전파되고 v3로 하던 host·승인 판정은 그대로 동작한다.
  * - 대조: v3 head와 **같은 revision**의 v4 내용(같은 revision 재발행)은 INTEGRITY_CONFLICT로 head를 막는다 — 승격은 revision +1이어야 한다.
- * - MC-4-4 경보: revision이 오르며 코드가 바뀐 v4(MID 있는 가맹점에서는 불가능한 상태)는 정상 적용 + `merchant_code_changed_with_mid` +1.
+ * - MC-4-4 경보(기대값 변경 — MCODE-SNAPSHOT-GUARD-001 §4.4, D-GOV-019 ③): revision이 오르며 코드가 바뀐 v4(MID 있는 가맹점에서는 불가능한 상태)는 권리만 적용하고 코드는 유지 + Hold, `merchant_code_changed_with_mid` +1.
  */
 @EntitlementDbTest
 class SchemaRolloutOrderV4Spec(
@@ -178,21 +178,28 @@ class SchemaRolloutOrderV4Spec(
         }
     }
 
+    // 기대값 변경(MCODE-SNAPSHOT-GUARD-001 §4.4 — D-GOV-019 ③, 완화 아님: 사용자 정책 변경 반영). 이전: "it applies (normal update, the head carries the new code) and
+    // merchant_code_changed_with_mid is incremented once; a same-code revision is not counted" — ACK APPLIED, head 코드 교체, 카운터 +1·+2.
+    // 지금: 권리는 적용하되 head 코드는 유지, ACK APPLIED + merchantCodeHeld, 카운터는 Hold가 열릴 때 +1만(코드 소실은 같은 Hold의 KIND_CHANGED라 불변).
     Given("MC-4-4 alert: a v4 code change at a higher revision for a merchant with a MID") {
-        Then("it applies (normal update, the head carries the new code) and merchant_code_changed_with_mid is incremented once; a same-code revision is not counted") {
+        Then("the rights apply but the head keeps its code (ACK APPLIED + merchantCodeHeld) and merchant_code_changed_with_mid is incremented once; a same-code revision and the later code removal are not counted") {
             val ids = SnapshotFixture.ids()
             val terms = SnapshotFixture.termsIds()
             send(mvc, body(SnapshotFixture.entitledWithCode(ids, terms, revision = 1), SnapshotFixture.leaseAt(T0))).status shouldBe 200
             val before = alerts()
             outcome(send(mvc, body(SnapshotFixture.entitledWithCode(ids, terms, revision = 2), SnapshotFixture.leaseAt(T0)))) shouldBe "APPLIED"
             alerts() shouldBe before
-            outcome(send(mvc, body(SnapshotFixture.entitledWithCode(ids, terms, revision = 3, code = "othershop01"), SnapshotFixture.leaseAt(T0)))) shouldBe "APPLIED"
-            code(ids) shouldBe "othershop01"
+            val changed = send(mvc, body(SnapshotFixture.entitledWithCode(ids, terms, revision = 3, code = "othershop01"), SnapshotFixture.leaseAt(T0)))
+            outcome(changed) shouldBe "APPLIED"
+            changed.json!!.get("merchantCodeHeld").booleanValue() shouldBe true
+            code(ids) shouldBe SnapshotFixture.MERCHANT_CODE
             alerts() shouldBe before + 1
-            // 리뷰 MINOR-1: 코드가 사라지는 것(v4 head → 더 높은 revision의 v3 — MASTER 되돌림)도 같은 카운터로 센다(외부에 나간 코드의 소실 = 변경).
-            outcome(send(mvc, body(SnapshotFixture.entitledWithChannels(ids, terms, revision = 4), SnapshotFixture.leaseAt(T0)))) shouldBe "APPLIED"
-            code(ids) shouldBe null
-            alerts() shouldBe before + 2
+            // 리뷰 MINOR-1의 코드 소실(v4 head → 더 높은 revision의 v3)도 코드를 지우지 않는다 — 같은 Hold의 종류 변경이라 카운터는 그대로.
+            val removed = send(mvc, body(SnapshotFixture.entitledWithChannels(ids, terms, revision = 4), SnapshotFixture.leaseAt(T0)))
+            outcome(removed) shouldBe "APPLIED"
+            removed.json!!.get("merchantCodeHeld").booleanValue() shouldBe true
+            code(ids) shouldBe SnapshotFixture.MERCHANT_CODE
+            alerts() shouldBe before + 1
         }
     }
 })

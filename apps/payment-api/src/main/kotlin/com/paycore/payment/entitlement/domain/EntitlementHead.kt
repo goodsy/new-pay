@@ -3,8 +3,31 @@ package com.paycore.payment.entitlement.domain
 /** head를 막은 사유(명세 §3.5). 막힌 head로는 판정하지 않는다(Unavailable VERSION_UNSUPPORTED). */
 enum class HeadBlock { VERSION_UNSUPPORTED, INTEGRITY_CONFLICT }
 
-/** 수신 판정 결과(Inbox outcome — 저장·응답 값, 명세 §3.5). DUPLICATE는 application이 Inbox 조회로 정한다. */
-enum class InboxOutcome { APPLIED, LEASE_EXTENDED, STALE, DUPLICATE, INTEGRITY_CONFLICT, UNSUPPORTED }
+/**
+ * 수신 판정 결과(Inbox outcome — 저장 값, 명세 §3.5). DUPLICATE는 application이 Inbox 조회로 정한다.
+ * `_CODE_HELD` 둘(MCODE-SNAPSHOT-GUARD-001 §3.2 — D-GOV-019 ③ "오류 Snapshot을 정상 반영 완료로 처리하지 않는다"): 수락된 결과(APPLIED·LEASE_EXTENDED)인데
+ * 적용 뒤 head가 코드 Hold다. 권리는 반영됐다 — [base]가 MASTER ACK에 싣는 기본 값이다(MASTER는 6종만 읽는다, §3.6).
+ */
+enum class InboxOutcome {
+    APPLIED,
+    LEASE_EXTENDED,
+    STALE,
+    DUPLICATE,
+    INTEGRITY_CONFLICT,
+    UNSUPPORTED,
+    APPLIED_CODE_HELD,
+    LEASE_EXTENDED_CODE_HELD,
+    ;
+
+    /** MASTER가 아는 기본 값(`_CODE_HELD` → 수락 기본 값, 그 밖은 자기 자신). */
+    val base: InboxOutcome get() = when (this) {
+        APPLIED_CODE_HELD -> APPLIED
+        LEASE_EXTENDED_CODE_HELD -> LEASE_EXTENDED
+        else -> this
+    }
+
+    val isCodeHeld: Boolean get() = this == APPLIED_CODE_HELD || this == LEASE_EXTENDED_CODE_HELD
+}
 
 /**
  * Merchant별 현재 적용 상태(PAYMENT `entitlement_head`). revision 0 = "아직 없음"(IODKU로 만든 자리). [blockedRevision]은 막은 Snapshot의 revision

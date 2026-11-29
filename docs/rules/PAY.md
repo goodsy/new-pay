@@ -17,6 +17,7 @@
 | CPC·CPA·CPQ | `docs/repository/CP-CONTRACT-001-CREATE-PAYMENT.md`·`CP-API-001-CREATE-PAYMENT-API.md`·`CP-QUERY-001-PAYMENT-QUERY.md` |
 | AC1·AU·AN | `docs/repository/AUTH-CONTRACT-001-AUTHORIZATION-CONTRACT.md`·`AUTH-001-AUTHORIZATION.md`·`AUTHN-001-PAYMENT-WINDOW.md` |
 | CR·IC | `docs/repository/CHECKOUT-REACT-001.md`·`INST-CODE-001-INSTITUTION-CODE-FORMAT.md` |
+| MSG | `docs/repository/MCODE-SNAPSHOT-GUARD-001-PAYMENT-MERCHANT-CODE-GUARD.md`(PAYMENT 가맹점 코드 불변 방어 — 시험 ID T-xx는 그 문서 §4) |
 
 검증 열의 시험 파일은 `apps/payment-api/src/test/kotlin/com/paycore/payment/**`(표시 `(sim)`은 `apps/institution-simulator/src/test/**`). 요약은 시험의 Given/Then 문장을 줄인 것이다. 시험 이름·주석에 BR-ID는 아직 없다(RULE-GOV-001 6단계).
 
@@ -223,9 +224,30 @@
 
 ---
 
+## 15. 가맹점 코드 하류 방어(PAYMENT — MCODE-SNAPSHOT-GUARD-001, 2026-11-29)
+
+검증 열: `CodeHoldRuleSpec`(Domain 판정표), `MerchantCodeHoldInboxSpec`(실제 MySQL·서명 봉투), `MerchantCodeHoldReaderSpec`(gauge·목록), `MerchantCodeGuardArchitectureSpec`(ArchUnit), `HttpEntitlementDispatcherAckSpec(M)`(MASTER ACK 호환).
+
+| ID | 규칙 | 상태 | 출처 | 근거 | 적용 명세 | 검증 |
+|---|---|---|---|---|---|---|
+| BR-PAY-132 | PAYMENT는 가맹점 head에 이미 있는 가맹점 코드를 수신 Snapshot으로 바꾸거나 지우지 않는다(MASTER가 원천, PAYMENT는 기존 코드 유지) | 확정 | 사용자 | D-GOV-019 ③, D-GOV-011 ② | MSG §3.3 | CodeHoldRuleSpec::T-01·T-02 다른 코드·코드 없음도 코드 A 유지; MerchantCodeHoldInboxSpec::T-11 head 코드 A·저장 내용은 받은 그대로 |
+| BR-PAY-133 | 웹훅·결제 생성·재생·조회 응답의 가맹점 코드는 PAYMENT가 유지한 기존 코드다 | 확정 | 사용자 | D-GOV-019 ③ | MSG §2.3 | MerchantCodeHoldInboxSpec::T-17 Hold 중 코드 조회 Port(생성·재생·GET·웹훅 공통 경로)는 코드 A |
+| BR-PAY-134 | 코드가 다른 Snapshot도 코드와 독립적인 권리 내용(정지·lease 포함)은 반영하며, 코드 불일치만으로 결제·취소를 막지 않는다 | 확정 | 사용자 | D-GOV-019 ③ | MSG §3.1·§3.7 | MerchantCodeHoldInboxSpec::T-17 rev 2 권리로 Allowed·T-18 같은 Snapshot의 MID 정지는 MERCHANT_SUSPENDED·T-21b 코드 단독 drift 중 생성 Allowed |
+| BR-PAY-135 | 코드 Hold 상태의 수락 결과는 정상 결과와 구분해 `_CODE_HELD`로 기록하고, ACK에는 기본 결과 값과 `merchantCodeHeld: true`를 싣는다 | 제안 | 적용 | D-GOV-019 ③ "정상 반영 완료로 처리 금지" + [해석] MSG §3.6 | MSG §3.6 | MerchantCodeHoldInboxSpec::T-11·T-12·T-13·T-26 ACK 키 집합; HttpEntitlementDispatcherAckSpec(M)::T-27 추가 필드는 무시되고 Acknowledged |
+| BR-PAY-136 | 코드 Hold는 가맹점당 하나이며, 같은 오류의 반복 수신(lease 갱신·더 큰 revision·같은 eventId·역순)은 Hold·경보를 새로 만들지 않는다 | 확정 | 사용자 | D-GOV-019 ③ | MSG §3.3 | MerchantCodeHoldInboxSpec::T-12~T-15·T-19·T-19b·T-21b 경보 +1만; CodeHoldRuleSpec::T-03·T-05b·T-09d CONTINUED |
+| BR-PAY-137 | 해소 뒤 같은 가맹점에 다시 코드 불일치가 오면 새 Hold로 보고 경보를 다시 낸다 | 제안 | 적용 | [해석] incident_hold occurrence 선례(V11) | MSG §3.3 | MerchantCodeHoldInboxSpec::T-16 rev 6 다시 OPENED·목록 시작 rev 6 |
+| BR-PAY-138 | 가맹점 소속(businessId)이 직전 내용과 다른 Snapshot은 반영하지 않고 기존 head 막힘으로 새 결제 생성을 fail-closed 한다(취소·조회·웹훅은 기존 코드로 계속) | 확정 | 사용자 | D-GOV-027 ③①(Q-MSG-3 ①) | MSG §3.4 | CodeHoldRuleSpec::T-05·T-05b·T-03e; MerchantCodeHoldInboxSpec::T-21 막힘·Unavailable·코드 A·정상 rev 3로 해제; MerchantCodeGuardArchitectureSpec::T-21 취소 서비스는 head 잠금·eligibility·승인 허용·권리 판정에 의존하지 않음 |
+| BR-PAY-139 | 같은 revision에서 저장 내용과 코드만 다른 Snapshot(같은 schemaVersion)은 검증된 기존 내용·기존 코드로 lease만 연장하고 코드 Hold·경보를 건다(`LEASE_EXTENDED_CODE_HELD`). 코드 외 필드나 schemaVersion이 다르면 지금처럼 INTEGRITY_CONFLICT로 막는다 | 확정 | 사용자 | D-GOV-027 ③②(Q-MSG-3 ②) | MSG §3.5 | CodeHoldRuleSpec::T-09·T-09b′·T-09c·T-09f; MerchantCodeHoldInboxSpec::T-21b·T-13b |
+| BR-PAY-140 | 코드 Hold는 같은 코드의 정상 수신으로 자동 해소되며 운영자 해제·코드 수정 기능은 없다 | 확정 | 사용자 | D-GOV-027 ①(Q-MSG-1), D-GOV-019 ③ "운영자 직접 수정 불허" | MSG §3.8 | CodeHoldRuleSpec::T-04·T-07b·T-05d; MerchantCodeHoldInboxSpec::T-16·T-21b·T-21c; MerchantCodeGuardArchitectureSpec::T-23 head 쓰기는 Inbox 하나 |
+| BR-PAY-141 | 코드 Hold의 경보 기준은 DB에서 다시 계산한 현재 Hold 가맹점 수(gauge `paycore.payment.entitlement.merchant_code_holds`)다(카운터는 보조) | 제안 | 적용 | [해석] MSG §3.9 | MSG §3.9 | MerchantCodeHoldInboxSpec::T-20b 응답 유실 — 카운터 0·gauge +1·목록 1행; MerchantCodeHoldReaderSpec::T-28 gauge +7·EXPLAIN |
+| BR-PAY-142 | 같은 revision의 코드 단독 drift(G-6)는 코드가 기존 코드로 돌아왔더라도 Hold 해소 근거가 아니다 — 해소는 더 큰 revision(또는 막은 버전 재처리)의 정상 적용이나 저장 hash 그대로의 lease 갱신으로만 한다. 미지원 버전 막힘이 덮여도 코드 Hold는 해소되지 않는다 | 제안 | 적용 | [해석] MSG §3.3 ⓑ·막힘형 '사유 무관', D-GOV-027 ①·③② | MSG §3.3 | CodeHoldRuleSpec::T-09d·T-05e·T-03c; MerchantCodeHoldInboxSpec::T-21c; MerchantCodeHoldReaderSpec::T-28 ②·④ |
+| BR-PAY-143 | 같은 revision 코드 단독 변경이라도 수신 lease가 더 길지 않으면 STALE로 두고 head·Hold를 바꾸지 않는다(Hold 근거로 쓰지 않음) | 제안 | 적용 | [해석] MSG §3.3 G-6′ — G-5 lease 비교 규칙 준용 | MSG §3.3 | CodeHoldRuleSpec::T-09a; EntitlementContentV4Spec::MC-4-1/5; MerchantCodeHoldReaderSpec::T-28 ⑨ |
+
+---
+
 ## 진단
 
-규칙 수: 131 — 확정 114, 제안 10, Demo값 5, 미결 1, 대체됨 1.
+규칙 수: 143 — 확정 121, 제안 15, Demo값 5, 미결 1, 대체됨 1(2026-11-29 MCODE-SNAPSHOT-GUARD-001로 BR-PAY-132~143 추가 — 확정 7, 제안 5).
 
 ### (a) 대체 사슬
 

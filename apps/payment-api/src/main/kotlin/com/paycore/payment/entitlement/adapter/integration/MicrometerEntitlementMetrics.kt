@@ -42,5 +42,8 @@ class MicrometerEntitlementMetrics(private val registry: MeterRegistry) : Entitl
         const val BLOCKED_HEADS = "paycore.payment.entitlement.heads.blocked"
         const val EXPIRED_HEADS = "paycore.payment.entitlement.heads.expired"
         const val MIN_LEASE_REMAINING = "paycore.payment.entitlement.lease.min.remaining"
+
+        /** MCODE-SNAPSHOT-GUARD-001 §3.9 gauge(필수): 현재 가맹점 코드 Hold 가맹점 수. label 없음 — 경보 기준은 gauge > 0. */
+        const val MERCHANT_CODE_HOLDS = "paycore.payment.entitlement.merchant_code_holds"
     }
 }

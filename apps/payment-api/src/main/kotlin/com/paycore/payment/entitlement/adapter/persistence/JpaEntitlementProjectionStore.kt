@@ -2,6 +2,7 @@ package com.paycore.payment.entitlement.adapter.persistence
 
 import com.paycore.payment.entitlement.application.required.EntitlementPersistenceFailure
 import com.paycore.payment.entitlement.application.required.EntitlementProjectionStore
+import com.paycore.payment.entitlement.application.required.InboxCodeEvidence
 import com.paycore.payment.entitlement.application.required.InboxRecord
 import com.paycore.payment.entitlement.application.required.StoredInbox
 import com.paycore.payment.entitlement.domain.EntitlementContent
@@ -9,6 +10,7 @@ import com.paycore.payment.entitlement.domain.EntitlementHead
 import com.paycore.payment.entitlement.domain.HeadBlock
 import com.paycore.payment.entitlement.domain.InboxOutcome
 import com.paycore.payment.entitlement.domain.Lease
+import com.paycore.payment.entitlement.domain.PriorCodeState
 import jakarta.persistence.EntityManager
 import jakarta.persistence.LockModeType
 import org.hibernate.StaleStateException
@@ -68,6 +70,24 @@ class JpaEntitlementProjectionStore(
         )
         entityManager.flush()
     }
+
+    /** MCODE-SNAPSHOT-GUARD-001 §3.2 ⓐ: 원문 코드는 Entity 열이 아니라 inbox JSON이라 native 읽기([InboxCodeEvidenceSql]). head X 잠금 아래 비잠금 읽기. */
+    override fun findInboxCode(consumer: String, eventId: String): InboxCodeEvidence? = translate("inbox_event") {
+        @Suppress("UNCHECKED_CAST")
+        val rows = entityManager.createNativeQuery(InboxCodeEvidenceSql.SOURCE_CODE)
+            .setParameter(1, consumer).setParameter(2, eventId).resultList as List<Array<Any?>>
+        rows.singleOrNull()?.let { InboxCodeEvidence((it[0] as Number).toLong(), it[1] as String?) }
+    }
+
+    override fun findFirstCodeBlock(merchantId: String, afterInboxId: Long, fromRevision: Long, heldCode: String, businessId: String): PriorCodeState.BlockEvidence? =
+        translate("inbox_event") {
+            @Suppress("UNCHECKED_CAST")
+            val rows = entityManager.createNativeQuery(InboxCodeEvidenceSql.FIRST_CODE_BLOCK)
+                .setParameter(1, merchantId).setParameter(2, fromRevision).setParameter(3, afterInboxId)
+                .setParameter(4, heldCode).setParameter(5, businessId)
+                .resultList as List<Array<Any?>>
+            rows.firstOrNull()?.let { PriorCodeState.BlockEvidence(it[0] as String?, checkNotNull(it[1] as String?) { "an inbox snapshot carries its businessId" }) }
+        }
 
     override fun insertSnapshot(content: EntitlementContent, schemaVersion: Int): Unit = translate("entitlement_snapshot") {
         entityManager.persist(

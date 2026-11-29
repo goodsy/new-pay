@@ -62,7 +62,8 @@ class OldVolumeStartSpec(
                         rs.next()
                         // 기대값 변경(ADMIN-HOME-KPI-001 V35 색인 migration 추가 — 목록 끝에 35, 규칙 완화 아님)
                         // 기대값 변경(MERCHANT-CODE-001 MC-4 V36 migration 추가): …,35 → …,35,36.
-                        rs.getString(1) shouldBe "1,2,3,4,5,6,7,8,8.1,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36"
+                        // 기대값 변경(MCODE-SNAPSHOT-GUARD-001 §5.1 V37 migration 추가 — §4.4 구현 중 발견 행의 같은 범주): …,36 → …,36,37.
+                        rs.getString(1) shouldBe "1,2,3,4,5,6,7,8,8.1,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,37"
                         rs.getBoolean(2) shouldBe true
                     }
                 }

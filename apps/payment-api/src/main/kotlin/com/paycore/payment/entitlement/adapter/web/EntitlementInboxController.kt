@@ -60,12 +60,7 @@ class EntitlementInboxController(
         }
         return try {
             when (val result = receive.receive(envelope)) {
-                is ReceiveResult.Stored -> ResponseEntity.ok(
-                    mapOf(
-                        "consumer" to result.consumer, "eventId" to envelope.snapshot.eventId, "outcome" to result.outcome.name,
-                        "appliedRevision" to result.appliedRevision,
-                    ) + (result.originalOutcome?.let { mapOf("originalOutcome" to it.name) } ?: emptyMap()),
-                )
+                is ReceiveResult.Stored -> ResponseEntity.ok(ack(result, envelope.snapshot.eventId))
                 ReceiveResult.EventIdConflict -> reject(HttpStatus.CONFLICT, "EVENT_ID_CONFLICT")
             }
         } catch (e: ReceiveFailure) {
@@ -76,6 +71,18 @@ class EntitlementInboxController(
             )
             ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(mapOf("error" to "TEMPORARILY_UNAVAILABLE"))
         }
+    }
+
+    /**
+     * ACK(MASTER-SNAPSHOT-001 §4 + MCODE-SNAPSHOT-GUARD-001 §3.6): `outcome`·`originalOutcome`은 MASTER가 아는 6종 기본 값으로 보낸다(`_CODE_HELD` → 수락 기본 값 —
+     * 새 값을 그대로 보내면 MASTER가 ACK_UNREADABLE로 무한 재시도한다). 권리는 실제로 적용됐으므로 기본 값은 사실과 같고, Hold 결과임은 하위 호환 추가 필드
+     * `merchantCodeHeld: true`로만 알린다(아니면 키 생략 — MASTER parser는 모르는 키를 무시한다, T-26·T-27).
+     */
+    private fun ack(result: ReceiveResult.Stored, eventId: String): Map<String, Any> {
+        val held = result.outcome.isCodeHeld || result.originalOutcome?.isCodeHeld == true
+        return mapOf("consumer" to result.consumer, "eventId" to eventId, "outcome" to result.outcome.base.name, "appliedRevision" to result.appliedRevision) +
+            (result.originalOutcome?.let { mapOf("originalOutcome" to it.base.name) } ?: emptyMap()) +
+            (if (held) mapOf("merchantCodeHeld" to true) else emptyMap())
     }
 
     private fun reject(status: HttpStatus, kind: String): ResponseEntity<Map<String, Any>> {

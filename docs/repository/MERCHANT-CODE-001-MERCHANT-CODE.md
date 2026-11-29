@@ -1,5 +1,6 @@
-# MERCHANT-CODE-001 사람이 읽는 가맹점 코드(토스식) 명세 (rev 0.4.12)
+# MERCHANT-CODE-001 사람이 읽는 가맹점 코드(토스식) 명세 (rev 0.4.13)
 
+- **rev 0.4.13** (2026-11-29, Implementer — MCODE-SNAPSHOT-GUARD-001 S-5 문서 반영, 사용자 결정 **D-GOV-019 ③**·**D-GOV-027** 적용 — 새 정책 아님, 자기 완료 판정 아님): §6의 두 문장(475·483행)을 취소선 뒤 정정 — PAYMENT는 이미 코드가 있는 head의 코드를 Snapshot으로 바꾸거나 지우지 않고(기존 코드 유지 + 코드 Hold), 경보는 Hold OPENED에서만 낸다. 같은 revision에서 코드만 다르면 lease만 연장 + Hold(D-GOV-027 ③②). 상세·시험은 `docs/repository/MCODE-SNAPSHOT-GUARD-001-PAYMENT-MERCHANT-CODE-GUARD.md` §3.3·§4, 규칙 BR-PAY-132~143.
 - **rev 0.4.12** (2026-11-17, Implementer — MC-4 독립 리뷰 REVIEW_FAIL 반영, Coordinator 결정 **C-36(MC-4)·C-37(MC-4)** 적용 — 기존 사용자 결정(WEBHOOK-001 계약·D-CP-003)을 따르는 가역 구현 결정, 새 정책 없음, 자기 완료 판정 아님):
   ① **웹훅 schemaVersion 1 유지**(C-36(MC-4)) — `merchantCode`는 가산 필드(WEBHOOK-001 §4.2.1 "추가 필드는 가산적, 의미 변경은 새 버전"). §6 표의 "schemaVersion 올림"은 계약과 충돌한 표기라 정정(V21 CHECK `schema_version = 1` 때문에 모든 웹훅 INSERT가 3819로 실패하던 BLOCKER-1 해소 — 큰 표 COPY migration 불필요).
   ② **create 재생은 저장된 생성 결과의 코드만**(C-37(MC-4), D-CP-003 "저장된 생성 결과만" — Q-CP-RESULT): 생성 시점 코드를 멱등 결과 행(`idempotency_request.result_merchant_code`, PAYMENT V36 문장 (3) `ALGORITHM=INSTANT`)에 같은 TX로 저장하고 재생은 그 값만 쓴다(재생 경로 코드 조회 없음). MC-4 이전·코드 없던 기록은 생략.
@@ -472,7 +473,7 @@ ADMIN migration: MC-1b **V13**(위 새 열·생성 열 재작성 — V11과 같�
 - **v3 → v4 승격(리뷰 m-4)**: 기존 승격 규칙 그대로 — lease 갱신 때 최근 issue의 schema_version(3) < 4이면 갱신이 아니라 **승격 발행**(같은 merchant 잠금 TX에서 `entitlement_revision + 1`, leaseSeq 0, HIGH — MASTER-SNAPSHOT-002 §5.2, AUTHN-001 §9.2, `EntitlementLeaseService` 경로).
   **같은 revision을 v4 내용으로 재발행하지 않는다** — PAYMENT `SnapshotApplicationRule.kt:40-42`가 같은 revision·다른 contentHash를 `INTEGRITY_CONFLICT`로 막아 head를 차단한다(코드 필드가 생기면 contentHash가 바뀐다).
   배포 순서(MASTER-SNAPSHOT-002 §5.4): ① PAYMENT(v1~v4 해석 + V36) 먼저 ② MASTER(v4 조립·승격). 역순이면 PAYMENT가 v4를 `VERSION_UNSUPPORTED`로 받아 head가 막힌다(fail-closed이나 가용성 사고) → MC-4 시험 `SchemaRolloutOrderV4Spec`.
-- 변경 명령은 MC-4 뒤 `recordEntitlementChange()`·Snapshot 발행(같은 TX — 다른 코드를 같은 revision으로 내보내지 않는다, MERCHANT-OPS-002 review M-2 원칙). 같은 revision·다른 코드는 기존 무결성 규칙대로 `INTEGRITY_CONFLICT`.
+- 변경 명령은 MC-4 뒤 `recordEntitlementChange()`·Snapshot 발행(같은 TX — 다른 코드를 같은 revision으로 내보내지 않는다, MERCHANT-OPS-002 review M-2 원칙). ~~같은 revision·다른 코드는 기존 무결성 규칙대로 `INTEGRITY_CONFLICT`.~~ → **정정(rev 0.4.13, D-GOV-027 ③②)**: 같은 revision에서 저장 내용과 **코드만** 다르면(같은 schemaVersion) PAYMENT는 검증된 기존 내용·기존 코드로 lease만 연장하고 코드 Hold·경보를 건다(`LEASE_EXTENDED_CODE_HELD`). 코드 외 필드·schemaVersion도 다르면 지금처럼 `INTEGRITY_CONFLICT`(MCODE-SNAPSHOT-GUARD-001 §3.5, BR-PAY-139).
   revision이 오르며 코드가 바뀐 Snapshot은 정상 갱신이지만, 그 가맹점에 MID가 있으면 불가능한 상태 → PAYMENT 경보 지표(`merchant_code_changed_with_mid`).
   **(rev 0.4.12 — 리뷰 MINOR-1)** 코드 **소실**(코드 있던 head → 더 높은 revision의 코드 없는 Snapshot, 예: MASTER 되돌림으로 v3 발행)도 같은 카운터로 센다 — 가맹점 쪽에서는 이미 받은 코드가 응답·웹훅에서 사라지는 것이라 "나간 코드의 변경"과 같은 불변식 위반이다.
   지표는 label 없음 계약(§9 Observability)이라 사유 label을 두지 않고 ERROR 로그 `kind=REPLACED|REMOVED`로만 구분한다. 커밋된 적용에서만 센다(재시도·rollback 시도 제외). 코드가 처음 생기는 승격(null → 코드)은 변경이 아니다(시험 MC-4-9).
@@ -480,7 +481,7 @@ ADMIN migration: MC-1b **V13**(위 새 열·생성 열 재작성 — V11과 같�
   승격(revision + 1)이 APPLIED되면 그 뒤 만든 응답·이벤트부터 코드가 붙는다. 이미 저장된 웹훅 이벤트는 코드 없이 그 바이트 그대로 재전송되고(WH-08), 전환 구간에 만든 생성 결과의 재생도 코드 없이 그대로다(C-37(MC-4) — D-CP-003). GET은 조회 시점 값이라 승격 뒤 코드가 보인다.
   가맹점 안내: 같은 MID라도 승격 전후 이벤트의 `merchantCode` 유무가 다를 수 있다 — 연동 측은 이 필드를 선택 필드로 다뤄야 한다(시험 `MerchantWebhookDeliveryDbSpec` C-36 묶음·`CreatePaymentApiSpec` C-37 묶음).
 - **MID 뒤 코드 불변의 보장 수단(rev 0.4.12 — 리뷰 NIT-3)**: 1차 방어선은 MASTER — 코드 변경은 그 가맹점 대상 계약 승인 사실이 없을 때만(merchant 행 잠금 뒤 판정, `LOCKED` 거절 — §3.7.3), 배정 표 PK(seq)로 1회 한도, MID 발급은 승인된 Revision 필요(§3.7.1).
-  PAYMENT의 `merchant_code_changed_with_mid` 경보는 **사후 탐지 backstop**일 뿐 차단이 아니다(정상 적용 — Snapshot은 전체 상태이고 head를 막으면 결제 가용성 사고가 된다). 경보가 오르면 MASTER 배정 이력·감사로 원인을 대사한다(Reconciliation 수동 절차, 자동 보정 없음).
+  ~~PAYMENT의 `merchant_code_changed_with_mid` 경보는 **사후 탐지 backstop**일 뿐 차단이 아니다(정상 적용 — Snapshot은 전체 상태이고 head를 막으면 결제 가용성 사고가 된다).~~ → **정정(rev 0.4.13, D-GOV-019 ③)**: PAYMENT도 코드 불변을 지킨다 — 이미 코드가 있는 head에 다른 코드(또는 코드 없음)의 Snapshot이 오면 **권리 내용은 반영하고 코드는 기존 값을 유지**하며(`APPLIED_CODE_HELD`), 코드 Hold를 연다(가맹점당 하나, 파생 상태 — 새 표·열 없음). 웹훅·결제 응답은 기존 코드를 쓰고 코드 불일치만으로 결제·취소를 막지 않는다. 경보 카운터는 Hold **OPENED**에서만 오르고(보조 신호), 경보 기준은 gauge `paycore.payment.entitlement.merchant_code_holds`(DB 재계산)다. 소속(businessId)이 다른 Snapshot은 반영하지 않고 head를 막는다(D-GOV-027 ③①). 해소는 같은 코드의 정상 수신으로 자동(D-GOV-027 ①, 운영자 해제·코드 수정 기능 없음). 상세 MCODE-SNAPSHOT-GUARD-001 §3.3·§3.9, BR-PAY-132~143. 경보가 오르면 MASTER 배정 이력·감사로 원인을 대사한다(Reconciliation 수동 절차, 자동 보정 없음).
 
 ### 6.1 MC-4 착수 errata(rev 0.4.11 저장소 대조 — rev 0.4.12에서 변경 이력 bullet로부터 옮김, ①·⑥ 정정)
 

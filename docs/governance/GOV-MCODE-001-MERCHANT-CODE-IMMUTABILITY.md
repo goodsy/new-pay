@@ -2,6 +2,7 @@
 
 - 작성: 2026-11-26, 기준 HEAD `30c550c`(작업 트리에 대장·DECISIONS 미커밋 수정 있음 — 그 상태를 읽음)
 - 근거 결정: D-GOV-011 ②(2026-11-26 사용자 확정), D-MCODE-001, D-MCODE-002, D-MCODE-003
+- 갱신(2026-11-29): §5 C-05를 '닫음'으로 표시(MCODE-SNAPSHOT-GUARD-001 S-5 문서 반영 — 그 밖의 원문·판정 무변경).
 - 성격: **검증 보고서**. 소스·시험·대장·DECISIONS·명세는 고치지 않았다. 충돌·결손은 §5에 적고 임의로 바꾸지 않는다.
 - 증거 수준: 코드·시험 **존재와 내용을 읽어 확인**했다. 이번 작업에서 시험을 실행하지 않았다(실행 검증 아님 — §8).
 - 표기: M/ = `apps/master-api/src/main/kotlin/com/paycore/master/merchant/`, MT/ = `apps/master-api/src/test/kotlin/com/paycore/master/`, A/ = `apps/internal-admin/src/main/kotlin/com/paycore/admin/`, AT/ = `apps/internal-admin/src/test/kotlin/com/paycore/admin/`, FE/ = `apps/internal-admin/frontend/src/`, SQL/ = `apps/master-api/src/main/resources/db/`, P/ = `apps/payment-api/src/main/kotlin/com/paycore/payment/`
@@ -115,7 +116,7 @@ merchantCode는 외부 연동 불변 식별자이며 최초 계약 승인 이후
 | C-02 | P2 | 명세가 R4(승인 전) 완화책으로 둔 사후 대사 질의(MC-1b-6)가 운영에서 호출되지 않는다(스케줄·endpoint·경보 없음) | V-17, MERCHANT-CODE-001 §3.2·L-6 | 대사 실행 주기·경보 연결은 가역 구현 세부 → Coordinator가 결정하고 작업을 등록 |
 | C-03 | P3 | ②③④의 경계 조건 시험이 없다: 효력 시작 전 승인(V-03), 가맹점 TERMINATED(V-05), 재계약·둘째 Revision(V-06), 종료 가맹점 코드 재사용(V-08) | §2 | §6 시나리오 추가(시험 기대값 변경 없음 — 새 시험) |
 | C-04 | P3 | 계약 철회·종료 명령이 없어 ③의 "철회·종료 뒤"를 실행으로 검증할 수 없다. 그 기능을 만들 때 승인 행을 지우거나 고치지 않아야 하고(V2:28 권한 유지), 변경 판정이 계속 LOCKED여야 한다 | V-04 | MASTER-LIFECYCLE 명세에 불변 조건과 시험을 포함 |
-| C-05 | P3 | PAYMENT는 MID가 있는 가맹점의 코드가 바뀐 Snapshot을 **적용하고 경보만** 낸다(차단·Hold 아님). MASTER가 보장하는 한 정상 경로에서는 일어나지 않는다. 정책 ⑤가 나열한 계층(UI·API·도메인) 밖이라 충돌은 아니다 | V-13 | §7 Q2 |
+| C-05 | P3 | PAYMENT는 MID가 있는 가맹점의 코드가 바뀐 Snapshot을 **적용하고 경보만** 낸다(차단·Hold 아님). MASTER가 보장하는 한 정상 경로에서는 일어나지 않는다. 정책 ⑤가 나열한 계층(UI·API·도메인) 밖이라 충돌은 아니다 | V-13 | §7 Q2 → **닫음(2026-11-29)**: 사용자 답 D-GOV-019 ③(기존 코드 유지 + Hold)·D-GOV-027을 MCODE-SNAPSHOT-GUARD-001이 구현 — PAYMENT는 코드를 바꾸지 않고 코드 Hold·경보(gauge `merchant_code_holds`), 규칙 BR-PAY-132~143. 원문(당시 사실) 보존 |
 | C-06 | P4 | 대장 `docs/rules/BIZ.md` 검토 노트 6번(365행)이 아직 "BR-BIZ-067 … 확인 권장"이다. 같은 파일 107행은 D-GOV-011 ②로 '확정'이 됐다(작업 트리 미커밋 수정) | BIZ.md:107·365 | 대장 정리 때 노트를 '확정(D-GOV-011 ②)'으로 닫는다 |
 | C-07 | P4 | MERCHANT-CODE-001 §3.7.1 제목이 아직 "해석 기록(C-14)"이고 D-GOV-011 ②를 인용하지 않는다. §11은 "PENDING 없음" | 명세 210행 | 명세 다음 rev에서 확정 근거 표기만 추가 |
 | C-08 | P4 | BR-BIZ-065 "MASTER 전체(TEST·LIVE·Demo 공통)"는 한 MASTER DB 안의 유일성이다. Demo와 운영이 다른 DB면 배포 사이 유일성은 없다. Demo 코드가 외부로 나가지 않으면 영향이 없다 | §4 | 대장 문구 명확화(정책 변경 아님) |
