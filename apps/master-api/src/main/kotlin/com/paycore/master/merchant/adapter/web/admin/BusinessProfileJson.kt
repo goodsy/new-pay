@@ -8,7 +8,7 @@ import com.paycore.master.merchant.application.provided.ContractIntakeSectionVie
 import com.paycore.master.merchant.domain.BusinessFieldError
 
 /**
- * 사업자 MASTER 내부 응답 모양(BUSINESS-PROFILE-001 §6.2~§6.7 — 골든 `business-profile-response-shapes-v3`; ADMIN-BIZ-UI-FB-001 B3: 목록 `representativeName` 원문 — D-GOV-028 ①, ADMIN과 같은 배포 단위). 필드 이름·순서 고정, 값 없는 필드는 `null`.
+ * 사업자 MASTER 내부 응답 모양(BUSINESS-PROFILE-001 §6.2~§6.7 — 골든 `business-profile-response-shapes-v4`; ADMIN-BIZ-UI-FB-001 B3: 목록 `representativeName` 원문 — D-GOV-028 ①; BIZ-GUIDE-ALIGN-001 S2·S3: 목록 `next` 값 커서·요약 `merchantCount`, ADMIN과 같은 배포 단위). 필드 이름·순서 고정, 값 없는 필드는 `null`.
  * view에 없는 값(원문 사업자등록번호·이력 detail의 다른 키)은 여기서도 만들 수 없다. 시각은 `…T…Z` ms 3자리, 날짜는 `yyyy-MM-dd`.
  */
 object BusinessProfileJson {
@@ -23,7 +23,8 @@ object BusinessProfileJson {
                 "createdAt" to AdminChannelResponses.time(it.createdAt), "updatedAt" to AdminChannelResponses.time(it.updatedAt),
             )
         },
-        "next" to page.next,
+        // BIZ-GUIDE-ALIGN-001 §4.2(골든 v4): 값 커서 — 요청과 같은 정렬·방향의 다음 자리(ADMIN은 불투명하게 넘긴다).
+        "next" to page.next?.let(BusinessListCursorCodec::encode),
     )
 
     /**
@@ -134,8 +135,9 @@ object BusinessProfileJson {
         "fieldErrors" to errors.map { linkedMapOf("path" to it.path, "code" to it.code.name) },
     )
 
+    /** 요약(번호 조회 항목 앞부분·중복 `existing`). BIZ-GUIDE-ALIGN-001 S3(골든 v4 — 제안 BR-BIZ-450): 끝에 `merchantCount`(종료 포함). */
     private fun summary(s: BusinessSummary): Map<String, Any?> = linkedMapOf(
         "businessId" to s.businessId, "businessName" to s.businessName, "registrationNumber" to s.registrationNumber,
-        "registrationStatus" to s.registrationStatus,
+        "registrationStatus" to s.registrationStatus, "merchantCount" to s.merchantCount,
     )
 }

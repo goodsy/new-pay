@@ -574,9 +574,26 @@ export interface BusinessSearchInput {
   /** KST 날짜 `yyyy-MM-dd`(from ≤ to, to는 그 날 끝 포함 — 서버 변환). */
   createdFrom?: string
   createdTo?: string
+  /** BIZ-GUIDE-ALIGN-001 §4.2: MASTER 값 커서(불투명 — 화면 메모리·요청 본문에만, URL·저장소 없음). */
   after?: string
   limit?: number
+  /** BIZ-GUIDE-ALIGN-001 §4.1: 정렬 기준·방향(둘 다 보내거나 둘 다 생략 — 생략 = 최초 저장일 최신순). */
+  sort?: BusinessListSort
+  direction?: BusinessListSortDirection
+  /** BIZ-GUIDE-ALIGN-001 §4.3: '수정일' KST 날짜 기간(최초 저장일과 같은 규칙). */
+  updatedFrom?: string
+  updatedTo?: string
+  /** 목록 '계약 상태' 칸과 같은 값 하나. */
+  contractStatus?: BusinessListContractStatus
+  /** 영업 담당자: `MINE`(내 담당) 또는 [AdminApi.listSalesManagers]('LIST_FILTER')가 이 세션에 발급한 불투명 참조. 계정 키가 아니다. */
+  salesManager?: string
 }
+
+export type BusinessListSort = 'CREATED_AT' | 'UPDATED_AT' | 'DISPLAY_NAME'
+export type BusinessListSortDirection = 'ASC' | 'DESC'
+export type BusinessListContractStatus =
+  | 'NONE' | 'INTAKE_CONSULTING' | 'INTAKE_DOCUMENT_RECEIVED' | 'INTAKE_COMPLETED' | 'INTAKE_REJECTED'
+  | 'CONTRACT_NOT_YET_EFFECTIVE' | 'CONTRACT_ACTIVE' | 'CONTRACT_SUSPENDED' | 'CONTRACT_TERMINATED' | 'CONTRACT_EXPIRED'
 
 export interface BusinessListItem {
   businessId: string
@@ -618,6 +635,11 @@ export interface BusinessLookupItem {
   businessName: string
   registrationNumber: string
   registrationStatus: BusinessRegistrationStatus
+  /**
+   * BIZ-GUIDE-ALIGN-001 S3(제안 BR-BIZ-450): 그 사업자의 가맹점 수(종료 포함 — 목록 '가맹점 수'와 같은 기준). 번호 조회 결과·중복 거절 `existing`에 온다.
+   * MASTER는 늘 보내지만 옛 시험 Fixture가 생략할 수 있어 선택 필드다(없으면 수를 그리지 않는다).
+   */
+  merchantCount?: number
   /**
    * MERCHANT-FLOW-001 FLOW-2d([rev 0.4f 후속]): 최신 사업자 계약 상태(null = 계약 없음) — 가맹점 등록 ① 사전 안내용(판정은 MASTER 등록 관문이 최종).
    * MASTER는 늘 보내지만 시험 Fixture가 생략할 수 있어 선택 필드다(없으면 안내하지 않는다).
@@ -694,8 +716,8 @@ export interface SalesManagerCandidate {
   self: boolean
 }
 
-/** 영업 담당자 참조 쓰임새(리뷰 MINOR-2 — 서버 대응표가 쓰임새마다 따로라 한 화면의 두 고르기 칸이 서로의 참조를 무효화하지 않는다). */
-export type SalesManagerPurpose = 'REGISTRATION' | 'ASSIGN'
+/** 영업 담당자 참조 쓰임새(리뷰 MINOR-2 — 서버 대응표가 쓰임새마다 따로라 한 화면의 두 고르기 칸이 서로의 참조를 무효화하지 않는다). LIST_FILTER = 사업자 목록 검색 조건(BIZ-GUIDE-ALIGN-001 §4.3). */
+export type SalesManagerPurpose = 'REGISTRATION' | 'ASSIGN' | 'LIST_FILTER'
 
 export interface SalesManagerList {
   items: SalesManagerCandidate[]

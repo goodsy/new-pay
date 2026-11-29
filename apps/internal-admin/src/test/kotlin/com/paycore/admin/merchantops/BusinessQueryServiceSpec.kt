@@ -14,6 +14,7 @@ import com.paycore.admin.merchantops.application.MerchantLookupService
 import com.paycore.admin.merchantops.application.RegistrationNumberBudget
 import com.paycore.admin.merchantops.application.provided.BusinessProfileResult
 import com.paycore.admin.merchantops.application.provided.BusinessQueryResult
+import com.paycore.admin.merchantops.application.provided.BusinessListSalesManagerFilter
 import com.paycore.admin.merchantops.application.provided.BusinessSearchCriteria
 import com.paycore.admin.merchantops.application.provided.MerchantApprovalOperation
 import com.paycore.admin.merchantops.application.provided.MerchantApprovalResult
@@ -67,6 +68,8 @@ class BusinessQueryServiceSpec : BehaviorSpec({
         /** BIZ-GUIDE-ALIGN-001 T1-06b·T1-08: MASTER에 넘긴 번호·criteria·명령(정규화 값인지 대조). */
         val lookedUpNumbers: MutableList<String> = Collections.synchronizedList(mutableListOf())
         val merchantCriteria: MutableList<MerchantSearchCriteria> = Collections.synchronizedList(mutableListOf())
+        /** BIZ-GUIDE-ALIGN-001 T2-09: MASTER에 넘긴 목록 조건('내 담당' → 세션 계정). */
+        val searchCriteria: MutableList<BusinessSearchCriteria> = Collections.synchronizedList(mutableListOf())
         val businessCommands: MutableList<MasterBusinessCommand> = Collections.synchronizedList(mutableListOf())
         val metrics: MutableList<String> = Collections.synchronizedList(mutableListOf())
         var failAudit = false
@@ -117,7 +120,7 @@ class BusinessQueryServiceSpec : BehaviorSpec({
             }
         }
         val gateway = object : MasterBusinessGateway {
-            override fun search(criteria: BusinessSearchCriteria): MasterCallResult = searchReply.also { calls += "search" }
+            override fun search(criteria: BusinessSearchCriteria): MasterCallResult = searchReply.also { calls += "search"; searchCriteria += criteria }
             override fun lookup(registrationNumber: String): MasterCallResult = lookupReply.also { calls += "lookup"; lookedUpNumbers += registrationNumber }
             override fun detail(businessId: String): MasterCallResult = detailReply.also { calls += "detail" }
             // MERCHANT-FLOW-001 FLOW-1: 상세가 섹션도 함께 부른다 — 이 Spec의 기존 호출 순서 기대값은 섹션을 세지 않는다(섹션 동작은 BusinessContractProgressSpec).
@@ -175,7 +178,7 @@ class BusinessQueryServiceSpec : BehaviorSpec({
                     // 기대값 변경(ADMIN-BIZ-UI-FB-001 B3 T3-06 — D-GOV-028 ① 목록 조회 1회마다 감사, 정책 반영): 목록 FORBIDDEN 행, 해석 실패 본문은 detail `body=MALFORMED`.
                     f.audits.map { "${it.action}|${it.resultCode}|${it.detail}" } shouldBe
                         if (roles == setOf("UNMASK")) emptyList() else listOf(
-                            "BUSINESS_LIST_VIEWED|FORBIDDEN|name=N;type=-;status=-;from=-;to=-;after=-;limit=20;count=0;more=N",
+                            "BUSINESS_LIST_VIEWED|FORBIDDEN|name=N;type=-;status=-;from=-;to=-;ufrom=-;uto=-;contract=-;sm=-;sort=CREATED_AT;dir=DESC;after=-;limit=20;count=0;more=N",
                             "BUSINESS_VIEWED|FORBIDDEN|null", "BUSINESS_BRN_LOOKUP|FORBIDDEN|brn=912*******", "BUSINESS_LIST_VIEWED|FORBIDDEN|body=MALFORMED",
                         )
                 }
@@ -214,7 +217,7 @@ class BusinessQueryServiceSpec : BehaviorSpec({
             // 기대값 변경(ADMIN-BIZ-UI-FB-001 B3 — D-GOV-028 ①, 정책 반영): 목록은 이제 감사한다(BUSINESS_LIST_VIEWED — 상세 감사와 별개 action). 이력은 그대로 감사 없음.
             f.audits.map { "${it.action}|${it.resultCode}|${it.detail}|${it.targetRef}|${it.correlationId}" } shouldBe listOf(
                 "BUSINESS_VIEWED|OK|null|$biz|req-q", "BUSINESS_VIEWED|NOT_FOUND|null|$biz|req-q", "BUSINESS_VIEWED|UNAVAILABLE|null|$biz|req-q",
-                "BUSINESS_LIST_VIEWED|OK|name=N;type=-;status=-;from=-;to=-;after=-;limit=20;count=0;more=N|null|req-q",
+                "BUSINESS_LIST_VIEWED|OK|name=N;type=-;status=-;from=-;to=-;ufrom=-;uto=-;contract=-;sm=-;sort=CREATED_AT;dir=DESC;after=-;limit=20;count=0;more=N|null|req-q",
             )
         }
         Then("audit failure → AUDIT_UNAVAILABLE and the document is not returned") {
@@ -277,21 +280,24 @@ class BusinessQueryServiceSpec : BehaviorSpec({
             "verificationStatus" to "NOT_CHECKED", "representativeName" to name, "representativeCount" to (if (name == null) 0L else 2L), "merchantCount" to 0L,
             "contractSummary" to linkedMapOf("kind" to "NONE", "status" to null), "createdAt" to "2026-11-17T00:30:00.000Z", "updatedAt" to "2026-11-17T01:00:00.000Z",
         )
+        /** BIZ-GUIDE-ALIGN-001 §4.2: MASTER 값 커서(최초 저장일 내림차순 — 시각 조각은 시험 값). */
+        fun cursor(i: Int) = "${key(i)}.1.C.D.MTc5MTUxMTIwMDAwMA"
         fun page(vararg items: Map<String, Any?>, next: String? = null) = MasterCallResult.Found(linkedMapOf("items" to items.toList(), "next" to next))
 
         Then("T3-05 OK → one BUSINESS_LIST_VIEWED OK row (fixed key order, name=Y with code point length, count, more) + the returned keys in response order; targetRef null") {
             val f = Fixture(roles = setOf("APPROVER"))
-            f.searchReply = page(item(3, "이공동"), item(2, null), item(1, "😀대표"), next = key(1))
+            // 기대값 변경(BIZ-GUIDE-ALIGN-001 §4.2 — 값 커서): next·after = MASTER 값 커서(감사 after = 앞 사업자 키만).
+            f.searchReply = page(item(3, "이공동"), item(2, null), item(1, "😀대표"), next = cursor(1))
             val criteria = BusinessSearchCriteria(
                 displayNamePrefix = "캐너리😀", businessType = "INDIVIDUAL", registrationStatus = "REGISTERED", createdFrom = "2026-11-01", createdTo = "2026-11-29",
-                after = key(9), limit = 3,
+                after = cursor(9), limit = 3,
             )
             val result = f.query.search(actorId, criteria, ctx)
             result.shouldBeInstanceOf<BusinessQueryResult.Found>()
             f.audits.size shouldBe 1
             f.audits.single().let {
                 "${it.action}|${it.resultCode}|${it.detail}|${it.targetRef}|${it.correlationId}" shouldBe
-                    "BUSINESS_LIST_VIEWED|OK|name=Y;nameLen=4;type=INDIVIDUAL;status=REGISTERED;from=2026-11-01;to=2026-11-29;after=${key(9)};limit=3;count=3;more=Y|null|req-q"
+                    "BUSINESS_LIST_VIEWED|OK|name=Y;nameLen=4;type=INDIVIDUAL;status=REGISTERED;from=2026-11-01;to=2026-11-29;ufrom=-;uto=-;contract=-;sm=-;sort=CREATED_AT;dir=DESC;after=${key(9)};limit=3;count=3;more=Y|null|req-q"
                 it.businessListTargets shouldBe listOf(key(3), key(2), key(1))
                 it.actorId shouldBe actorId
             }
@@ -310,7 +316,7 @@ class BusinessQueryServiceSpec : BehaviorSpec({
             val f = Fixture()
             f.query.search(actorId, BusinessSearchCriteria(), ctx).shouldBeInstanceOf<BusinessQueryResult.Found>()
             f.audits.single().let {
-                it.detail shouldBe "name=N;type=-;status=-;from=-;to=-;after=-;limit=20;count=0;more=N"
+                it.detail shouldBe "name=N;type=-;status=-;from=-;to=-;ufrom=-;uto=-;contract=-;sm=-;sort=CREATED_AT;dir=DESC;after=-;limit=20;count=0;more=N"
                 it.businessListTargets shouldBe emptyList()
             }
         }
@@ -347,7 +353,7 @@ class BusinessQueryServiceSpec : BehaviorSpec({
                         BusinessQueryResult.Forbidden
                     f.query.rejectMalformedSearch(actorId, ctx) shouldBe BusinessQueryResult.Forbidden
                     f.audits.map { "${it.action}|${it.resultCode}|${it.detail}|${it.targetRef}|${it.businessListTargets}" } shouldBe listOf(
-                        "BUSINESS_LIST_VIEWED|FORBIDDEN|name=Y;nameLen=2;type=INVALID;status=-;from=INVALID;to=-;after=INVALID;limit=INVALID;count=0;more=N|null|[]",
+                        "BUSINESS_LIST_VIEWED|FORBIDDEN|name=Y;nameLen=2;type=INVALID;status=-;from=INVALID;to=-;ufrom=-;uto=-;contract=-;sm=-;sort=CREATED_AT;dir=DESC;after=INVALID;limit=INVALID;count=0;more=N|null|[]",
                         "BUSINESS_LIST_VIEWED|FORBIDDEN|body=MALFORMED|null|[]",
                     )
                     f.calls.shouldBeEmpty()
@@ -375,8 +381,8 @@ class BusinessQueryServiceSpec : BehaviorSpec({
             f.query.search(actorId, BusinessSearchCriteria(registrationStatus = "DRAFT"), ctx).shouldBeInstanceOf<BusinessQueryResult.Unavailable>()
             f.query.search(actorId, BusinessSearchCriteria(registrationStatus = "DRAFT"), ctx) shouldBe BusinessQueryResult.RateLimited
             f.audits.map { "${it.resultCode}|${it.detail}|${it.businessListTargets}" } shouldBe listOf(
-                "UNAVAILABLE|name=N;type=-;status=DRAFT;from=-;to=-;after=-;limit=20;count=0;more=N|[]",
-                "RATE_LIMITED|name=N;type=-;status=DRAFT;from=-;to=-;after=-;limit=20;count=0;more=N|[]",
+                "UNAVAILABLE|name=N;type=-;status=DRAFT;from=-;to=-;ufrom=-;uto=-;contract=-;sm=-;sort=CREATED_AT;dir=DESC;after=-;limit=20;count=0;more=N|[]",
+                "RATE_LIMITED|name=N;type=-;status=DRAFT;from=-;to=-;ufrom=-;uto=-;contract=-;sm=-;sort=CREATED_AT;dir=DESC;after=-;limit=20;count=0;more=N|[]",
             )
             f.metrics shouldContain "rate:BUSINESS_READ"
             val g = Fixture()
@@ -393,15 +399,107 @@ class BusinessQueryServiceSpec : BehaviorSpec({
         }
         Then("§3.6 audit unit = one row per call: first page, 'more' and three reload pages → five rows, each with its own page keys and after") {
             val f = Fixture()
-            f.searchReply = page(item(4, "가"), item(3, "나"), next = key(3))
+            f.searchReply = page(item(4, "가"), item(3, "나"), next = cursor(3))
             f.query.search(actorId, BusinessSearchCriteria(limit = 2), ctx)
             f.searchReply = page(item(2, "다"), item(1, "라"), next = null)
-            f.query.search(actorId, BusinessSearchCriteria(limit = 2, after = key(3)), ctx)
+            f.query.search(actorId, BusinessSearchCriteria(limit = 2, after = cursor(3)), ctx)
             f.audits.map { "${it.detail}|${it.businessListTargets}" } shouldBe listOf(
-                "name=N;type=-;status=-;from=-;to=-;after=-;limit=2;count=2;more=Y|[${key(4)}, ${key(3)}]",
-                "name=N;type=-;status=-;from=-;to=-;after=${key(3)};limit=2;count=2;more=N|[${key(2)}, ${key(1)}]",
+                "name=N;type=-;status=-;from=-;to=-;ufrom=-;uto=-;contract=-;sm=-;sort=CREATED_AT;dir=DESC;after=-;limit=2;count=2;more=Y|[${key(4)}, ${key(3)}]",
+                "name=N;type=-;status=-;from=-;to=-;ufrom=-;uto=-;contract=-;sm=-;sort=CREATED_AT;dir=DESC;after=${key(3)};limit=2;count=2;more=N|[${key(2)}, ${key(1)}]",
             )
             f.rawNames shouldBe listOf(2, 2)
+        }
+    }
+
+    Given("BIZ-GUIDE-ALIGN-001 S2-2 list sort / filters (T2-09·T2-10 — §4.3·§4.6)") {
+        val other = "adm_01JC00000000000000000000S2"
+        fun cursor(id: String = biz, tail: String = "MTc5MTUxMTIwMDAwMA") = "$id.1.C.D.$tail"
+        Then("T2-09 well-formed conditions reach MASTER as given; 'MINE' becomes the session account (the screen never sends an account key); a resolved reference stays that account") {
+            val f = Fixture()
+            val full = BusinessSearchCriteria(
+                sort = "UPDATED_AT", direction = "ASC", updatedFrom = "2026-11-01", updatedTo = "2026-11-30", contractStatus = "CONTRACT_ACTIVE",
+                salesManager = BusinessListSalesManagerFilter.Mine, after = "$biz.1.U.A.MTc5MTUxMTIwMDAwMA",
+            )
+            f.query.search(actorId, full, ctx).shouldBeInstanceOf<BusinessQueryResult.Found>()
+            f.searchCriteria.single() shouldBe full.copy(salesManager = BusinessListSalesManagerFilter.Account(actorId))
+            f.query.search(actorId, BusinessSearchCriteria(salesManager = BusinessListSalesManagerFilter.Account(other)), ctx).shouldBeInstanceOf<BusinessQueryResult.Found>()
+            f.searchCriteria.last().salesManager shouldBe BusinessListSalesManagerFilter.Account(other)
+            // APPROVER도 '내 담당'을 쓸 수 있다(영업 담당자는 OPERATOR만 배정되므로 대개 0건 — 막지 않는다).
+            Fixture(roles = setOf("APPROVER")).let { g ->
+                g.query.search(actorId, BusinessSearchCriteria(salesManager = BusinessListSalesManagerFilter.Mine), ctx).shouldBeInstanceOf<BusinessQueryResult.Found>()
+                g.searchCriteria.single().salesManager shouldBe BusinessListSalesManagerFilter.Account(actorId)
+            }
+        }
+
+        Then("T2-09 malformed conditions → 400 without audit and MASTER not called: one of sort/direction, unknown values, bad or reversed updated dates, an unresolved reference, an old or oversized cursor") {
+            listOf(
+                BusinessSearchCriteria(sort = "CREATED_AT"), BusinessSearchCriteria(direction = "DESC"), BusinessSearchCriteria(sort = "NAME", direction = "ASC"),
+                BusinessSearchCriteria(sort = "CREATED_AT", direction = "DOWN"), BusinessSearchCriteria(updatedFrom = "2026-02-30"),
+                BusinessSearchCriteria(updatedFrom = "2026-11-18", updatedTo = "2026-11-17"), BusinessSearchCriteria(contractStatus = "ACTIVE"),
+                BusinessSearchCriteria(salesManager = BusinessListSalesManagerFilter.Unresolved), BusinessSearchCriteria(salesManager = BusinessListSalesManagerFilter.Account("operator-1")),
+                BusinessSearchCriteria(after = biz), BusinessSearchCriteria(after = cursor(tail = "A".repeat(988))), BusinessSearchCriteria(after = "$biz.1.X.D.MTc5"),
+                BusinessSearchCriteria(after = "$biz.1.C.D.MTc5="),
+            ).forEach { criteria ->
+                val f = Fixture()
+                withClue(criteria) {
+                    f.query.search(actorId, criteria, ctx) shouldBe BusinessQueryResult.InvalidInput
+                    f.audits.shouldBeEmpty()
+                    f.calls.shouldBeEmpty()
+                }
+            }
+            // 경계: 정확히 1,024자 커서는 모양 통과(해석은 MASTER).
+            Fixture().let { f ->
+                val longest = cursor(tail = "A".repeat(987))
+                longest.length shouldBe 1_024
+                f.query.search(actorId, BusinessSearchCriteria(after = longest), ctx).shouldBeInstanceOf<BusinessQueryResult.Found>()
+            }
+        }
+
+        Then("T2-10 audit detail: new keys between to and after in the fixed order; after = the cursor's business key only; sm = MINE / account key; defaults CREATED_AT·DESC") {
+            val f = Fixture()
+            val name = "캐너리😀상호"
+            val tail = java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(name.toByteArray(Charsets.UTF_8))
+            f.query.search(
+                actorId,
+                BusinessSearchCriteria(
+                    displayNamePrefix = "Y상", registrationStatus = "REGISTERED", updatedFrom = "2026-11-01", contractStatus = "CONTRACT_ACTIVE",
+                    salesManager = BusinessListSalesManagerFilter.Mine, sort = "DISPLAY_NAME", direction = "DESC", after = "$biz.1.N.D.$tail",
+                ),
+                ctx,
+            ).shouldBeInstanceOf<BusinessQueryResult.Found>()
+            f.query.search(actorId, BusinessSearchCriteria(salesManager = BusinessListSalesManagerFilter.Account(other)), ctx)
+            f.audits.map { it.detail } shouldBe listOf(
+                "name=Y;nameLen=2;type=-;status=REGISTERED;from=-;to=-;ufrom=2026-11-01;uto=-;contract=CONTRACT_ACTIVE;sm=MINE;sort=DISPLAY_NAME;dir=DESC;after=$biz;limit=20;count=0;more=N",
+                "name=N;type=-;status=-;from=-;to=-;ufrom=-;uto=-;contract=-;sm=$other;sort=CREATED_AT;dir=DESC;after=-;limit=20;count=0;more=N",
+            )
+            // canary: 커서 뒤 조각(상호 원문 base64)·상호 원문은 감사 detail에 없다.
+            f.audits.forEach { a -> listOf(tail, "캐너리", name).forEach { c -> withClue(c) { a.detail!!.contains(c) shouldBe false } } }
+        }
+
+        Then("T2-10 FORBIDDEN rows record INVALID for malformed new keys (incl. an unresolved reference) and stay within 500 characters for the longest combination") {
+            val f = Fixture(roles = setOf("VIEWER"))
+            f.query.search(
+                actorId,
+                BusinessSearchCriteria(
+                    updatedFrom = "x", updatedTo = "2026-13-01", contractStatus = "APPROVED", salesManager = BusinessListSalesManagerFilter.Unresolved, sort = "x", direction = "y",
+                    after = "biz_x",
+                ),
+                ctx,
+            ) shouldBe BusinessQueryResult.Forbidden
+            f.audits.single().detail shouldBe
+                "name=N;type=-;status=-;from=-;to=-;ufrom=INVALID;uto=INVALID;contract=INVALID;sm=INVALID;sort=INVALID;dir=INVALID;after=INVALID;limit=20;count=0;more=N"
+            val g = Fixture()
+            g.searchReply = MasterCallResult.Found(linkedMapOf("items" to emptyList<Any>(), "next" to null))
+            g.query.search(
+                actorId,
+                BusinessSearchCriteria(
+                    displayNamePrefix = "가".repeat(100), businessType = "CORPORATION", registrationStatus = "REGISTERED", createdFrom = "2026-11-01", createdTo = "2026-11-30",
+                    updatedFrom = "2026-11-01", updatedTo = "2026-11-30", contractStatus = "CONTRACT_NOT_YET_EFFECTIVE", salesManager = BusinessListSalesManagerFilter.Account(other),
+                    sort = "DISPLAY_NAME", direction = "DESC", after = "$biz.1.N.D." + "A".repeat(987), limit = 50,
+                ),
+                ctx,
+            )
+            g.audits.single().detail!!.length.let { (it <= 500) shouldBe true }
         }
     }
 

@@ -1208,20 +1208,21 @@
       "maxRepairAttempts": 3,
       "lastGate": {
         "kind": "SCOPED",
-        "batch": "S1(S1-1·S1-2·S1-3a·S1-4)",
+        "batch": "S2+S3(S2-1~S3-2, 배포 단위 하나·골든 v4)",
         "verdict": "PASS",
-        "fingerprint": "sha256:6637d194565ce6ae586837fd4fc0480245f1b91bfab341bfe69dc9860ce54b70",
-        "evidence": "build/harness-evidence/BIZ-GUIDE-ALIGN-001-2026-11-29T180602Z.json",
+        "fingerprint": "sha256:aeb63640c4b5a5aa40cea1b4986b5a37903f08bf0e2e409c5f8c0ef924a1c6ca",
+        "evidence": "build/harness-evidence/BIZ-GUIDE-ALIGN-001-2026-11-29T192052Z.json",
         "units": "MASTER-API,INTERNAL-ADMIN,ADMIN-FRONTEND",
-        "review": "spec r2 APPROVED, impl APPROVED(MINOR 반영)"
+        "review": "MASTER APPROVED, ADMIN·화면 재리뷰 APPROVED(MINOR-5 반영)"
       },
       "openItems": [
         "Q-GUIDE-14(조회 체크섬) 아침 질문",
         "Q-GUIDE-15~17 S4 시작 시",
         "Q-GUIDE-8 문서 체계 분석안 사용자 검토(docs/governance/GUIDE-DOC-STRUCTURE-ANALYSIS.md)",
-        "harness/e2e/merchant_code_e2e.py: 사업자 계약 발효 관문 이후 단계 갱신 필요(가맹점 등록 BUSINESS_CONTRACT_NOT_EFFECTIVE) — 별도 정리"
+        "harness/e2e/merchant_code_e2e.py: 사업자 계약 발효 관문 이후 단계 갱신 필요(가맹점 등록 BUSINESS_CONTRACT_NOT_EFFECTIVE) — 별도 정리",
+        "APPROVER 영업 담당자 후보 API 권한(현재 OPERATOR 전용 — APPROVER는 '전체·내 담당'만) 사용자 확인"
       ],
-      "nextResumeAction": "S1 Demo 반영(§3.7 점검 → master+admin 재빌드 → T1-15 e2e) → S2+S3(V31·골든 v4) 구현. S1-3b는 Q-GUIDE-14 답 뒤",
+      "nextResumeAction": "S2+S3 Demo 반영(V31 온라인 색인) → 화면 검토 목록. 남은 것: S1-3b(Q-GUIDE-14), S4(Q-GUIDE-15~17), APPROVER 영업 담당자 후보 권한 사용자 확인, 공유 FULL → DONE",
       "detail": "D-GOV-030 ⑦⑨⑩⑫⑬. 유지 항목(①~⑥·⑪)은 코드 변경 없음.",
       "demo": {
         "S1": "2026-11-30 03:15 KST master+admin 재빌드(9048318). §3.7 점검: ADMIN 미해결 BUSINESS_CREATE 0건(전 기간, 생성 감사 11건, Demo 정지 상태 = 직전 재점검 충족). HTTP: 하이픈 번호 조회 200(정규화), 체크섬 불일치 조회 200(Q-GUIDE-14 전 형식만). T1-15 e2e: 사업자 생성 SUCCEEDED(체크섬 유효 번호+영업 담당자). 이후 가맹점 등록 BUSINESS_CONTRACT_NOT_EFFECTIVE — e2e 스크립트가 사업자 계약 발효 관문(MERCHANT-FLOW) 이전 작성이라 후속 단계 미갱신(S1 무관)"

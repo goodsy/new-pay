@@ -104,28 +104,30 @@ class BusinessListAuditHttpSpec(
             val p1 = listOf(key(), key())
             val p2 = listOf(key(), key())
             val p3 = listOf(key())
+            // 기대값 변경(BIZ-GUIDE-ALIGN-001 §4.2 — 값 커서): MASTER next·화면 after = `<사업자 키>.1.C.D.<base64url>`(ADMIN은 그대로 넘기고 감사에는 앞 사업자 키만).
+            fun cursor(id: String) = "$id.1.C.D.MTc5MTUxMTIwMDAwMA"
             StubMasterOpsServer.replyWith(searches) { body ->
                 val after = json.readTree(body).get("after")?.asString()
                 StubMasterOpsServer.Reply(
                     200,
                     when (after) {
-                        null -> page(p1, p1.last())
-                        p1.last() -> page(p2, p2.last())
+                        null -> page(p1, cursor(p1.last()))
+                        cursor(p1.last()) -> page(p2, cursor(p2.last()))
                         else -> page(p3, null)
                     },
                 )
             }
             try {
                 search(client, """{"limit":2}""").status shouldBe 200
-                search(client, """{"limit":2,"after":"${p1.last()}"}""").status shouldBe 200
+                search(client, """{"limit":2,"after":"${cursor(p1.last())}"}""").status shouldBe 200
                 // 다시 읽기(화면 reloadList — 첫 쪽부터 쪽마다 API 1회, 화면이 보내는 표시는 없다).
                 search(client, """{"limit":2}""").status shouldBe 200
-                search(client, """{"limit":2,"after":"${p1.last()}"}""").status shouldBe 200
-                search(client, """{"limit":2,"after":"${p2.last()}"}""").status shouldBe 200
+                search(client, """{"limit":2,"after":"${cursor(p1.last())}"}""").status shouldBe 200
+                search(client, """{"limit":2,"after":"${cursor(p2.last())}"}""").status shouldBe 200
             } finally {
                 StubMasterOpsServer.clearDynamic(searches)
             }
-            fun d(after: String, count: Int, more: String) = "name=N;type=-;status=-;from=-;to=-;after=$after;limit=2;count=$count;more=$more"
+            fun d(after: String, count: Int, more: String) = "name=N;type=-;status=-;from=-;to=-;ufrom=-;uto=-;contract=-;sm=-;sort=CREATED_AT;dir=DESC;after=$after;limit=2;count=$count;more=$more"
             rows(operator.account.id.value) shouldBe listOf(
                 "OK|${d("-", 2, "Y")}|-|${p1.joinToString(",")}",
                 "OK|${d(p1.last(), 2, "Y")}|-|${p2.joinToString(",")}",
@@ -188,9 +190,45 @@ class BusinessListAuditHttpSpec(
             }
             val nameLen = canaryPrefix.codePointCount(0, canaryPrefix.length)
             rows(approver.account.id.value) shouldBe listOf(
-                "OK|name=Y;nameLen=$nameLen;type=-;status=-;from=-;to=-;after=-;limit=3;count=3;more=N|-|${ids.joinToString(",")}",
-                "UNAVAILABLE|name=Y;nameLen=$nameLen;type=-;status=-;from=-;to=-;after=-;limit=20;count=0;more=N|-|-",
+                "OK|name=Y;nameLen=$nameLen;type=-;status=-;from=-;to=-;ufrom=-;uto=-;contract=-;sm=-;sort=CREATED_AT;dir=DESC;after=-;limit=3;count=3;more=N|-|${ids.joinToString(",")}",
+                "UNAVAILABLE|name=Y;nameLen=$nameLen;type=-;status=-;from=-;to=-;ufrom=-;uto=-;contract=-;sm=-;sort=CREATED_AT;dir=DESC;after=-;limit=20;count=0;more=N|-|-",
             )
+        }
+    }
+
+    Given("BIZ-GUIDE-ALIGN-001 T2-10 cursor canary (리뷰 MINOR-4 — HTTP·MySQL)") {
+        Then("an after cursor whose base64url tail encodes a raw 상호 reaches MASTER as is, but neither the tail nor the 상호 appear in any admin_audit_event column or log line; detail after = the business key") {
+            val operator = withRole(AdminRole.OPERATOR)
+            val client = loggedIn(operator)
+            val canaryName = "커서캔어리상호"
+            val tail = java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(canaryName.toByteArray(Charsets.UTF_8))
+            val id = key()
+            val cursor = "$id.1.N.A.$tail"
+            StubMasterOpsServer.reply(searches, StubMasterOpsServer.Reply(200, page(listOf(key()), null)))
+            val root = LoggerFactory.getLogger(org.slf4j.Logger.ROOT_LOGGER_NAME) as Logger
+            val appender = ListAppender<ILoggingEvent>().apply { start() }
+            root.addAppender(appender)
+            try {
+                search(client, """{"sort":"DISPLAY_NAME","direction":"ASC","after":"$cursor"}""").status shouldBe 200
+            } finally {
+                root.detachAppender(appender)
+            }
+            json.readTree(StubMasterOpsServer.requestsForPath(searches).last().body).get("after").asString() shouldBe cursor
+            val canaries = listOf(canaryName, tail)
+            appender.list.map { it.formattedMessage + " " + (it.throwableProxy?.message ?: "") }.forEach { line -> canaries.forEach { c -> withClue(line) { line shouldNotContain c } } }
+            AdminDbAccounts.root(container).use { c ->
+                val columns = c.column(
+                    "SELECT column_name FROM information_schema.columns WHERE table_schema = ? AND table_name = 'admin_audit_event' " +
+                        "AND data_type IN ('char', 'varchar', 'text', 'binary', 'varbinary') ORDER BY ordinal_position",
+                    AdminDbAccounts.ADMIN_DATABASE,
+                )
+                columns.forEach { column ->
+                    canaries.forEach { canary ->
+                        withClue("$column ~ $canary") { c.column("SELECT COUNT(*) FROM admin_audit_event WHERE CAST(`$column` AS CHAR) LIKE ?", "%$canary%") shouldBe listOf("0") }
+                    }
+                }
+            }
+            rows(operator.account.id.value).single() shouldContain ";sort=DISPLAY_NAME;dir=ASC;after=$id;"
         }
     }
 
@@ -226,7 +264,7 @@ class BusinessListAuditHttpSpec(
             } finally {
                 AdminDbAccounts.root(container).use { it.update("GRANT INSERT ON $table TO `${AdminDbAccounts.ADMIN_RUNTIME_ROLE}`") }
             }
-            rows(operator.account.id.value) shouldBe listOf("OK|name=N;type=-;status=-;from=-;to=-;after=-;limit=20;count=0;more=N|-|-")
+            rows(operator.account.id.value) shouldBe listOf("OK|name=N;type=-;status=-;from=-;to=-;ufrom=-;uto=-;contract=-;sm=-;sort=CREATED_AT;dir=DESC;after=-;limit=20;count=0;more=N|-|-")
             keyRows(operator.account.id.value) shouldBe 0L
             // 권한 복구 뒤 같은 요청은 감사 행 + 키 행.
             StubMasterOpsServer.reply(searches, StubMasterOpsServer.Reply(200, page(listOf(key()), null)))

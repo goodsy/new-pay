@@ -61,7 +61,7 @@ class BusinessHttpSpec(
 
     StubMasterOpsServer.start()
     val json = JsonMapper.builder().build()
-    val golden: JsonNode = json.readTree(requireNotNull(BusinessHttpSpec::class.java.getResourceAsStream("/contracts/business-profile-response-shapes-v3.golden.json")).readAllBytes())
+    val golden: JsonNode = json.readTree(requireNotNull(BusinessHttpSpec::class.java.getResourceAsStream("/contracts/business-profile-response-shapes-v4.golden.json")).readAllBytes())
     fun g(name: String): String = json.writeValueAsString(golden.get(name))
     var subSeq = System.nanoTime() % 1_000_000L
     fun sub() = "%032x".format(++subSeq)

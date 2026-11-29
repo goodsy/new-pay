@@ -7,7 +7,6 @@ import com.paycore.master.jooq.generated.Tables.BUSINESS_CONTACT
 import com.paycore.master.jooq.generated.Tables.BUSINESS_REGISTRATION
 import com.paycore.master.jooq.generated.Tables.BUSINESS_REPRESENTATIVE
 import com.paycore.master.jooq.generated.Tables.BUSINESS_SALES_MANAGER
-import com.paycore.master.jooq.generated.Tables.MERCHANT
 import com.paycore.master.merchant.application.provided.BusinessDetailView
 import com.paycore.master.merchant.application.provided.BusinessSummary
 import com.paycore.master.merchant.application.required.BusinessDetailReader
@@ -25,7 +24,7 @@ import java.time.Instant
  * 개인정보·법인등록번호는 원문(D-BIZ-006 ② — 상세 전용), 사업자등록번호도 원문(BRN-UNMASK-001 — D-BIZ-007: 조회 응답 원문 10자리, 응답 필드 `registrationNumber` — v2 계약). 시각은 저장 UTC 문자열(TZ-FIX-001).
  * ADMIN-BIZ-UI-FB-001 B4(§4.7·§4.9): 같은 TX에서 등록 담당자 원 참조(`created_by`)·필수 표시, 현재 영업 담당자 1행(`effective_to IS NULL` — `uk_bsm_current`로 단건)·최신 순번
  * (PK (business_id, assignment_seq) 범위 MAX, 종료 행 포함 — 없으면 0). 문장 수는 고정(사업자 1 + 등록정보 1 + 하위 4 + 영업 담당자 2).
- * [summary]: 중복 거절 요약(§6.7 D-BIZ-003) — 상세와 같은 business 행에서 상호·원문 번호(D-BIZ-007·D-PII-001 ① 중복 안내)·등록 상태만.
+ * [summary]: 중복 거절 요약(§6.7 D-BIZ-003) — 상세와 같은 business 행에서 상호·원문 번호(D-BIZ-007·D-PII-001 ① 중복 안내)·등록 상태·가맹점 수(BIZ-GUIDE-ALIGN-001 S3 — 종료 포함)만.
  */
 @Component
 class JooqBusinessDetailReader(private val dsl: DSLContext) : BusinessDetailReader {
@@ -33,7 +32,7 @@ class JooqBusinessDetailReader(private val dsl: DSLContext) : BusinessDetailRead
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     override fun read(businessId: BusinessId): BusinessDetailView? {
         val id = businessId.value
-        val merchantCount = DSL.field(DSL.selectCount().from(MERCHANT).where(MERCHANT.BUSINESS_ID.eq(BUSINESS.BUSINESS_ID)))
+        val merchantCount = MasterSqlText.merchantCount()
         val (business, salesManagerRequired) = dsl.select(
             BUSINESS.BUSINESS_ID, BUSINESS.DISPLAY_NAME, MasterSqlText.registrationNumber(), BUSINESS.BUSINESS_TYPE, BUSINESS.REGISTRATION_STATUS,
             BUSINESS.VERIFICATION_STATUS, BUSINESS.LIFECYCLE, BUSINESS.VERSION, MasterSqlText.instant(BUSINESS.CREATED_AT), MasterSqlText.instant(BUSINESS.UPDATED_AT),
@@ -96,8 +95,8 @@ class JooqBusinessDetailReader(private val dsl: DSLContext) : BusinessDetailRead
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     override fun summary(businessId: BusinessId): BusinessSummary? =
-        dsl.select(BUSINESS.BUSINESS_ID, BUSINESS.DISPLAY_NAME, MasterSqlText.registrationNumber(), BUSINESS.REGISTRATION_STATUS)
+        dsl.select(BUSINESS.BUSINESS_ID, BUSINESS.DISPLAY_NAME, MasterSqlText.registrationNumber(), BUSINESS.REGISTRATION_STATUS, MasterSqlText.merchantCount())
             .from(BUSINESS)
             .where(BUSINESS.BUSINESS_ID.eq(businessId.value))
-            .fetchOne { BusinessSummary(it.value1(), it.value2(), it.value3(), it.value4()) }
+            .fetchOne { BusinessSummary(it.value1(), it.value2(), it.value3(), it.value4(), it.value5().toLong()) }
 }

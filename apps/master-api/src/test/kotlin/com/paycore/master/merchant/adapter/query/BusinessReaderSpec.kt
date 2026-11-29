@@ -85,7 +85,7 @@ class BusinessReaderSpec(
         while (true) {
             val page = query.search(f)
             addAll(page.items.map { it.businessId })
-            f = f.copy(after = BusinessId(page.next ?: break))
+            f = f.copy(after = page.next ?: break)
         }
     }
     fun <T> sql(block: () -> T): Pair<T, List<String>> {
@@ -100,15 +100,20 @@ class BusinessReaderSpec(
     }
 
     Given("BIZ-2-7 the list (keyset business_id desc, filters, businesses without merchants)") {
-        Then("keyset paging walks every match once in business_id descending order with limit + 1 / next; businesses without merchants are listed (D-BIZ-004)") {
+        Then("keyset paging walks every match once in (created_at, business_id) descending order with limit + 1 / next; businesses without merchants are listed (D-BIZ-004)") {
             val p = prefix()
             val ids = (1..5).map { BusinessCommandFixture.withoutMerchants(businesses, name = "${p}사업자$it").businessId.value }
             val (withMerchant, merchantId) = BusinessCommandFixture.withMerchant(businesses, onboarding, name = "${p}가맹점 있음")
             val first = query.search(BusinessSearchFilter(displayNamePrefix = DisplayName(p), limit = 2))
             first.items.size shouldBe 2
-            first.next shouldBe first.items.last().businessId
+            // 기대값 변경(BIZ-GUIDE-ALIGN-001 §4.2 — 값 커서): next = 마지막 항목 자리(사업자 키 + 기본 정렬 값 '최초 저장일').
+            first.next!!.businessId.value shouldBe first.items.last().businessId
+            first.next.key shouldBe com.paycore.master.merchant.application.provided.BusinessListCursor.Key.At(first.items.last().createdAt)
             val walked = all(BusinessSearchFilter(displayNamePrefix = DisplayName(p), limit = 2))
-            walked shouldBe (ids + withMerchant.businessId.value).sortedDescending()
+            // 기대값 변경(BIZ-GUIDE-ALIGN-001 T2-13): 기본 정렬 = (created_at, business_id) 내림차순. 근거는 사용자 결정 ⑫가 아니라 **제안 행 BR-BIZ-445**(Coordinator 해석,
+            // D-GOV-005 ④ 일괄 확인 대상) — 사용자가 이의하면 기본 정렬을 business_id DESC로 되돌리고 이 기대값도 되돌린다.
+            val created = query.search(BusinessSearchFilter(displayNamePrefix = DisplayName(p), limit = 50)).items.associate { it.businessId to it.createdAt }
+            walked shouldBe (ids + withMerchant.businessId.value).sortedWith(compareByDescending<String> { created.getValue(it) }.thenByDescending { it })
             query.search(BusinessSearchFilter(displayNamePrefix = DisplayName(p), limit = 50)).next.shouldBeNull()
             val items = query.search(BusinessSearchFilter(displayNamePrefix = DisplayName(p), limit = 50)).items.associateBy { it.businessId }
             items.getValue(withMerchant.businessId.value).merchantCount shouldBe 1L
@@ -222,6 +227,24 @@ class BusinessReaderSpec(
             statements.single().let { s -> withClue(s) { s shouldContain "`registration_number` = ?" } }
             found.toString() shouldNotContain b.number.value // 로그 마스킹 유지(BRN-UNMASK-001 — D-BIZ-007): View 값은 원문이어도 toString(로그·예외 문자열)에는 마스킹만.
             query.lookup(BusinessFixtures.registrationNumber()).shouldBeEmpty()
+        }
+    }
+
+    Given("BIZ-GUIDE-ALIGN-001 S3 T3-03 merchantCount on the lookup item and the duplicate summary") {
+        Then("equals the list merchantCount (terminated merchants included — BR-BIZ-312, 제안 BR-BIZ-450); 0 for a business without merchants") {
+            val p = prefix()
+            val (with, merchantId) = BusinessCommandFixture.withMerchant(businesses, onboarding, name = "${p}가맹점 있음")
+            val without = BusinessCommandFixture.withoutMerchants(businesses, name = "${p}가맹점 없음")
+            // 가맹점 종료 명령은 아직 없다 — 종료 가맹점도 센다는 기준만 보려고 상태 열만 SQL로 바꾼다(종료 가맹점 Fixture, 의도: 수 기준 확인).
+            com.paycore.master.MasterDbAccounts.root(container).use { c ->
+                c.prepareStatement("UPDATE paycore_master.merchant SET lifecycle = 'TERMINATED' WHERE merchant_id = ?").use { it.setString(1, merchantId.value); it.executeUpdate() }
+            }
+            val list = query.search(BusinessSearchFilter(displayNamePrefix = DisplayName(p))).items.associate { it.businessId to it.merchantCount }
+            list shouldBe mapOf(with.businessId.value to 1L, without.businessId.value to 0L)
+            query.lookup(with.number).single().merchantCount shouldBe 1L
+            query.existingSummary(with.businessId).shouldNotBeNull().merchantCount shouldBe 1L
+            query.lookup(without.number).single().merchantCount shouldBe 0L
+            query.existingSummary(without.businessId).shouldNotBeNull().merchantCount shouldBe 0L
         }
     }
 

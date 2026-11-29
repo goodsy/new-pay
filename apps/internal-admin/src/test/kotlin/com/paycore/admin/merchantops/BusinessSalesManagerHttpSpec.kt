@@ -52,7 +52,7 @@ class BusinessSalesManagerHttpSpec(
 
     StubMasterOpsServer.start()
     val json = JsonMapper.builder().build()
-    val golden: JsonNode = json.readTree(requireNotNull(BusinessSalesManagerHttpSpec::class.java.getResourceAsStream("/contracts/business-profile-response-shapes-v3.golden.json")).readAllBytes())
+    val golden: JsonNode = json.readTree(requireNotNull(BusinessSalesManagerHttpSpec::class.java.getResourceAsStream("/contracts/business-profile-response-shapes-v4.golden.json")).readAllBytes())
     var subSeq = System.nanoTime() % 1_000_000L
     fun sub() = "%032x".format(++subSeq)
     var idSeq = System.nanoTime() % 1_000_000L
@@ -257,6 +257,39 @@ class BusinessSalesManagerHttpSpec(
             listOf("/api/sales-managers", "/api/sales-managers?purpose=OTHER").forEach { path ->
                 client.perform(get(path), false).let { r -> listOf(r.status, r.contentAsString) shouldBe listOf(400, """{"error":"INVALID_INPUT"}""") }
             }
+        }
+    }
+
+    Given("BIZ-GUIDE-ALIGN-001 S2-2 T2-09 list filter references over HTTP (리뷰 MINOR-4 — LIST_FILTER 대응표 배선)") {
+        Then("a LIST_FILTER ref → 200 with MASTER body salesManager admin:adm_…; a REGISTRATION ref or another session's LIST_FILTER ref → 400, MASTER not called, no list audit row") {
+            val operator = withRole(AdminRole.OPERATOR)
+            val other = withRole(AdminRole.OPERATOR)
+            val manager = withRole(AdminRole.OPERATOR)
+            val client = loggedIn(operator)
+            val otherClient = loggedIn(other)
+            val searches = "$masterBase/searches"
+            replyMaster(searches, 200, json.writeValueAsString(golden.get("list")))
+            fun listAudits() = AdminDbAccounts.root(container).use {
+                it.column("SELECT CONCAT(result_code, '|', COALESCE(detail, '-')) FROM admin_audit_event WHERE actor_id = ? AND action = 'BUSINESS_LIST_VIEWED' ORDER BY event_id", operator.account.id.value)
+            }
+            val listRef = salesRef(client, manager, "LIST_FILTER")
+            val before = StubMasterOpsServer.requestsForPath(searches).size
+            send(client, post("/api/businesses/searches"), """{"salesManager":"$listRef"}""").status shouldBe 200
+            StubMasterOpsServer.requestsForPath(searches).drop(before).single().let { json.readTree(it.body).get("salesManager").asString() shouldBe "admin:${manager.account.id.value}" }
+            listAudits().single() shouldContain "sm=${manager.account.id.value}"
+            // 등록용(REGISTRATION) 참조·다른 세션의 목록 조건 참조는 이 세션 LIST_FILTER 대응표로 풀리지 않는다 → 400(형식 오류 — 감사·MASTER 없음). 앞의 LIST_FILTER 참조는 그대로 유효.
+            val registrationRef = salesRef(client, manager, "REGISTRATION")
+            val foreignRef = salesRef(otherClient, manager, "LIST_FILTER")
+            listOf(registrationRef, foreignRef).forEach { ref ->
+                withClue(ref.take(6)) {
+                    send(client, post("/api/businesses/searches"), """{"salesManager":"$ref"}""").let { r -> listOf(r.status, r.contentAsString) shouldBe listOf(400, """{"error":"INVALID_INPUT"}""") }
+                }
+            }
+            StubMasterOpsServer.requestsForPath(searches).size shouldBe before + 1
+            listAudits().size shouldBe 1
+            send(client, post("/api/businesses/searches"), """{"salesManager":"$listRef"}""").status shouldBe 200
+            send(client, post("/api/businesses/searches"), """{"salesManager":"MINE"}""").status shouldBe 200
+            json.readTree(StubMasterOpsServer.requestsForPath(searches).last().body).get("salesManager").asString() shouldBe "admin:${operator.account.id.value}"
         }
     }
 

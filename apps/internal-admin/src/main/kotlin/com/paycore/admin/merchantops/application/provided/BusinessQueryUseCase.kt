@@ -33,6 +33,10 @@ interface BusinessQueryUseCase {
 /**
  * 사업자 목록 검색 조건(§6.2 — 화면 입력 원문, 형식 검사는 Use Case가 MASTER 호출 전에 한다). 모든 필드 선택이며 **null = 보내지 않음**(MASTER parser는 필드 생략만 허용 —
  * JSON null을 보내지 않는다, BIZ-2 인계 ④). 사업자등록번호 필드는 없다(번호 검색은 번호 조회만 — C-6). [displayNamePrefix]는 toString에 나오지 않는다(개인사업자 상호에 이름이 있을 수 있다 — L-3).
+ *
+ * BIZ-GUIDE-ALIGN-001 S2(D-GOV-030 ⑫ — BR-BIZ-432·433, 제안 BR-BIZ-444~449): [sort]·[direction](둘 다 또는 둘 다 없음), [after] = MASTER 값 커서(ADMIN은 모양만 보고 그대로 넘긴다 —
+ * 뒤 조각에 상호 원문이 있으므로 toString·감사에는 앞 사업자 키만), [updatedFrom]·[updatedTo] = 수정일 KST 날짜, [contractStatus] = 목록 '계약 상태' 칸 값, [salesManager] = 영업 담당자 조건
+ * ([BusinessListSalesManagerFilter] — 참조는 web adapter가 이미 풀었다). 대표자명 조건은 없다(P-8).
  */
 data class BusinessSearchCriteria(
     val displayNamePrefix: String? = null,
@@ -42,10 +46,17 @@ data class BusinessSearchCriteria(
     val createdTo: String? = null,
     val after: String? = null,
     val limit: Int? = null,
+    val sort: String? = null,
+    val direction: String? = null,
+    val updatedFrom: String? = null,
+    val updatedTo: String? = null,
+    val contractStatus: String? = null,
+    val salesManager: BusinessListSalesManagerFilter? = null,
 ) {
     override fun toString(): String =
         "BusinessSearchCriteria(displayNamePrefix=${if (displayNamePrefix == null) "null" else "***"}, businessType=$businessType, registrationStatus=$registrationStatus, " +
-            "createdFrom=$createdFrom, createdTo=$createdTo, after=$after, limit=$limit)"
+            "createdFrom=$createdFrom, createdTo=$createdTo, after=${after?.let { if (it.contains('.')) it.substringBefore('.') + ".***" else it }}, limit=$limit, sort=$sort, " +
+            "direction=$direction, updatedFrom=$updatedFrom, updatedTo=$updatedTo, contractStatus=$contractStatus, salesManager=$salesManager)"
 }
 
 /** 사업자 조회·번호 조회 결과(§7.3). [Found]의 문서는 MASTER 응답을 허용 모양으로 검사해 다시 만든 값이다(화면은 `businessId`를 그리지 않는다). */

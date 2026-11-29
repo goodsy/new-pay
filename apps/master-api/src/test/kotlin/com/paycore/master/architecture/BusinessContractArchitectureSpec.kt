@@ -119,7 +119,10 @@ class BusinessContractArchitectureSpec : FunSpec({
         // jOOQ 생성 BusinessContract* 표는 조회 전용 복원 도우미만(판정은 잠금 뒤 JPA Port — §4B.8).
         // 기대값 변경(ADMIN-BIZ-UI-FB-001 B2 — 구조 이동, 완화 아님): 섹션 Reader의 최신 계약 복원을 목록과 공용인 `JooqLatestBusinessContracts`로 옮겼다. 그 도우미를 쓰는 곳은
         // 표시용 조회 Reader 둘(섹션·목록)뿐이다 — 명령·판정 경로는 여전히 이 표를 jOOQ로 읽지 않는다.
-        dependents { it.packageName.startsWith(generated) && it.simpleName.startsWith("BusinessContract") } shouldBe setOf("JooqLatestBusinessContracts")
+        // 기대값 변경(BIZ-GUIDE-ALIGN-001 §4.4 — 조회 측 추가, 완화 아님): 목록 '계약 상태' **검색 조건**의 SQL 판정(`JooqBusinessContractStatusCondition` — 목록 Reader만 쓰는
+        // 표시용 조건, Domain 판정과 대조 시험 고정)도 이 표를 읽는다. 명령·판정 경로(잠금 뒤 JPA Port)는 여전히 jOOQ로 읽지 않는다.
+        dependents { it.packageName.startsWith(generated) && it.simpleName.startsWith("BusinessContract") } shouldBe setOf("JooqLatestBusinessContracts", "JooqBusinessContractStatusCondition")
+        dependents { it.simpleName == "JooqBusinessContractStatusCondition" } shouldBe setOf("JooqBusinessDirectoryReader")
         dependents { it.simpleName == "JooqLatestBusinessContracts" } shouldBe setOf("JooqContractIntakeReader", "JooqBusinessDirectoryReader")
     }
 

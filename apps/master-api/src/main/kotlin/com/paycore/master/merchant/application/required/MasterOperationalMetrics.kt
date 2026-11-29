@@ -28,4 +28,9 @@ interface MasterOperationalMetrics {
      * label은 연산 코드만.
      */
     fun integrityDefect(operation: String)
+
+    /**
+     * BIZ-GUIDE-ALIGN-001 §4.4(어긋남 방어): 목록 '계약 상태' 검색 조건(SQL 판정)으로 나온 행의 칸 값(Domain 판정)이 조건과 다르다 — 행마다 1. label 없음(표시용 — 결제·정산 효과 없음).
+     */
+    fun businessListContractFilterDrift()
 }

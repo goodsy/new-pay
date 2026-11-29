@@ -39,6 +39,10 @@ class MicrometerMasterOperationalMetrics(private val registry: MeterRegistry) : 
         registry.counter(INTEGRITY_DEFECTS, "operation", operation).increment()
     }
 
+    override fun businessListContractFilterDrift() {
+        registry.counter(BUSINESS_LIST_CONTRACT_FILTER_DRIFT).increment()
+    }
+
     private fun adminFailure(kind: String, operation: String) {
         registry.counter(ADMIN_FAILURES, "kind", kind, "operation", operation).increment()
     }
@@ -46,6 +50,9 @@ class MicrometerMasterOperationalMetrics(private val registry: MeterRegistry) : 
     companion object {
         const val ADMIN_FAILURES = "paycore.master.admin.failures"
         const val INTEGRITY_DEFECTS = "paycore.master.admin.integrity_defect"
+
+        /** BIZ-GUIDE-ALIGN-001 §4.4 지표 `business_list_contract_filter_drift`(label 없음). */
+        const val BUSINESS_LIST_CONTRACT_FILTER_DRIFT = "paycore.master.business_list_contract_filter_drift"
         const val SNAPSHOTS_ISSUED = "paycore.master.entitlement.snapshots.issued"
         const val RELAY_RESULTS = "paycore.master.entitlement.relay.results"
         const val HASH_DRIFT = "paycore.master.entitlement.revision.hash.drift"

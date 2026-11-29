@@ -1,10 +1,13 @@
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
-import type { AdminApi, BusinessDetail, BusinessHistoryEntry, BusinessListItem, BusinessLookupItem, BusinessSearchInput, MerchantListItem } from '../api/adminApi'
+import type {
+  AdminApi, BusinessDetail, BusinessHistoryEntry, BusinessListContractStatus, BusinessListItem, BusinessListSort, BusinessListSortDirection, BusinessLookupItem, BusinessSearchInput,
+  MerchantListItem, SalesManagerCandidate,
+} from '../api/adminApi'
 import { EmptyRow, KstTime, Spinner } from '../components/DataBits'
 // 상세 카드·줄은 components/DetailCard.tsx로 그대로 옮김(출력 동일 — 등록 폼 FormRow와 나란히 쓰는 공용 구성요소).
 import { DetailRow as Row, InfoCard } from '../components/DetailCard'
 import { DetailTabs } from '../components/DetailTabs'
-import { ErrorNotice, WarningNote } from '../components/Notice'
+import { ErrorNotice, StatusNotice, WarningNote } from '../components/Notice'
 import { PageHeader } from '../components/PageHeader'
 import { RegistrationNumberInput } from '../components/RegistrationNumberInput'
 import { FilterField, FilterPanel } from '../components/FilterPanel'
@@ -60,11 +63,31 @@ interface Props {
 }
 
 type View = { kind: 'list' } | { kind: 'detail'; businessId: string } | { kind: 'edit'; businessId: string }
-interface Filters { displayNamePrefix: string; businessType: string; registrationStatus: string; createdFrom: string; createdTo: string }
+/**
+ * 검색 조건 입력(App 메모리 — URL·저장소 없음). BIZ-GUIDE-ALIGN-001 S2(D-GOV-030 ⑫): 수정일 기간·계약 상태·영업 담당자(''=전체 / 'MINE'=내 담당 / 후보의 불투명 참조 — [salesManagerName]은
+ * 고른 후보의 표시명, 참조가 만료돼 후보를 다시 받을 때 같은 사람을 찾는 데만 쓴다)·정렬(`기준:방향`, 기본 최초 저장일 최신순 = 본문 생략). 옛 메모리 값에는 새 칸이 없다([filtersOf]).
+ */
+interface Filters {
+  displayNamePrefix: string
+  businessType: string
+  registrationStatus: string
+  createdFrom: string
+  createdTo: string
+  updatedFrom?: string
+  updatedTo?: string
+  contractStatus?: string
+  salesManager?: string
+  salesManagerName?: string
+  sort?: string
+}
 /** 목록 결과(검색 = keyset 쪽 이어붙임, 번호 조회 = 0/1건 — 같은 표 모양). */
 /** 목록 결과 — 일반 검색(BusinessListItem)과 번호 조회(BusinessLookupItem, 짧은 결과 모양 — MERCHANT-IA-001 B2)는 행 모양이 달라 출처로 나눈다. */
 type ListState =
-  | { source: 'search'; criteria: BusinessSearchInput; items: BusinessListItem[]; next: string | null; /** 읽은 쪽 수(첫 쪽 + '더 보기' — 리뷰 m-1 다시 읽기 상한). 옛 메모리 값에는 없다. */ pages?: number }
+  | {
+    source: 'search'; criteria: BusinessSearchInput; items: BusinessListItem[]; next: string | null; /** 읽은 쪽 수(첫 쪽 + '더 보기' — 리뷰 m-1 다시 읽기 상한). 옛 메모리 값에는 없다. */ pages?: number
+    /** BIZ-GUIDE-ALIGN-001 §4.2(리뷰 2): 이 목록 조건의 영업 담당자 참조를 고를 때의 표시명 — 참조가 만료되면 이 이름으로 다시 고른다(조건 입력칸의 지금 값이 아니라). */
+    managerName?: string
+  }
   | { source: 'lookup'; criteria: BusinessSearchInput; items: BusinessLookupItem[]; next: null }
 interface HistoryState { businessId: string; items: BusinessHistoryEntry[]; nextAfter: number | null }
 
@@ -80,7 +103,35 @@ type Leave = { kind: 'list' } | { kind: 'tab'; tab: DetailTabKey } | { kind: 'me
 const SEARCH_COLUMNS = ['사업자등록번호', '상호', '대표자', '사업체 구분', '등록 상태', '계약 상태', '가맹점 수', '최초 저장일', '수정일', '상세'] as const
 /** 사업자등록번호 조회 결과 열(D-ADMIN-UI-010 ⑦ 짧은 결과 모양 — 번호 조회 응답에 있는 값만). */
 const LOOKUP_COLUMNS = ['사업자등록번호', '상호', '등록 상태', '상세'] as const
-const NO_FILTERS: Filters = Object.freeze({ displayNamePrefix: '', businessType: '', registrationStatus: '', createdFrom: '', createdTo: '' })
+const NO_FILTERS: Filters = Object.freeze({
+  displayNamePrefix: '', businessType: '', registrationStatus: '', createdFrom: '', createdTo: '', updatedFrom: '', updatedTo: '', contractStatus: '', salesManager: '',
+  salesManagerName: '', sort: '',
+})
+/** 옛 메모리 값(새 칸 없음)도 빈 칸으로 채운다. */
+const filtersOf = (f: Filters): Required<Filters> => ({ ...(NO_FILTERS as Required<Filters>), ...f })
+/** BIZ-GUIDE-ALIGN-001 §4.1 정렬 선택 6가지(값 = `기준:방향`, '' = 기본 최초 저장일 최신순 — 본문 생략). 상호는 문자 코드 순이라 '가나다순'이라 부르지 않는다(제안 BR-BIZ-444). */
+export const BUSINESS_SORT_OPTIONS: readonly { value: string; label: string }[] = [
+  { value: '', label: '최초 저장일 최신순' },
+  { value: 'CREATED_AT:ASC', label: '최초 저장일 오래된순' },
+  { value: 'UPDATED_AT:DESC', label: '수정일 최신순' },
+  { value: 'UPDATED_AT:ASC', label: '수정일 오래된순' },
+  { value: 'DISPLAY_NAME:ASC', label: '상호 오름차순' },
+  { value: 'DISPLAY_NAME:DESC', label: '상호 내림차순' },
+]
+/** BIZ-GUIDE-ALIGN-001 §4.7 '계약 상태' 조건 = 목록 '계약 상태' 칸과 같은 이름(접수 상태는 '계약 진행 · …' 접두로 구분). */
+export const CONTRACT_STATUS_FILTER_OPTIONS: readonly { value: BusinessListContractStatus; label: string }[] = [
+  { value: 'NONE', label: '없음' },
+  { value: 'INTAKE_CONSULTING', label: intakeProgressLabel('CONSULTING') },
+  { value: 'INTAKE_DOCUMENT_RECEIVED', label: intakeProgressLabel('DOCUMENT_RECEIVED') },
+  { value: 'INTAKE_COMPLETED', label: intakeProgressLabel('COMPLETED') },
+  { value: 'INTAKE_REJECTED', label: intakeProgressLabel('REJECTED') },
+  ...(['NOT_YET_EFFECTIVE', 'ACTIVE', 'SUSPENDED', 'TERMINATED', 'EXPIRED'] as const).map((v) => ({
+    value: `CONTRACT_${v}` as BusinessListContractStatus, label: BUSINESS_CONTRACT_STATUS_LABELS[v] ?? v,
+  })),
+]
+export const LIST_RESTARTED = '목록 기준이 바뀌어 처음부터 다시 불러왔습니다.'
+export const RESELECT_SALES_MANAGER = '선택한 영업 담당자를 다시 골라 주세요.'
+const MINE = 'MINE'
 const EDIT_KEY = 'edit'
 /** B5 리뷰 MINOR-3: 저장하지 않은 입력이 새로 읽은 정보로 버려진 사업자(안내 한 줄 — 닫거나 다른 화면으로 가면 지운다). */
 const DISCARDED_KEY = 'detail.discarded'
@@ -106,9 +157,29 @@ export function openBusinessIn(memory: ScreenMemory, businessId: string, { keepL
   memory.remove('history')
   // B5 리뷰 MINOR-1: 같은 사업자를 다시 열어도 연결 가맹점은 다시 읽는다(이력과 같은 규칙).
   memory.remove('linked')
+  // BIZ-GUIDE-ALIGN-001 §5.4: 다른 사업자를 열면 다음 업무 안내는 사라진다(같은 사업자를 다시 열면 — 저장 뒤 다시 읽기 — 그대로).
+  if (memory.read(NEXT_STEPS_KEY) !== businessId) memory.remove(NEXT_STEPS_KEY)
   // ADMIN-BIZ-UI-FB-001 ⑤: 목록 밖(다른 화면 링크·상세 안 다른 사업자 링크)에서 연 상세는 되돌릴 목록 스크롤이 없다(목록 '상세'는 연 뒤 다시 적는다).
   // 리뷰 M-1: 상세 안에서 같은 사업자를 다시 열 때(저장 성공·다시 불러오기·결과 불명 포기 뒤 다시 읽기)는 목록 스크롤을 그대로 둔다([keepListScroll]).
   if (!keepListScroll) memory.remove('list.scrollY')
+}
+
+/** BIZ-GUIDE-ALIGN-001 §5.4(제안 BR-BIZ-454): 다음 업무 안내를 보일 사업자(App 메모리 — URL·저장소 없음). 상세를 떠나거나 다른 사업자를 열면 지운다. */
+const NEXT_STEPS_KEY = 'detail.nextSteps'
+export const NEXT_STEPS_NOTICE =
+  "등록을 완료했습니다. 다음 업무: ① 계약 접수 등록(아래 '계약 진행') → ② 계약 완료(계약서 수령) → ③ 가맹점 등록(유효한 사업자 계약이 있어야 합니다)."
+
+/**
+ * BIZ-GUIDE-ALIGN-001 §5.4: 이 화면 세션에서 REGISTERED 전이(REGISTERED 생성·등록 완료 — 재생 결과 포함)가 성공했다 — 그 사업자 상세를 열 때 상단에 다음 업무 안내를 한 번 보인다.
+ * [openBusinessIn] **뒤에** 부른다(열기가 다른 사업자의 안내를 지운다). 별도 완료 화면은 없다(P-9).
+ */
+export function markBusinessNextSteps(memory: ScreenMemory, businessId: string) {
+  memory.write(NEXT_STEPS_KEY, businessId)
+}
+
+/** 리뷰 NIT-4: App이 사업자 화면을 떠날 때(다른 탭) 다음 업무 안내를 지운다. */
+export function clearBusinessNextSteps(memory: ScreenMemory) {
+  memory.remove(NEXT_STEPS_KEY)
 }
 
 /**
@@ -136,6 +207,10 @@ export function BusinessesScreen({
   const [view, setView] = useRemembered<View>(memory, 'view', LIST)
   const [filters, setFilters] = useRemembered<Filters>(memory, 'filters', NO_FILTERS)
   const [list, setList] = useRemembered<ListState | null>(memory, 'list', null)
+  /** BIZ-GUIDE-ALIGN-001 §4.3: 영업 담당자 후보(목록 조건 전용 참조 — 처음 열 때 한 번, OPERATOR만). 화면 상태(메모리 아님 — 참조는 세션 대응표와 함께 만료된다). */
+  const [managers, setManagers] = useState<SalesManagerCandidate[] | null>(null)
+  /** '더 보기' 400 → 첫 쪽 다시 읽기 안내(§4.2 — 화면 상태만). */
+  const [listNotices, setListNotices] = useState<string[]>([])
   const [doc, setDoc] = useRemembered<BusinessDetail | null>(memory, 'detail.doc', null)
   const [tab, setTab] = useRemembered<DetailTabKey>(memory, 'detail.tab', 'info')
   const [linked, setLinked] = useRemembered<LinkedState | null>(memory, 'linked', null)
@@ -164,6 +239,7 @@ export function BusinessesScreen({
    * (`list.scrollY` — 숫자 하나, URL·history·저장소 없음 — D-ADMIN-UI-004 ③).
    */
   const [stale, setStale] = useRemembered<boolean>(memory, 'list.stale', false)
+  const [nextSteps, setNextSteps] = useRemembered<string | null>(memory, NEXT_STEPS_KEY, null)
   const restoreScroll = useRef<number | null>(null)
   const reloading = useRef(false)
   const reloadFailed = useRef(false)
@@ -174,20 +250,125 @@ export function BusinessesScreen({
     else target(messageOf(code, lookup))
   }
 
-  const runSearch = async (criteria: BusinessSearchInput, append: boolean) => {
+  /** 후보를 (다시) 받는다 — 목록 조건 전용 참조(LIST_FILTER). 실패하면 null(조건은 '전체'·'내 담당'만). */
+  /**
+   * BIZ-GUIDE-ALIGN-001 §4.2·§4.3(r2 ⑤): 후보를 새로 받으면 서버 대응표가 바뀌어 옛 참조는 풀리지 않는다 — 고른 사람의 **표시명과 정확히 같은 후보가 꼭 1명일 때만** 새 참조로 옮기고,
+   * 0명·2명 이상(동명이인 — 표시명만으로는 같은 사람인지 알 수 없다)이면 '전체'로 되돌린다([lost]). 참조가 아니면(전체·내 담당) 그대로.
+   */
+  const migrateRef = (ref: string | undefined, name: string | undefined, fresh: SalesManagerCandidate[]): { ref: string | undefined; lost: boolean } => {
+    if (ref === undefined || ref === '' || ref === MINE || fresh.some((m) => m.ref === ref)) return { ref, lost: false }
+    const same = fresh.filter((m) => m.displayName === name)
+    const only = same.length === 1 ? same[0] : undefined
+    return only ? { ref: only.ref, lost: false } : { ref: undefined, lost: true }
+  }
+  const withManager = (criteria: BusinessSearchInput, ref: string | undefined): BusinessSearchInput => {
+    const { salesManager: _dropped, ...rest } = criteria
+    return ref === undefined || ref === '' ? rest : { ...rest, salesManager: ref }
+  }
+
+  /**
+   * 후보를 (다시) 받는다 — 목록 조건 전용 참조(LIST_FILTER). 받으면 **조건 입력칸과 지금 목록 조건이 들고 있는 참조를 같은 규칙으로 옮긴다**(리뷰 2 — 화면을 다시 그린 뒤·탭을 옮겨 온 뒤에도
+   * 옛 참조로 400이 나지 않게). 잃은 참조가 있으면 [RESELECT_SALES_MANAGER] 안내. 실패하면 null(조건은 '전체'·'내 담당'만 — 참조는 그대로 둔다).
+   */
+  const loadManagers = async (): Promise<SalesManagerCandidate[] | null> => {
+    let fresh: SalesManagerCandidate[]
+    try {
+      fresh = (await api.listSalesManagers('LIST_FILTER')).items
+    } catch {
+      setManagers([])
+      // 리뷰 MINOR-5(fail-safe): 후보를 받지 못하면 입력칸의 참조는 보이지 않는 채 보내지면 안 된다 — '전체'로 되돌리고 재선택 안내(지금 목록 조건은 다음 검색까지 그대로).
+      const f = filtersOf((memory.read('filters') as Filters | undefined) ?? NO_FILTERS)
+      if (f.salesManager !== '' && f.salesManager !== MINE) {
+        setFilters({ ...f, salesManager: '', salesManagerName: '' })
+        setListNotices([RESELECT_SALES_MANAGER])
+      }
+      return null
+    }
+    setManagers(fresh)
+    let lost = false
+    const f = filtersOf((memory.read('filters') as Filters | undefined) ?? NO_FILTERS)
+    const movedFilter = migrateRef(f.salesManager, f.salesManagerName, fresh)
+    if ((movedFilter.ref ?? '') !== f.salesManager) {
+      lost ||= movedFilter.lost
+      setFilters({ ...f, salesManager: movedFilter.ref ?? '', salesManagerName: movedFilter.ref ? f.salesManagerName : '' })
+    }
+    const current = memory.read('list') as ListState | null | undefined
+    if (current?.source === 'search') {
+      const movedList = migrateRef(current.criteria.salesManager, current.managerName, fresh)
+      if (movedList.ref !== current.criteria.salesManager) {
+        lost ||= movedList.lost
+        setList({ ...current, criteria: withManager(current.criteria, movedList.ref), managerName: movedList.ref ? current.managerName : undefined })
+      }
+    }
+    if (lost) setListNotices([RESELECT_SALES_MANAGER])
+    return fresh
+  }
+  const managersRequested = useRef(false)
+  const openManagers = () => {
+    if (!canEdit || managers !== null || managersRequested.current) return
+    managersRequested.current = true
+    void loadManagers()
+  }
+
+  /** 지금 조건 입력칸의 영업 담당자 표시명(참조를 골랐을 때만). */
+  const managerNameOf = (input: Filters): string | undefined => {
+    const f = filtersOf(input)
+    return f.salesManager !== '' && f.salesManager !== MINE ? f.salesManagerName : undefined
+  }
+
+  /**
+   * 400 뒤 참조 다시 고르기: 후보를 다시 받아([loadManagers] — 입력칸·목록 조건도 옮긴다) [criteria]의 참조를 [name]으로 옮긴다. 참조를 고르지 않았으면 후보를 다시 받지 않는다.
+   */
+  const reselectManager = async (criteria: BusinessSearchInput, name: string | undefined): Promise<{ criteria: BusinessSearchInput; name: string | undefined; notice: string | null }> => {
+    if (criteria.salesManager === undefined || criteria.salesManager === MINE) return { criteria, name, notice: null }
+    const fresh = (await loadManagers()) ?? []
+    const moved = migrateRef(criteria.salesManager, name, fresh)
+    return { criteria: withManager(criteria, moved.ref), name: moved.ref ? name : undefined, notice: moved.lost ? RESELECT_SALES_MANAGER : null }
+  }
+
+  const runSearch = async (criteria: BusinessSearchInput, append: boolean, managerName?: string) => {
     setBusy(true)
     setError(null)
+    setListNotices([])
+    const prev = append && list?.source === 'search' ? list : null
+    const name = prev ? prev.managerName : managerName
     try {
       const page = await api.searchBusinesses(append && list?.next ? { ...criteria, after: list.next } : criteria)
-      const prev = append && list?.source === 'search' ? list : null
-      setList({ source: 'search', criteria, items: prev ? [...prev.items, ...page.items] : page.items, next: page.next, pages: prev ? (prev.pages ?? 1) + 1 : 1 })
+      setList({
+        source: 'search', criteria, items: prev ? [...prev.items, ...page.items] : page.items, next: page.next, pages: prev ? (prev.pages ?? 1) + 1 : 1, managerName: name,
+      })
       // B1 재리뷰 NIT-a: 첫 쪽부터 새로 읽은 검색이 지금 목록이다 — 저장 뒤 다시 읽기 실패로 남은 낡은 표시를 지운다(다음 실패에 엉뚱한 '다시 읽기'·다음 방문의 불필요한 다시 읽기 없음).
       // '더 보기'(append)는 낡은 목록에 이어 붙이므로 표시를 그대로 둔다.
       if (!append) setStale(false)
     } catch (e) {
+      if (codeOf(e) === 'INVALID_INPUT' && append) {
+        // BIZ-GUIDE-ALIGN-001 §4.2(r1 MINOR-4 — Coordinator 결정): 옛·변조·만료 커서나 만료된 영업 담당자 참조 → 같은 조건·정렬로 첫 쪽을 **한 번** 다시 읽는다(감사 1행 더).
+        await restartFirstPage(criteria, name)
+        return
+      }
+      if (codeOf(e) === 'INVALID_INPUT' && !append && criteria.salesManager !== undefined && criteria.salesManager !== MINE) {
+        // 첫 검색 400 + 고른 영업 담당자: 후보를 다시 받게 한다(같은 안내 — §4.3). 자동으로 다시 검색하지 않는다.
+        fail(e)
+        await reselectManager(criteria, name)
+        setListNotices([RESELECT_SALES_MANAGER])
+        return
+      }
       fail(e)
     } finally {
       setBusy(false)
+    }
+  }
+
+  /** '더 보기'·저장 뒤 다시 읽기의 400 뒤 첫 쪽 다시 읽기(1회 — 이것도 400이면 기존 오류 문구, 되풀이 없음). */
+  const restartFirstPage = async (criteria: BusinessSearchInput, managerName: string | undefined) => {
+    const { criteria: next, name, notice } = await reselectManager(criteria, managerName)
+    try {
+      const page = await api.searchBusinesses(next)
+      setList({ source: 'search', criteria: next, items: page.items, next: page.next, pages: 1, managerName: name })
+      setStale(false)
+      setListNotices(notice ? [LIST_RESTARTED, notice] : [LIST_RESTARTED])
+    } catch (e) {
+      fail(e)
     }
   }
 
@@ -202,7 +383,7 @@ export function BusinessesScreen({
    * 감사 단위(ADMIN-BIZ-UI-FB-001 B3 — D-GOV-028 ① 목록 조회 감사, 명세 §3.6): 쪽마다 API 1회 = 목록 조회 감사 1행(다시 읽기 N쪽 = N행, 화면이 보내는 표시는 서버가 믿지 않으므로 보내지 않는다).
    * 상세에서 돌아와 메모리 목록을 다시 그리는 것은 서버 호출이 없어 감사도 없다.
    */
-  const reloadList = async (criteria: BusinessSearchInput, pages: number) => {
+  const reloadList = async (criteria: BusinessSearchInput, pages: number, managerName?: string) => {
     reloading.current = true
     setBusy(true)
     setError(null)
@@ -219,9 +400,15 @@ export function BusinessesScreen({
       } while (next !== null && read < pages)
       reloading.current = false
       setStale(false)
-      setList({ source: 'search', criteria, items, next, pages: read })
+      setList({ source: 'search', criteria, items, next, pages: read, managerName })
     } catch (e) {
       reloading.current = false
+      if (codeOf(e) === 'INVALID_INPUT') {
+        // BIZ-GUIDE-ALIGN-001 §4.2(리뷰 1): 다시 읽기의 400도 '더 보기'와 같다 — 참조 다시 고르기 → 첫 쪽 1회 + 안내(이것도 실패하면 오류 문구·낡은 목록 표시 그대로).
+        reloadFailed.current = true
+        await restartFirstPage(criteria, managerName)
+        return
+      }
       reloadFailed.current = true
       fail(e)
     } finally {
@@ -230,7 +417,7 @@ export function BusinessesScreen({
     }
   }
   const reloadCurrent = () => {
-    if (list?.source === 'search') void reloadList(list.criteria, list.pages ?? 1)
+    if (list?.source === 'search') void reloadList(list.criteria, list.pages ?? 1, list.managerName)
   }
   // 리뷰 N-4: busy가 풀린 뒤에도 다시 본다(deps에 busy). 실패한 방문에서는 자동으로 되풀이하지 않는다(reloadFailed — 목록을 떠나면 풀린다).
   useEffect(() => {
@@ -256,13 +443,24 @@ export function BusinessesScreen({
     }
   }, [view, doc])
 
-  const criteriaOf = (f: Filters): BusinessSearchInput => {
+  const criteriaOf = (input: Filters): BusinessSearchInput => {
+    const f = filtersOf(input)
     const criteria: BusinessSearchInput = {}
     if (f.displayNamePrefix !== '') criteria.displayNamePrefix = f.displayNamePrefix
     if (f.businessType !== '') criteria.businessType = f.businessType as BusinessSearchInput['businessType']
     if (f.registrationStatus !== '') criteria.registrationStatus = f.registrationStatus as BusinessSearchInput['registrationStatus']
     if (f.createdFrom !== '') criteria.createdFrom = f.createdFrom
     if (f.createdTo !== '') criteria.createdTo = f.createdTo
+    // BIZ-GUIDE-ALIGN-001 S2: 빈 조건은 키 생략(BIZ-3 리뷰 1), 기본 정렬은 생략.
+    if (f.updatedFrom !== '') criteria.updatedFrom = f.updatedFrom
+    if (f.updatedTo !== '') criteria.updatedTo = f.updatedTo
+    if (f.contractStatus !== '') criteria.contractStatus = f.contractStatus as BusinessListContractStatus
+    if (f.salesManager !== '') criteria.salesManager = f.salesManager
+    if (f.sort !== '') {
+      const [sort, direction] = f.sort.split(':')
+      criteria.sort = sort as BusinessListSort
+      criteria.direction = direction as BusinessListSortDirection
+    }
     return criteria
   }
 
@@ -271,7 +469,7 @@ export function BusinessesScreen({
     if (busy) return
     setCleared(false)
     if (number === '') {
-      await runSearch(criteriaOf(filters), false)
+      await runSearch(criteriaOf(filters), false, managerNameOf(filters))
       return
     }
     if (!isRegistrationNumber(number)) {
@@ -433,6 +631,7 @@ export function BusinessesScreen({
         return
       }
       setDiscarded(null)
+      setNextSteps(null)
       // 이동하면 저장하지 않은 편집은 버린다(결과 확인이 필요한 편집은 버리지 않는다 — 같은 submissionId 재전송 유지).
       if (unresolvedEditOf(memory) === null) clearEdit(memory)
       if (to.kind === 'list') {
@@ -492,6 +691,20 @@ export function BusinessesScreen({
               )}
               {/* MERCHANT-IA-001 B2(D-ADMIN-UI-010 ②): "진위확인 미검증" 배지는 늘 같은 값이라 뺐다. 오해(등록 완료 = 검증됨)는 바로 아래 안내 문구가 막는다 — 그 문구는 지우지 않는다. */}
             </div>
+            {nextSteps === current.business.businessId && (
+              // BIZ-GUIDE-ALIGN-001 §5.4(제안 BR-BIZ-454): 등록 완료 직후 한 번 — 머리 바로 아래, '닫기'로 닫는다(App 메모리만). 등록 완료가 진위확인·계약 승인이 아니라는 문구는 바로 아래 그대로.
+              <div role="status" aria-label="다음 업무 안내" className="flex flex-col gap-2 rounded-md border px-3 py-2 text-sm">
+                <span>{NEXT_STEPS_NOTICE}</span>
+                <span className="flex flex-wrap gap-2">
+                  <Button type="button" variant="outline" size="sm"
+                    onClick={() => document.querySelector<HTMLElement>('section[aria-label="계약 진행"]')?.scrollIntoView?.({ block: 'start' })}>
+                    계약 진행으로 이동
+                  </Button>
+                  <Button type="button" variant="ghost" size="sm" onClick={() => setNextSteps(null)}>닫기</Button>
+                </span>
+                {canEdit && <span className="text-xs text-muted-foreground">가맹점 등록은 유효한 사업자 계약이 생긴 뒤 위의 &apos;이 사업자로 가맹점 등록&apos;으로 시작합니다(자격은 가맹점 등록에서 확인합니다).</span>}
+              </div>
+            )}
             <p className="text-xs text-muted-foreground">등록 완료는 내부 기본정보 등록 완료를 뜻하며 진위확인·AML/KYB·계약 승인이 아닙니다.</p>
             {/* B5(명세 §4.2): 등록일·수정일은 머리 아래 메타 한 줄. */}
             <p className="flex flex-wrap items-center gap-1 text-xs text-muted-foreground">
@@ -597,10 +810,12 @@ export function BusinessesScreen({
                       memoryKey={EDIT_KEY}
                       newSubmissionId={newSubmissionId}
                       onSessionEnded={onSessionEnded}
-                      onSaved={(businessId) => {
+                      onSaved={(businessId, registered) => {
                         clearEdit(memory)
                         setStale(true)
                         openDetail(businessId, businessId === current.business.businessId)
+                        // BIZ-GUIDE-ALIGN-001 §5.4: 임시저장 사업자의 등록 완료가 성공하면 다음 업무 안내(일반 수정·임시저장·승인 요청은 없음).
+                        if (registered) setNextSteps(businessId)
                       }}
                       onOpenBusiness={openDetail}
                       onReload={() => {
@@ -687,13 +902,26 @@ export function BusinessesScreen({
     memory.write('list.scrollY', y)
     focusTitle.current = true
   }
-  const set = (patch: Partial<Filters>) => setFilters({ ...filters, ...patch })
+  const set = (patch: Partial<Filters>) => setFilters({ ...filtersOf(filters), ...patch })
+  const current = filtersOf(filters)
+  /** 정렬을 바꾸면 새 검색(첫 쪽 — §4.1). 번호 조회 입력 중에는 막혀 있다. */
+  const changeSort = (sort: string) => {
+    const next = { ...current, sort }
+    setFilters(next)
+    setCleared(false)
+    void runSearch(criteriaOf(next), false, managerNameOf(next))
+  }
+  const chooseManager = (value: string) => {
+    const name = value === '' || value === MINE ? '' : (managers ?? []).find((m) => m.ref === value)?.displayName ?? ''
+    set({ salesManager: value, salesManagerName: name })
+  }
   /** B6 '초기화': 입력·오류·결과를 비우는 화면 동작만(서버 호출 없음 — 자동 첫 쪽 읽기도 막는다). 검색 중에는 버튼이 막혀 있다. */
   const resetSearch = () => {
     setFilters(NO_FILTERS)
     setNumber('')
     setNumberError(false)
     setError(null)
+    setListNotices([])
     setCleared(true)
     setList(null)
   }
@@ -744,14 +972,53 @@ export function BusinessesScreen({
             </>
           )}
         </FilterField>
+        {/* BIZ-GUIDE-ALIGN-001 §4.7(D-GOV-030 ⑫): 수정일 기간·계약 상태·영업 담당자 — 번호 조회 입력 중에는 비활성(기존 규칙). 대표자명 조건은 없다(P-8). */}
+        <FilterField label="수정일" group width="sm">
+          {() => (
+            <>
+              <input type="date" aria-label="수정일 시작" value={current.updatedFrom} disabled={byNumber} onChange={(e) => set({ updatedFrom: e.target.value })} />
+              <span className="rangesep" aria-hidden="true">~</span>
+              <input type="date" aria-label="수정일 끝" value={current.updatedTo} disabled={byNumber} onChange={(e) => set({ updatedTo: e.target.value })} />
+            </>
+          )}
+        </FilterField>
+        <FilterField label="계약 상태" width="sm">
+          {(id) => (
+            <select id={id} value={current.contractStatus} disabled={byNumber} onChange={(e) => set({ contractStatus: e.target.value })}>
+              <option value="">전체</option>
+              {CONTRACT_STATUS_FILTER_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+            </select>
+          )}
+        </FilterField>
+        <FilterField label="영업 담당자" width="sm">
+          {(id) => (
+            <select id={id} value={current.salesManager} disabled={byNumber} onFocus={openManagers} onMouseDown={openManagers} onChange={(e) => chooseManager(e.target.value)}>
+              <option value="">전체</option>
+              <option value={MINE}>내 담당</option>
+              {/* 후보를 받기 전(화면을 다시 그린 뒤 등)에만 고른 이름을 보인다 — 받으면 참조를 옮기므로 같은 이름이 두 번 나오지 않는다. 계정 키는 화면에 없다. */}
+              {managers === null && current.salesManager !== '' && current.salesManager !== MINE && (
+                <option value={current.salesManager}>{current.salesManagerName || '선택한 담당자'}</option>
+              )}
+              {(managers ?? []).map((m) => <option key={m.ref} value={m.ref}>{m.displayName}</option>)}
+            </select>
+          )}
+        </FilterField>
+        <FilterField label="정렬" width="sm">
+          {(id) => (
+            <select id={id} value={current.sort} disabled={byNumber || busy} onChange={(e) => changeSort(e.target.value)}>
+              {BUSINESS_SORT_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+            </select>
+          )}
+        </FilterField>
       </FilterPanel>
       <p id={numberNoteId} className="text-xs text-muted-foreground">사업자등록번호 조회는 매번 감사 기록에 남습니다. 번호로 찾으면 다른 조건은 쓰지 않습니다.</p>
       {cleared && list === null && !error && <p className="text-sm text-muted-foreground">검색 조건을 넣고 '검색'을 누르세요.</p>}
+      {listNotices.length > 0 && <StatusNotice>{listNotices.join(' ')}</StatusNotice>}
       {error && (
         <div className="flex flex-col gap-2">
           <ErrorNotice>{error}</ErrorNotice>
           {list === null && (
-            <div><Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => runSearch(criteriaOf(filters), false)}>다시 시도</Button></div>
+            <div><Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => runSearch(criteriaOf(filters), false, managerNameOf(filters))}>다시 시도</Button></div>
           )}
           {/* 리뷰 m-2: 저장·등록 뒤 다시 읽기가 실패하면 낡은 목록이 그대로 보인다 — 같은 조건·쪽 수로 다시 읽는다. */}
           {list !== null && stale && list.source === 'search' && (

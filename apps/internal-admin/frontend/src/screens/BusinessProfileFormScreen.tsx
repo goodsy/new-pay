@@ -1,4 +1,4 @@
-import { useId, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import type {
   AdminApi, BusinessChangeInput, BusinessCommandOutcome, BusinessCreateInput, BusinessCriticalChangeInput, BusinessDetail, BusinessLookupItem, PendingCriticalChange,
 } from '../api/adminApi'
@@ -23,7 +23,7 @@ import {
   formatPhone, formOf, importantChange, internalManagerText, MAX_CONTACTS, REGISTRATION_STATUS_LABELS, REPRESENTATIVE_TYPE_LABELS, reasonError, subjectCorrectionChange, validateForm, withInputRows, type AddressForm,
   type BusinessForm,
 } from '../lib/businessProfile'
-import { defaultSubmissionId } from '../lib/registration'
+import { defaultSubmissionId, type BusinessRef, type HandoffState } from '../lib/registration'
 import { displayRegistrationNumber, isNewRegistrationNumber, newRegistrationNumberMessage } from '../lib/registrationNumber'
 import { createScreenMemory, useRemembered, type ScreenMemory } from '../lib/screenMemory'
 import { sendUnknownLocked } from '../lib/useUnknownLockedSubmission'
@@ -58,10 +58,20 @@ export type BusinessFormMode = { kind: 'create' } | { kind: 'edit'; detail: Busi
 interface Props {
   api: AdminApi
   mode: BusinessFormMode
-  /** 성공 → 그 사업자 상세 열기(다시 읽기 — C-18). */
-  onSaved: (businessId: string) => void
+  /**
+   * 성공 → 그 사업자 상세 열기(다시 읽기 — C-18). BIZ-GUIDE-ALIGN-001 §5.4: [registered] = 이번 성공이 **REGISTERED 전이**(REGISTERED 생성·등록 완료 — 재생 결과 포함)였는가
+   * (호출자가 상세 상단 다음 업무 안내를 한 번 보인다). 임시저장·일반 수정은 false.
+   */
+  onSaved: (businessId: string, registered?: boolean) => void
   /** 중복 안내의 "기존 사업자 상세 보기"(D-BIZ-003 — 메모리 라우팅, URL 없음). */
   onOpenBusiness: (businessId: string) => void
+  /**
+   * BIZ-GUIDE-ALIGN-001 §5.3(제안 BR-BIZ-451): 중복 안내의 '이 사업자로 가맹점 등록' — 상세의 같은 버튼과 같은 이관 경로(App `continueToMerchantRegistration` — 내부 키는 가맹점 등록 메모리로만).
+   * 호출자가 이 역할(OPERATOR)에게 줄 때만 버튼이 보인다(기존 사업자가 REGISTERED일 때만 — DRAFT는 안내 한 줄). 자격(BR-BIZ-320)은 화면이 판정하지 않는다.
+   */
+  onContinue?: (business: BusinessRef) => void
+  /** 위 이관 전 가맹점 등록 상태(진행 중이면 확인, 결과 불명 잠금이면 안내만 — 상세와 같은 규칙). */
+  handoffState?: () => HandoffState
   /** 수정 모드 취소(상세로). */
   onCancel?: () => void
   /** version 충돌 뒤 "다시 불러오기"(상세 재조회). */
@@ -148,11 +158,14 @@ const EVIDENCE_HINT = '증빙을 찾을 수 있는 참조(예: BIZ-DOC/2026-0001
 
 const MAX_REPRESENTATIVES = 5
 
+const CORPORATE_NUMBER_CLEARED = '개인사업자로 바꾸어 입력한 법인등록번호를 지웠습니다.'
+const STORED_CORPORATE_NUMBER_NOTICE = '저장하면 기존 법인등록번호가 삭제됩니다. 사업체 구분 변경은 중요정보 변경입니다.'
+
 const DRAFT_HINT = '사업자등록번호는 저장 후 변경할 수 없습니다. 저장 전에 번호를 확인하세요.'
 
 export function BusinessProfileFormScreen({
   api, mode, onSaved, onOpenBusiness, onCancel, onReload, onAbandon, onSessionEnded, newSubmissionId = defaultSubmissionId, memory: injected, memoryKey = 'form', workspace = false, onBack,
-  layout = 'sections', onRequested, pendingChange: pendingOverride,
+  layout = 'sections', onRequested, pendingChange: pendingOverride, onContinue, handoffState = () => 'empty',
 }: Props) {
   const [own] = useState(createScreenMemory)
   const memory = injected ?? own
@@ -186,6 +199,16 @@ export function BusinessProfileFormScreen({
   const dupGeneration = useRef(0)
   const [numberFormatError, setNumberFormatError] = useState(false)
   const [confirmAbandon, setConfirmAbandon] = useState(false)
+  /** BIZ-GUIDE-ALIGN-001 §5.2: 법인 → 개인 전환 안내(다음 구분 변경·저장 성공·폼 초기화 때 사라진다 — 화면 상태만). */
+  const [typeNotice, setTypeNotice] = useState<string | null>(null)
+  /** §5.3: 중복 안내에서 이관하려는데 진행 중 가맹점 등록이 있으면 확인, 결과 불명 잠금이면 안내(상세와 같은 규칙). */
+  const [handoff, setHandoff] = useState<{ state: 'locked' | 'confirm'; business: BusinessRef } | null>(null)
+  /**
+   * §5.1(제안 BR-BIZ-452): 오류 세대 — 제출(화면 검사 실패·서버 400 fieldErrors)마다만 증가한다. 칸을 고쳐 오류가 지워질 때는 바뀌지 않아 이동하지 않는다.
+   */
+  const [errorGeneration, setErrorGeneration] = useState(0)
+  const formRef = useRef<HTMLFormElement>(null)
+  const summaryRef = useRef<HTMLDivElement>(null)
   const primaryGroup = useId()
   const typeErrorId = useId()
 
@@ -238,6 +261,48 @@ export function BusinessProfileFormScreen({
     if (Object.keys(errors).length > 0) dropErrors(errorsAfterEdit(errors, form, next))
   }
 
+  /**
+   * BIZ-GUIDE-ALIGN-001 §5.1(D-GOV-030 ⑬ — 제안 BR-BIZ-452): 오류 map을 반영한 **다음 렌더 뒤** 폼 안에서 화면 순서상 첫 `[aria-invalid="true"]` 입력(목록 묶음 오류는 그 묶음의 첫 입력)으로
+   * `scrollIntoView({ block: 'center' })` + 초점. 서버 path 사전순이 아니라 DOM 순서다. 칸이 없거나 숨은 오류뿐이면 요약 오류로 초점(제출 1회당 1번).
+   */
+  useEffect(() => {
+    if (errorGeneration === 0) return
+    const first = formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"], [data-invalid-group="true"]')
+    const field = first && (first.matches('input, select, textarea, button') ? first : first.querySelector<HTMLElement>('input:not([disabled]), select:not([disabled]), textarea:not([disabled])'))
+    const target = field ?? summaryRef.current
+    if (!target) return
+    target.scrollIntoView?.({ block: 'center' })
+    target.focus()
+  }, [errorGeneration])
+
+  /**
+   * §5.2(제안 BR-BIZ-453): 법인 → 개인이면 법인등록번호 칸을 비우고(칸 오류도 지움) 안내한다 — 다시 법인으로 바꿔도 되살리지 않는다. 수정 모드에서 저장된 법인번호가 있었으면 삭제 안내
+   * (사업체 구분 변경은 중요정보 변경 — 승인 경로 판정은 기존 규칙 그대로). 본문은 개인이면 이미 null로 보낸다(서버 규칙 불변).
+   */
+  const changeType = (type: BusinessForm['businessType']) => {
+    if (form.businessType === 'CORPORATION' && type === 'INDIVIDUAL') {
+      const { 'registration.corporateRegistrationNumber': _dropped, ...kept } = errors
+      if (Object.keys(kept).length !== Object.keys(errors).length) dropErrors(kept)
+      setForm({ ...form, businessType: type, corporateRegistrationNumber: '' })
+      // 리뷰 NIT-3: 지운 값이 없으면(빈 칸) '지웠습니다' 안내는 없다 — 저장된 법인번호 삭제 안내는 칸 값과 관계없이 보인다.
+      setTypeNotice(before?.registration.corporateRegistrationNumber != null ? STORED_CORPORATE_NUMBER_NOTICE : form.corporateRegistrationNumber !== '' ? CORPORATE_NUMBER_CLEARED : null)
+      return
+    }
+    setTypeNotice(null)
+    update({ businessType: type })
+  }
+
+  /** §5.3: 중복 안내의 이관(상세 '이 사업자로 가맹점 등록'과 같은 순서 — 결과 불명 잠금 → 안내만, 진행 중 → 확인, 아니면 바로). */
+  const continueWith = (business: BusinessRef) => {
+    const state = handoffState()
+    if (state === 'locked') setHandoff({ state: 'locked', business })
+    else if (state === 'inProgress') setHandoff({ state: 'confirm', business })
+    else {
+      setHandoff(null)
+      onContinue?.(business)
+    }
+  }
+
   const clearAll = () => {
     for (const name of ['form', 'reason', 'reasonForced', 'evidence', 'requested', 'retryConflict', 'errors', 'salesManagerRef', 'cmd.status', 'cmd.pending']) memory.remove(key(name))
     setNumber('')
@@ -247,6 +312,8 @@ export function BusinessProfileFormScreen({
     setConfirmed(null)
     dupGeneration.current += 1
     setDupBusy(false)
+    setTypeNotice(null)
+    setHandoff(null)
   }
 
   const call = (kind: CommandKind, payload: CommandPayload): Promise<BusinessCommandOutcome | { approvalId: string }> => {
@@ -271,7 +338,8 @@ export function BusinessProfileFormScreen({
       const outcome = result.outcome as BusinessCommandOutcome
       if (outcome.outcome === 'SUCCEEDED' && outcome.reference) {
         clearAll()
-        onSaved(outcome.reference)
+        // BIZ-GUIDE-ALIGN-001 §5.4: REGISTERED 전이(REGISTERED 생성·등록 완료 — 재생 결과 포함)만 다음 업무 안내 대상.
+        onSaved(outcome.reference, next.kind === 'createRegistered' || next.kind === 'complete')
         return
       }
       if (outcome.rejection === 'BUSINESS_CHANGE_REASON_REQUIRED') {
@@ -300,6 +368,7 @@ export function BusinessProfileFormScreen({
           setPickerGeneration((g) => g + 1)
         }
         setErrors(map)
+        setErrorGeneration((g) => g + 1)
       }
     }
   }
@@ -328,6 +397,7 @@ export function BusinessProfileFormScreen({
     setErrors(map)
     if (Object.keys(map).length > 0) {
       setStatus({ kind: 'invalid' })
+      setErrorGeneration((g) => g + 1)
       return
     }
     const content = contentOf(sentForm)
@@ -467,6 +537,45 @@ export function BusinessProfileFormScreen({
     )
   }
 
+  /** §5.3(제안 BR-BIZ-450): 기존 사업자의 가맹점 수(종료 포함 — 목록과 같은 기준). 응답에 없으면 그리지 않는다. */
+  const merchantCountText = (item: BusinessLookupItem) => (item.merchantCount === undefined ? '' : ` · 가맹점 ${item.merchantCount}개`)
+  /**
+   * §5.3(제안 BR-BIZ-451): '이 사업자로 가맹점 등록' — REGISTERED + 이관 경로가 있을 때(OPERATOR)만. DRAFT면 버튼 대신 안내 한 줄. 이 폼에 결과 불명 잠금이 있으면 막는다
+   * (다른 화면으로 넘어가 잠금 안내를 놓치지 않게). 내부 키는 가맹점 등록 메모리로만 간다(DOM에 없음).
+   */
+  const existingHandoff = (item: BusinessLookupItem) => {
+    if (!onContinue) return null
+    if (item.registrationStatus === 'DRAFT') return <span className="text-xs text-muted-foreground">임시저장 사업자에는 새 가맹점을 등록할 수 없습니다</span>
+    if (item.registrationStatus !== 'REGISTERED') return null
+    return (
+      <ActionButton workspace={workspace} type="button" size="sm" disabled={locked}
+        onClick={() => continueWith({ businessId: item.businessId, name: item.businessName, registrationNumber: item.registrationNumber })}>
+        이 사업자로 가맹점 등록
+      </ActionButton>
+    )
+  }
+  const handoffNotes = handoff && (
+    handoff.state === 'locked'
+      ? <WarningNote>가맹점 등록에 결과 확인이 필요한 단계가 있습니다 — 가맹점 등록에서 '같은 내용 다시 보내기'로 먼저 확인하세요.</WarningNote>
+      : (
+        <div role="group" aria-label="가맹점 등록 새로 시작 확인" className="flex flex-col gap-2">
+          <WarningNote>진행 중인 가맹점 등록이 있습니다. 그 내용을 지우고 이 사업자로 새로 시작할까요? (이미 저장된 가맹점·계약은 지워지지 않습니다)</WarningNote>
+          <span className="flex justify-end gap-2">
+            <ActionButton workspace={workspace} type="button" variant="outline" size="sm" onClick={() => setHandoff(null)}>취소</ActionButton>
+            <ActionButton workspace={workspace} type="button" size="sm"
+              onClick={() => {
+                const business = handoff.business
+                setHandoff(null)
+                if (handoffState() === 'locked') setHandoff({ state: 'locked', business })
+                else onContinue?.(business)
+              }}>
+              새로 시작
+            </ActionButton>
+          </span>
+        </div>
+      )
+  )
+
   // B5b 번호 확인 결과(두 모양 공통): 이미 있으면 "이미 등록한 사업자입니다" + 상호·번호(원문 하이픈 — D-BIZ-003·D-PII-001)·등록 상태 + '정보 보기'(내부 키는 그리지 않는다).
   // 없으면 결과 상자 없이 바로 2단계(입력 폼)로 간다. 조회 오류는 기존 문구(429 = 번호 공유 버킷 문구).
   const dupResult = (
@@ -474,8 +583,12 @@ export function BusinessProfileFormScreen({
       {dupCheck?.kind === 'taken' && (
         <div role="status" aria-label="등록 여부 확인 결과" className="flex flex-col gap-2 rounded-md border border-destructive/40 px-3 py-2 text-sm">
           <span className="font-medium">이미 등록한 사업자입니다.</span>
-          <span>{`${existingText(dupCheck.item)} (${REGISTRATION_STATUS_LABELS[dupCheck.item.registrationStatus] ?? dupCheck.item.registrationStatus})`}</span>
-          <span><ActionButton workspace={workspace} type="button" variant="outline" size="sm" onClick={() => onOpenBusiness(dupCheck.item.businessId)}>정보 보기</ActionButton></span>
+          <span>{`${existingText(dupCheck.item)} (${REGISTRATION_STATUS_LABELS[dupCheck.item.registrationStatus] ?? dupCheck.item.registrationStatus})${merchantCountText(dupCheck.item)}`}</span>
+          <span className="flex flex-wrap items-center gap-2">
+            <ActionButton workspace={workspace} type="button" variant="outline" size="sm" onClick={() => onOpenBusiness(dupCheck.item.businessId)}>정보 보기</ActionButton>
+            {existingHandoff(dupCheck.item)}
+          </span>
+          {handoffNotes}
         </div>
       )}
       {dupCheck?.kind === 'error' && <WarningNote>{dupCheck.message}</WarningNote>}
@@ -519,17 +632,18 @@ export function BusinessProfileFormScreen({
 
   // MERCHANT-IA-001 B5(D-ADMIN-UI-011 ②): 입력 칸 묶음을 한 번만 정의하고 두 배치(등록 6섹션 / 사업자 상세 회사·대표자·담당자 2열)가 같이 쓴다 — 칸·이름·검사·aria 그대로.
   const typeRow = (
-            <div role="radiogroup" aria-label="사업체 구분" aria-required="true" aria-describedby={err('businessType') ? typeErrorId : undefined} className="fieldrow border-b py-2 text-sm last:border-b-0">
+            <div role="radiogroup" aria-label="사업체 구분" aria-required="true" aria-invalid={!!err('businessType') || undefined} aria-describedby={err('businessType') ? typeErrorId : undefined} className="fieldrow border-b py-2 text-sm last:border-b-0">
               <span aria-hidden="true" data-required="always" className="text-xs text-muted-foreground">사업체 구분</span>
               <span className="flex flex-wrap gap-4">
                 {(['INDIVIDUAL', 'CORPORATION'] as const).map((type) => (
                   <label key={type} className="flex items-center gap-1.5">
-                    <input type="radio" name={`${primaryGroup}-type`} value={type} checked={form.businessType === type} disabled={typeLocked} onChange={() => update({ businessType: type })} />
+                    <input type="radio" name={`${primaryGroup}-type`} value={type} checked={form.businessType === type} disabled={typeLocked} onChange={() => changeType(type)} />
                     {type === 'INDIVIDUAL' ? '개인' : '법인'}
                   </label>
                 ))}
               </span>
               {err('businessType') && <p id={typeErrorId} className="fieldnote text-xs text-destructive">{err('businessType')}</p>}
+              {typeNotice && <p role="status" className="fieldnote text-xs text-muted-foreground">{typeNotice}</p>}
             </div>
   )
   // BIZ-CRIT-APPROVAL-001 §3.6: 이력 있는 사업자(BLOCKED)는 기존 구분·법인등록번호를 바꿀 수 없다 — 잠금 + 안내(첫 입력은 열림).
@@ -697,7 +811,7 @@ export function BusinessProfileFormScreen({
   )
 
   const formNode = (
-      <form noValidate onSubmit={(e) => e.preventDefault()} className={workspace ? undefined : 'flex flex-col gap-4'}>
+      <form ref={formRef} noValidate onSubmit={(e) => e.preventDefault()} className={workspace ? undefined : 'flex flex-col gap-4'}>
         {/* WS8: 시안 구성에서는 섹션(section > .cardtop + .cardbody)이 위아래 여백을 가지므로 fieldset 간격을 두지 않는다. */}
         <fieldset disabled={locked} className={workspace ? 'm-0 min-w-0 border-0 p-0' : 'm-0 flex min-w-0 flex-col gap-4 border-0 p-0'}>
           {/* 사용자 지시(2026-11-19): 섹션 카드는 사업자 조회 상세(DetailInfo)처럼 lg에서 2열 grid — workspace면 카드 좌우 23px(.cardbody). 수정 폼(B5)도 같은 grid. */}
@@ -774,7 +888,7 @@ export function BusinessProfileFormScreen({
 
   // B5 'detail' 배치: 회사(2열) / 대표자 / 담당자 + 하단 저장 줄. 바뀐 칸이 없으면 저장·임시저장 비활성(등록 완료는 그대로 — 바뀐 칸 없이도 등록을 끝낼 수 있다).
   const detailFormNode = detail && (
-    <form noValidate onSubmit={(e) => e.preventDefault()} className="flex flex-col gap-4">
+    <form ref={formRef} noValidate onSubmit={(e) => e.preventDefault()} className="flex flex-col gap-4">
       <fieldset disabled={locked} className="m-0 flex min-w-0 flex-col gap-4 border-0 p-0">
         {/* B5 리뷰 NIT-2: 회사 섹션에는 사업 내용·주소 두 목록 오류가 함께 올 수 있다 — 둘 다 보인다. */}
         <Section label="회사" error={[err('categories'), err('addresses')].filter(Boolean).join(' ') || undefined}>
@@ -833,6 +947,8 @@ export function BusinessProfileFormScreen({
   const notices = (
     <>
       {requested && <div role="status" aria-label="승인 요청 결과"><WarningNote>{REQUESTED_NOTICE}</WarningNote></div>}
+      {/* §5.1: 칸이 없거나 숨은 오류뿐이면 이 요약으로 초점(tabIndex -1). */}
+      <div ref={summaryRef} tabIndex={-1} className="flex flex-col gap-2 outline-none empty:hidden">
       {status.kind === 'invalid' && <ErrorNotice>입력을 확인하세요 — 표시한 칸을 고친 뒤 다시 저장하세요.</ErrorNotice>}
       {status.kind === 'failed' && (
         <ErrorNotice>
@@ -851,6 +967,7 @@ export function BusinessProfileFormScreen({
           </span>
         </ErrorNotice>
       )}
+      </div>
       {status.kind === 'decided' && status.outcome.outcome === 'REJECTED' && (
         <ErrorNotice>
           <span className="flex flex-col gap-2">
@@ -861,10 +978,12 @@ export function BusinessProfileFormScreen({
             {status.outcome.existing && (
               <span className="flex flex-wrap items-center gap-2">
                 {/* D-BIZ-003: 기존 사업자 상호·번호(원문 하이픈 — D-BIZ-007)·상세 링크(내부 키는 그리지 않는다). */}
-                <span>{existingText(status.outcome.existing)}</span>
+                <span>{`${existingText(status.outcome.existing)}${merchantCountText(status.outcome.existing)}`}</span>
                 <ActionButton workspace={workspace} type="button" variant="outline" size="sm" onClick={() => onOpenBusiness(status.outcome.existing!.businessId)}>기존 사업자 상세 보기</ActionButton>
+                {existingHandoff(status.outcome.existing)}
               </span>
             )}
+            {status.outcome.existing && handoffNotes}
             {status.outcome.rejection === 'BUSINESS_VERSION_CONFLICT' && onReload && (
               <span><ActionButton workspace={workspace} type="button" variant="outline" size="sm" onClick={onReload}>다시 불러오기</ActionButton></span>
             )}
@@ -1002,7 +1121,8 @@ function Row({ width, label, required, hint, error, children }: {
  */
 function Section({ label, no, error, children }: { label: string; no?: number; error?: string; children: ReactNode }) {
   return (
-    <section aria-label={label} className="flex flex-col gap-1 rounded-xl border bg-card px-4 py-3">
+    // BIZ-GUIDE-ALIGN-001 §5.1: 목록 묶음 오류(categories·contacts 등)는 섹션 표시 — 누락 칸 이동이 그 묶음의 첫 입력으로 간다.
+    <section aria-label={label} data-invalid-group={error ? 'true' : undefined} className="flex flex-col gap-1 rounded-xl border bg-card px-4 py-3">
       {/* B5: 'detail' 배치 섹션(회사·대표자·담당자)은 번호 없이 이름만. */}
       <h3 className="text-sm font-semibold">{no === undefined ? label : `${no}. ${label}`}</h3>
       <div className="flex flex-col">

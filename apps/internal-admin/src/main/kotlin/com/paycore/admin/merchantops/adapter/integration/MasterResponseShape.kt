@@ -261,7 +261,7 @@ internal sealed interface MasterResponseShape {
             "items" to Arr(obj("merchantId" to MERCHANT_ID, "merchantName" to DISPLAY_NAME, "merchantCode" to MERCHANT_CODE), max = 50),
         )
 
-        // ---------------------------------------------------------------- BUSINESS-PROFILE-001 BIZ-3(§6.2~§6.8 — 골든 business-profile-response-shapes-v3, ADMIN 바이트 동일 사본)
+        // ---------------------------------------------------------------- BUSINESS-PROFILE-001 BIZ-3(§6.2~§6.8 — 골든 business-profile-response-shapes-v4(BIZ-GUIDE-ALIGN-001 S2·S3), ADMIN 바이트 동일 사본)
 
         /** 사업자 문자열(MASTER `BusinessTextRule`과 같은 문자 규칙 — 제어문자·짝 없는 서로게이트·앞뒤 공백 금지) + code point 상한. */
         private fun plain(maxCodePoints: Int) = Text(Regex("^(?! )[^\\u0000-\\u001F\\u007F-\\u009F\\uD800-\\uDFFF]+(?<! )$"), maxCodePoints)
@@ -285,10 +285,21 @@ internal sealed interface MasterResponseShape {
         private const val HISTORY_PAGE = 20
         private const val ROWS = 20
 
-        /** 중복 요약·번호 조회 항목(4키 — D-BIZ-003·D-BIZ-006 ③, 내부 키는 화면이 그리지 않는다). 번호는 원문 10자리(D-BIZ-007), 다른 번호 키가 오면 키 집합이 달라 해석 불가. */
-        private val BUSINESS_SUMMARY = obj(
+        /**
+         * 중복 요약·번호 조회 항목(D-BIZ-003·D-BIZ-006 ③, 내부 키는 화면이 그리지 않는다). 번호는 원문 10자리(D-BIZ-007), 다른 번호 키가 오면 키 집합이 달라 해석 불가.
+         * BIZ-GUIDE-ALIGN-001 S3(골든 v4 — 제안 BR-BIZ-450): 4키 → 5키 `merchantCount`(종료 포함 가맹점 수). 옛 4키 모양은 해석 불가(MASTER와 같은 배포 단위 — fail-closed).
+         */
+        private val BUSINESS_SUMMARY_FIELDS: Array<Pair<String, MasterResponseShape>> = arrayOf(
             "businessId" to BUSINESS_ID, "businessName" to DISPLAY_NAME, "registrationNumber" to REGISTRATION_NUMBER, "registrationStatus" to REGISTRATION_STATUS,
+            "merchantCount" to COUNT,
         )
+        private val BUSINESS_SUMMARY = obj(*BUSINESS_SUMMARY_FIELDS)
+
+        /**
+         * BIZ-GUIDE-ALIGN-001 §4.2(골든 v4): 목록 '더 보기' 값 커서 `<사업자 키>.1.<C|U|N>.<A|D>.<base64url>` — ADMIN은 **불투명**(모양만 본다, 해석은 MASTER). 앞 고정부 37자 + 987 =
+         * 1,024자(MASTER 상한과 같음 — r2 ③), 전체 길이도 따로 본다. 옛 모양(사업자 키 단독)은 해석 불가 503(fail-closed — 같은 배포 단위라 정상 경로에서는 나오지 않음).
+         */
+        private val CURSOR = Text(Regex("^biz_$ULID\\.1\\.[CUN]\\.[AD]\\.[A-Za-z0-9_-]{1,987}$"), maxCodePoints = 1_024)
 
         /**
          * ADMIN-BIZ-UI-FB-001 B2 '계약 상태'(MASTER 표시용 계산 — 판정 아님): `{kind, status}` 세 모양 중 정확히 하나 — 계약(`CONTRACT` + 사업자 계약 상태 5개, MASTER 시계로 Domain 계산),
@@ -316,18 +327,18 @@ internal sealed interface MasterResponseShape {
                 ),
                 max = 50,
             ),
-            "next" to opt(BUSINESS_ID),
+            "next" to opt(CURSOR),
         )
 
         /**
-         * 번호 조회(§6.3 — 0/1, 찾음·못 찾음 같은 모양). 항목 = 요약 4키 + `businessContractStatus`(MERCHANT-FLOW-001 FLOW-2d — Coordinator 결정 (a): 최신 사업자 계약 상태 5개 중 하나,
-         * 계약 없음 null — 가맹점 등록 ① 사전 안내용 표시값, 판정은 MASTER 등록 관문). 중복 거절 `existing`은 4키 그대로. 상태 목록은 아래 섹션의 사업자 계약 상태와 같다
+         * 번호 조회(§6.3 — 0/1, 찾음·못 찾음 같은 모양). 항목 = 요약 5키(BIZ-GUIDE-ALIGN-001 S3 `merchantCount` 포함) + `businessContractStatus`(MERCHANT-FLOW-001 FLOW-2d — Coordinator 결정 (a): 최신 사업자 계약 상태 5개 중 하나,
+         * 계약 없음 null — 가맹점 등록 ① 사전 안내용 표시값, 판정은 MASTER 등록 관문). 중복 거절 `existing`은 요약 5키 그대로. 상태 목록은 아래 섹션의 사업자 계약 상태와 같다
          * (companion 초기화 순서 때문에 여기서 직접 적는다).
          */
         val BUSINESS_LOOKUP: MasterResponseShape = obj(
             "items" to Arr(
                 obj(
-                    "businessId" to BUSINESS_ID, "businessName" to DISPLAY_NAME, "registrationNumber" to REGISTRATION_NUMBER, "registrationStatus" to REGISTRATION_STATUS,
+                    *BUSINESS_SUMMARY_FIELDS,
                     "businessContractStatus" to opt(oneOf("NOT_YET_EFFECTIVE", "ACTIVE", "SUSPENDED", "TERMINATED", "EXPIRED")),
                 ),
                 max = 1,

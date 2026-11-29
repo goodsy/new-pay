@@ -26,12 +26,19 @@ import java.util.UUID
  * 503 `MASTER_UNAVAILABLE`·`AUDIT_UNAVAILABLE`(원인 분류는 응답에 넣지 않는다).
  */
 @RestController
-class BusinessQueryController(private val query: BusinessQueryUseCase, private val lookups: BusinessLookupUseCase, private val registry: MeterRegistry) {
+class BusinessQueryController(
+    private val query: BusinessQueryUseCase,
+    private val lookups: BusinessLookupUseCase,
+    private val registry: MeterRegistry,
+    private val salesManagers: SalesManagerReferences,
+) {
 
     @PostMapping("/api/businesses/searches")
     fun search(authentication: Authentication, request: HttpServletRequest): ResponseEntity<out Any> {
         val body = readBody(request) ?: return rejectedBody(request)
-        val criteria = BusinessSearchBodyParser.parse(body) ?: return respond(query.rejectMalformedSearch(authentication.name, context(request)))
+        // BIZ-GUIDE-ALIGN-001 §4.3: 영업 담당자 참조는 **이 세션**의 목록 조건 전용(LIST_FILTER) 대응표로만 푼다(등록·배정 참조·만료·옛 목록 → Unresolved → 400).
+        val criteria = BusinessSearchBodyParser.parse(body) { ref -> salesManagers.resolve(request.getSession(false), SalesManagerReferences.Purpose.LIST_FILTER, ref) }
+            ?: return respond(query.rejectMalformedSearch(authentication.name, context(request)))
         return respond(query.search(authentication.name, criteria, context(request)))
     }
 

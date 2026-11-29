@@ -4,6 +4,7 @@ import com.paycore.admin.account.application.provided.AdminRequestContext
 import com.paycore.admin.account.application.provided.AdminSessionQuery
 import com.paycore.admin.account.application.provided.AdminSessionView
 import com.paycore.admin.audit.application.provided.AdminAuditRecorder
+import com.paycore.admin.merchantops.application.provided.BusinessListSalesManagerFilter
 import com.paycore.admin.merchantops.application.provided.BusinessPendingApprovals
 import com.paycore.admin.merchantops.application.provided.BusinessQueryResult
 import com.paycore.admin.merchantops.application.provided.BusinessQueryUseCase
@@ -75,7 +76,9 @@ class BusinessQueryService internal constructor(
             metrics.rateLimited(BUSINESS_READ)
             return audited("RATE_LIMITED", BusinessQueryResult.RateLimited)
         }
-        val result = when (val reply = gateway.search(criteria)) {
+        // BIZ-GUIDE-ALIGN-001 §4.3: '내 담당'은 조회자 세션 계정(화면은 계정 키를 모른다 — D-GOV-024 ②). MASTER에는 `admin:<actorId>`만 간다(gateway).
+        val outbound = if (criteria.salesManager == BusinessListSalesManagerFilter.Mine) criteria.copy(salesManager = BusinessListSalesManagerFilter.Account(actorId)) else criteria
+        val result = when (val reply = gateway.search(outbound)) {
             is MasterCallResult.Found -> projected(view.roles, reply.document)?.let { page ->
                 val outcome = audited("OK", BusinessQueryResult.Found(page.document), page.keys.size, page.more, page.keys)
                 // 원문 반환 수는 실제로 돌려줄 때만(감사 성공 뒤) 센다 — MASKED 투영은 0.
@@ -113,6 +116,8 @@ class BusinessQueryService internal constructor(
     /**
      * 목록 감사 detail(명세 §3.5 — 고정 key 순서, `;` 구분 — 감사 detail 문법 `key=value(;key=value)*`): 상호 접두는 유무·code point 수만(D-GOV-029 ①), 열거·날짜·after는 형식이 맞을 때만
      * 그 값, 틀리면 `INVALID`(형식 검사 전 FORBIDDEN 행 — 입력 원문 없음), 없으면 `-`. limit 없음 = MASTER 기본 20(MASTER `BusinessSearchFilter.DEFAULT_LIMIT` 복제). count·more는 OK 외 0·N.
+     * BIZ-GUIDE-ALIGN-001 §4.6(제안 BR-BIZ-449): 기존 키의 상대 순서·값은 그대로, 새 키는 `to`와 `after` 사이 — `ufrom`·`uto`(수정일), `contract`(계약 상태), `sm`(`MINE` / 풀린 계정 키
+     * `adm_<ULID>` / `-` / `INVALID` = 참조 실패), `sort`·`dir`(없으면 기본 `CREATED_AT`·`DESC`). `after`는 값 커서의 **앞 사업자 키만**(뒤 조각 = 상호 원문 base64 — 감사·로그에 남기지 않는다).
      */
     private fun listDetail(c: BusinessSearchCriteria, count: Int, more: Boolean): String {
         fun token(value: String?, ok: (String) -> Boolean) = when {
@@ -121,13 +126,25 @@ class BusinessQueryService internal constructor(
             else -> INVALID
         }
         val name = c.displayNamePrefix?.let { "name=Y;nameLen=" + it.codePointCount(0, it.length) } ?: "name=N"
+        val salesManager = when (val sm = c.salesManager) {
+            null -> NONE
+            BusinessListSalesManagerFilter.Mine -> MINE
+            is BusinessListSalesManagerFilter.Account -> if (ACCOUNT_ID.matches(sm.actorId)) sm.actorId else INVALID
+            BusinessListSalesManagerFilter.Unresolved -> INVALID
+        }
         return listOf(
             name,
             "type=" + token(c.businessType) { it in BUSINESS_TYPES },
             "status=" + token(c.registrationStatus) { it in REGISTRATION_STATUSES },
             "from=" + token(c.createdFrom) { date(it) != null },
             "to=" + token(c.createdTo) { date(it) != null },
-            "after=" + token(c.after) { BusinessAudit.BUSINESS_ID.matches(it) },
+            "ufrom=" + token(c.updatedFrom) { date(it) != null },
+            "uto=" + token(c.updatedTo) { date(it) != null },
+            "contract=" + token(c.contractStatus) { it in CONTRACT_STATUSES },
+            "sm=$salesManager",
+            "sort=" + (c.sort?.let { if (it in SORTS) it else INVALID } ?: DEFAULT_SORT),
+            "dir=" + (c.direction?.let { if (it in DIRECTIONS) it else INVALID } ?: DEFAULT_DIRECTION),
+            "after=" + (c.after?.let { if (cursor(it)) it.substringBefore('.') else INVALID } ?: NONE),
             "limit=" + (c.limit?.let { if (it in 1..MAX_LIMIT) it.toString() else INVALID } ?: DEFAULT_LIMIT.toString()),
             "count=$count",
             "more=" + if (more) "Y" else "N",
@@ -223,17 +240,36 @@ class BusinessQueryService internal constructor(
         return BusinessQueryResult.RateLimited
     }
 
-    /** MASTER `BusinessSearchRequestParser` 값 규칙 복제(§6.2 — 모든 필드 선택, 상호 접두 = 상호 문자 규칙, KST 날짜 from ≤ to, after `biz_`, limit 1..50). */
+    /**
+     * MASTER `BusinessSearchRequestParser` 값 규칙 복제(§6.2 — 모든 필드 선택, 상호 접두 = 상호 문자 규칙, KST 날짜 from ≤ to, limit 1..50). BIZ-GUIDE-ALIGN-001 S2: 정렬·방향은 짝으로,
+     * 수정일 기간은 최초 저장일과 같은 규칙, 계약 상태 10값, 영업 담당자 참조 풀림(계정 키 형식), `after`는 MASTER 값 커서 **모양만**([cursor] — 불투명, 정렬 일치·값 해독은 MASTER가 본다).
+     */
     private fun wellFormed(c: BusinessSearchCriteria): Boolean {
         if (c.displayNamePrefix != null && !BusinessProfileInputRules.displayNameWellFormed(c.displayNamePrefix)) return false
         if (c.businessType != null && c.businessType !in BUSINESS_TYPES) return false
         if (c.registrationStatus != null && c.registrationStatus !in REGISTRATION_STATUSES) return false
-        if (c.after != null && !BusinessAudit.BUSINESS_ID.matches(c.after)) return false
+        if (c.after != null && !cursor(c.after)) return false
         if (c.limit != null && c.limit !in 1..MAX_LIMIT) return false
-        val from = c.createdFrom?.let { date(it) ?: return false }
-        val to = c.createdTo?.let { date(it) ?: return false }
+        if ((c.sort == null) != (c.direction == null)) return false
+        if (c.sort != null && c.sort !in SORTS) return false
+        if (c.direction != null && c.direction !in DIRECTIONS) return false
+        if (c.contractStatus != null && c.contractStatus !in CONTRACT_STATUSES) return false
+        when (val sm = c.salesManager) {
+            null, BusinessListSalesManagerFilter.Mine -> Unit
+            is BusinessListSalesManagerFilter.Account -> if (!ACCOUNT_ID.matches(sm.actorId)) return false
+            BusinessListSalesManagerFilter.Unresolved -> return false
+        }
+        return ordered(c.createdFrom, c.createdTo) && ordered(c.updatedFrom, c.updatedTo)
+    }
+
+    private fun ordered(fromText: String?, toText: String?): Boolean {
+        val from = fromText?.let { date(it) ?: return false }
+        val to = toText?.let { date(it) ?: return false }
         return from == null || to == null || !from.isAfter(to)
     }
+
+    /** MASTER 값 커서 모양(BIZ-GUIDE-ALIGN-001 §4.2 — 정규식 + 전체 길이 ≤ 1,024 따로). */
+    private fun cursor(value: String): Boolean = value.length <= CURSOR_MAX_LENGTH && CURSOR.matches(value)
 
     private fun date(value: String): LocalDate? =
         value.takeIf { DATE_TEXT.matches(it) }?.let { runCatching { LocalDate.parse(it, DATE) }.getOrNull() }
@@ -256,6 +292,22 @@ class BusinessQueryService internal constructor(
         val BUSINESS_TYPES = setOf("INDIVIDUAL", "CORPORATION")
         val REGISTRATION_STATUSES = setOf("DRAFT", "REGISTERED", "INACTIVE")
         val DATE_TEXT = Regex("^[0-9]{4}-[0-9]{2}-[0-9]{2}$")
+        const val MINE = "MINE"
+        const val DEFAULT_SORT = "CREATED_AT"
+        const val DEFAULT_DIRECTION = "DESC"
+        val SORTS = setOf("CREATED_AT", "UPDATED_AT", "DISPLAY_NAME")
+        val DIRECTIONS = setOf("ASC", "DESC")
+
+        /** MASTER `BusinessListContractStatus` 값 복제(목록 '계약 상태' 칸과 같은 값 — BIZ-GUIDE-ALIGN-001 §4.3). */
+        val CONTRACT_STATUSES = setOf(
+            "NONE", "INTAKE_CONSULTING", "INTAKE_DOCUMENT_RECEIVED", "INTAKE_COMPLETED", "INTAKE_REJECTED", "CONTRACT_NOT_YET_EFFECTIVE", "CONTRACT_ACTIVE",
+            "CONTRACT_SUSPENDED", "CONTRACT_TERMINATED", "CONTRACT_EXPIRED",
+        )
+        val ACCOUNT_ID = Regex("^adm_[0-9A-HJKMNP-TV-Z]{26}$")
+
+        /** MASTER 값 커서 모양(앞 고정부 37자 + 987 = 1,024자 — MASTER 전체 상한과 같다, r2 ③). */
+        val CURSOR = Regex("^biz_[0-9A-HJKMNP-TV-Z]{26}\\.1\\.[CUN]\\.[AD]\\.[A-Za-z0-9_-]{1,987}$")
+        const val CURSOR_MAX_LENGTH = 1_024
         val DATE: DateTimeFormatter = DateTimeFormatter.ofPattern("uuuu-MM-dd").withResolverStyle(ResolverStyle.STRICT)
     }
 }

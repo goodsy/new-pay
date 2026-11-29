@@ -14,6 +14,10 @@ import com.paycore.master.merchant.application.provided.UpdateBusinessCommand
 import com.paycore.master.merchant.domain.BusinessFieldError
 import com.paycore.master.merchant.domain.BusinessFieldErrorCode
 import com.paycore.master.merchant.domain.BusinessRegistrationStatus
+import com.paycore.master.merchant.application.provided.BusinessListContractStatus
+import com.paycore.master.merchant.application.provided.BusinessListCursor
+import com.paycore.master.merchant.application.provided.BusinessListSort
+import com.paycore.master.merchant.application.provided.BusinessListSortDirection
 import com.paycore.master.merchant.domain.BusinessType
 import com.paycore.master.merchant.domain.RepresentativeType
 import io.kotest.assertions.withClue
@@ -233,8 +237,13 @@ class BusinessProfileRequestParserSpec : BehaviorSpec({
         Then("all fields parse; KST dates become the 00:00 KST boundaries (createdTo inclusive)") {
             val f = parse(
                 """{"displayNamePrefix":"50%_!","businessType":"CORPORATION","registrationStatus":"DRAFT","createdFrom":"2026-11-17","createdTo":"2026-11-17",""" +
-                    """"after":"biz_01JC0000000000000000000001","limit":50}""",
+                    """"after":"biz_01JC0000000000000000000001.1.C.D.MTc5MTUxMTIwMDAwMA","limit":50}""",
             )!!
+            // 기대값 변경(BIZ-GUIDE-ALIGN-001 §4.2 — 값 커서): after는 사업자 키 단독이 아니라 `<키>.1.<정렬>.<방향>.<base64url(정렬 값)>`(기본 정렬 최초 저장일 내림차순).
+            f.after!!.businessId.value shouldBe "biz_01JC0000000000000000000001"
+            f.after.key shouldBe BusinessListCursor.Key.At(Instant.parse("2026-10-09T02:00:00Z"))
+            f.sort shouldBe BusinessListSort.CREATED_AT
+            f.direction shouldBe BusinessListSortDirection.DESC
             f.displayNamePrefix!!.value shouldBe "50%_!"
             f.businessType shouldBe BusinessType.CORPORATION
             f.registrationStatus shouldBe BusinessRegistrationStatus.DRAFT
@@ -249,6 +258,45 @@ class BusinessProfileRequestParserSpec : BehaviorSpec({
                 """{"createdFrom":"2026-02-30"}""", """{"createdFrom":"2026-11-18","createdTo":"2026-11-17"}""", """{"createdFrom":"20261117"}""",
                 """{"after":"mer_01JC0000000000000000000001"}""", """{"limit":0}""", """{"limit":51}""", """{"limit":"20"}""", """{"displayNamePrefix":""}""",
                 """{"displayNamePrefix":" a"}""", """{"limit":1,"limit":2}""", """{} []""", "[]",
+                // 기대값 변경(BIZ-GUIDE-ALIGN-001 T2-03 — 값 커서): 옛 모양 사업자 키 단독 커서는 거부(화면은 첫 쪽 다시 읽기).
+                """{"after":"biz_01JC0000000000000000000001"}""",
+            ).forEach { withClue(it) { parse(it) shouldBe null } }
+        }
+
+        Then("BIZ-GUIDE-ALIGN-001 T2-01: sort and direction come together (3 × 2 values), updated dates follow the created-date rule, contractStatus has the 10 column values, salesManager is admin:adm_<ULID> only") {
+            BusinessListSort.entries.forEach { sort ->
+                BusinessListSortDirection.entries.forEach { direction ->
+                    withClue("$sort/$direction") {
+                        val f = parse("""{"sort":"${sort.name}","direction":"${direction.name}"}""")!!
+                        f.sort shouldBe sort
+                        f.direction shouldBe direction
+                    }
+                }
+            }
+            parse("{}")!!.let { it.sort shouldBe BusinessListSort.CREATED_AT; it.direction shouldBe BusinessListSortDirection.DESC } // 제안 BR-BIZ-445 기본값
+            parse("""{"updatedFrom":"2026-11-17","updatedTo":"2026-11-17"}""")!!.let {
+                it.updatedAtFrom shouldBe Instant.parse("2026-11-16T15:00:00Z")
+                it.updatedAtBefore shouldBe Instant.parse("2026-11-17T15:00:00Z")
+            }
+            BusinessListContractStatus.entries.map { it.name } shouldBe listOf(
+                "NONE", "INTAKE_CONSULTING", "INTAKE_DOCUMENT_RECEIVED", "INTAKE_COMPLETED", "INTAKE_REJECTED", "CONTRACT_NOT_YET_EFFECTIVE", "CONTRACT_ACTIVE",
+                "CONTRACT_SUSPENDED", "CONTRACT_TERMINATED", "CONTRACT_EXPIRED",
+            )
+            BusinessListContractStatus.entries.forEach { v -> withClue(v) { parse("""{"contractStatus":"${v.name}"}""")!!.contractStatus shouldBe v } }
+            parse("""{"salesManager":"admin:adm_01JC00000000000000000000S1"}""")!!.salesManager!!.value shouldBe "admin:adm_01JC00000000000000000000S1"
+            // 다른 정렬의 커서(정렬·방향 조각이 요청과 다름)는 거부.
+            val nameCursor = "biz_01JC0000000000000000000001.1.N.A." + java.util.Base64.getUrlEncoder().withoutPadding().encodeToString("가나".toByteArray())
+            parse("""{"sort":"DISPLAY_NAME","direction":"ASC","after":"$nameCursor"}""")!!.after!!.key shouldBe BusinessListCursor.Key.Name("가나")
+            listOf(
+                """{"sort":"CREATED_AT"}""", """{"direction":"DESC"}""", """{"sort":"created_at","direction":"DESC"}""", """{"sort":"NAME","direction":"ASC"}""",
+                """{"sort":"CREATED_AT","direction":"DOWN"}""", """{"sort":null,"direction":null}""",
+                """{"updatedFrom":"2026-02-30"}""", """{"updatedFrom":"2026-11-18","updatedTo":"2026-11-17"}""", """{"updatedTo":"20261117"}""",
+                """{"contractStatus":"ACTIVE"}""", """{"contractStatus":"CONTRACT_APPROVED"}""", """{"contractStatus":"none"}""",
+                """{"salesManager":"system:demo-seed"}""", """{"salesManager":"adm_01JC00000000000000000000S1"}""", """{"salesManager":"admin:operator-1"}""",
+                """{"representativeName":"홍"}""", // 대표자명 검색은 없다(P-8)
+                """{"after":"$nameCursor"}""", // 기본 정렬(최초 저장일 내림차순)에 상호 오름차순 커서
+                """{"sort":"DISPLAY_NAME","direction":"DESC","after":"$nameCursor"}""",
+                """{"sort":"UPDATED_AT","direction":"DESC","after":"biz_01JC0000000000000000000001.1.C.D.MTc5MTUxMTIwMDAwMA"}""",
             ).forEach { withClue(it) { parse(it) shouldBe null } }
         }
     }

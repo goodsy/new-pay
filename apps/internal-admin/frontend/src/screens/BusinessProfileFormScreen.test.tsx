@@ -138,6 +138,9 @@ describe('BusinessProfileFormScreen — 등록(생성) 모드 (BIZ-4-2, §8.3)',
     await user.click(screen.getByRole('radio', { name: '개인' }))
     expect(screen.queryByLabelText('법인등록번호')).toBeNull()
     await user.click(screen.getByRole('radio', { name: '법인' }))
+    // 기대값 변경(BIZ-GUIDE-ALIGN-001 §5.2 — D-GOV-030 ⑬, BR-BIZ-435·제안 453): 법인 → 개인 전환은 법인등록번호를 지운다 — 다시 법인으로 바꿔도 옛 값이 되살아나지 않는다.
+    expect(field('법인등록번호')).toHaveValue('')
+    await paste('법인등록번호', '1101111234567')
     await paste('사업체 전화', '0212345678')
     expect(field('사업체 전화')).toHaveValue('02-1234-5678')
     await paste('상호', '데모 법인')
@@ -160,7 +163,7 @@ describe('BusinessProfileFormScreen — 등록(생성) 모드 (BIZ-4-2, §8.3)',
       registration: { corporateRegistrationNumber: null, openingDate: null, countryCode: 'KR', englishName: null, phoneNumber: null, email: null },
       representatives: [], categories: [], addresses: [], contacts: [],
     })
-    await vi.waitFor(() => expect(onSaved).toHaveBeenCalledWith(BIZ))
+    await vi.waitFor(() => expect(onSaved).toHaveBeenCalledWith(BIZ, false)) // 기대값 변경(BIZ-GUIDE-ALIGN-001 §5.4 — 추가형): onSaved 둘째 인자 = REGISTERED 전이 여부(다음 업무 안내)
     expect(field('사업자등록번호')).toHaveValue('')
     expect(view.container.innerHTML).not.toContain(BRN)
     // 리뷰 MINOR-3: 원문 번호는 번호 조회·생성 요청 본문에만(모든 대역 호출 인수 전수). 기대값 변경(MERCHANT-IA-001 B5b — 사용자 결정 D-ADMIN-UI-011 ① "사업자 등록 = 사업자등록번호 먼저 확인"): 1단계 번호 조회 1회가 더해졌다(확인 → 등록 사이 다시 조회 없음).
@@ -186,7 +189,7 @@ describe('BusinessProfileFormScreen — 등록(생성) 모드 (BIZ-4-2, §8.3)',
     await fillRegisteredIndividual()
     await press('등록 완료')
     expect(api.createBusiness).toHaveBeenCalledWith({ submissionId: sid(1), ...REGISTERED_BODY })
-    await vi.waitFor(() => expect(onSaved).toHaveBeenCalledWith(BIZ))
+    await vi.waitFor(() => expect(onSaved).toHaveBeenCalledWith(BIZ, true)) // 기대값 변경(BIZ-GUIDE-ALIGN-001 §5.4 — 추가형): onSaved 둘째 인자 = REGISTERED 전이 여부(다음 업무 안내)
   })
 
   it('DRAFT minimum (D-BIZ-002): 구분 missing → field error and nothing sent', async () => {
@@ -327,7 +330,7 @@ describe('BusinessProfileFormScreen — 등록(생성) 모드 (BIZ-4-2, §8.3)',
     expect(field('상호')).toBeDisabled()
     expect(screen.getByRole('button', { name: '등록 완료' })).toBeDisabled()
     await user.click(within(group).getByRole('button', { name: '같은 내용 다시 보내기' }))
-    await vi.waitFor(() => expect(onSaved).toHaveBeenCalledWith(BIZ))
+    await vi.waitFor(() => expect(onSaved).toHaveBeenCalledWith(BIZ, true)) // 기대값 변경(BIZ-GUIDE-ALIGN-001 §5.4 — 추가형): onSaved 둘째 인자 = REGISTERED 전이 여부(다음 업무 안내)
     expect(send).toHaveBeenCalledTimes(2)
     expect(send.mock.calls[1]![0]).toEqual(send.mock.calls[0]![0])
     expect(send.mock.calls[0]![0].submissionId).toBe(sid(1))
@@ -384,7 +387,7 @@ describe('BusinessProfileFormScreen — 수정·등록 완료 모드 (BIZ-4-2, �
     expect(Object.keys(body).sort()).toEqual(['addresses', 'businessType', 'categories', 'contacts', 'displayName', 'reason', 'registration', 'representatives', 'submissionId', 'version'])
     expect(body).toMatchObject({ submissionId: sid(1), version: 3, reason: null, registration: { email: 'biz.demo@example.test', countryCode: 'KR' } })
     expect(body.addresses).toEqual([{ addressType: 'REGISTERED', postalCode: '04524', baseAddress: '서울특별시 중구 세종대로 110', detailAddress: '데모동 101호' }])
-    await vi.waitFor(() => expect(onSaved).toHaveBeenCalledWith(BIZ))
+    await vi.waitFor(() => expect(onSaved).toHaveBeenCalledWith(BIZ, false)) // 기대값 변경(BIZ-GUIDE-ALIGN-001 §5.4 — 추가형): onSaved 둘째 인자 = REGISTERED 전이 여부(다음 업무 안내)
     expect(domOccurrences(view.container, 'biz_')).toEqual([])
   })
 
@@ -497,7 +500,7 @@ describe('BusinessProfileFormScreen — 수정·등록 완료 모드 (BIZ-4-2, �
     delete content.registrationNumber
     delete content.registrationStatus
     expect(body).toEqual({ submissionId: sid(1), version: 0, reason: null, ...content, displayName: 'DEMO 옛 사업자' })
-    await vi.waitFor(() => expect(onSaved).toHaveBeenCalledWith(bizId(3)))
+    await vi.waitFor(() => expect(onSaved).toHaveBeenCalledWith(bizId(3), true)) // 기대값 변경(BIZ-GUIDE-ALIGN-001 §5.4 — 추가형): onSaved 둘째 인자 = REGISTERED 전이 여부(다음 업무 안내)
   })
 
   it('review NIT-2 (§4.5 "일반정보만이면 사유 선택"): a general change shows an optional reason; empty → null, typed → sent', async () => {

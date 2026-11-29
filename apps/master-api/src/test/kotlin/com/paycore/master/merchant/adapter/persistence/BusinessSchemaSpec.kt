@@ -120,7 +120,8 @@ class BusinessSchemaSpec(private val container: MySQLContainer) : BehaviorSpec({
                     "SELECT DISTINCT index_name FROM information_schema.statistics WHERE table_schema = 'paycore_master' AND table_name = 'business' " +
                         "AND index_name LIKE 'ix\\_business\\_%' ORDER BY index_name",
                 )
-            } shouldBe listOf("ix_business_created_id", "ix_business_name_id", "ix_business_status_id")
+            // 기대값 변경(BIZ-GUIDE-ALIGN-001 S2-1 V31 — 목록 증가): '수정일' 정렬·기간 색인 ix_business_updated_id.
+            } shouldBe listOf("ix_business_created_id", "ix_business_name_id", "ix_business_status_id", "ix_business_updated_id")
         }
     }
 

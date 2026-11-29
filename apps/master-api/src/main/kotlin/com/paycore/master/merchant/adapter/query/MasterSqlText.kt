@@ -1,6 +1,7 @@
 package com.paycore.master.merchant.adapter.query
 
 import com.paycore.master.jooq.generated.Tables.BUSINESS
+import com.paycore.master.jooq.generated.Tables.MERCHANT
 import com.paycore.master.jooq.generated.Tables.MERCHANT_CODE_ASSIGNMENT
 import org.jooq.Field
 import org.jooq.impl.DSL
@@ -23,6 +24,11 @@ internal object MasterSqlText {
             .orderBy(MERCHANT_CODE_ASSIGNMENT.ASSIGNMENT_SEQ.desc())
             .limit(1),
     )
+
+    /**
+     * 사업자의 가맹점 수(BR-BIZ-312 — **종료 포함** 전체, 상관 하위 질의). 목록(`JooqBusinessDirectoryReader`)·상세·번호 조회·중복 요약(BIZ-GUIDE-ALIGN-001 S3 — 제안 BR-BIZ-450)이 같은 식을 쓴다.
+     */
+    fun merchantCount(): Field<Int> = DSL.field(DSL.selectCount().from(MERCHANT).where(MERCHANT.BUSINESS_ID.eq(BUSINESS.BUSINESS_ID)))
 
     fun instant(field: Field<LocalDateTime?>): Field<String?> = DSL.field("DATE_FORMAT({0}, '%Y-%m-%dT%H:%i:%s.%fZ')", String::class.java, field)
 

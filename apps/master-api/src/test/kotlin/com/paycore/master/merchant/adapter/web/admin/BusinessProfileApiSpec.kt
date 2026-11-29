@@ -297,7 +297,9 @@ class BusinessProfileApiSpec(
             val t = r.tree()
             t.keys() shouldBe listOf("outcome", "rejection", "replayed", "existing")
             t.get("rejection").asString() shouldBe "BUSINESS_REGISTRATION_NUMBER_DUPLICATE"
-            t.get("existing").keys() shouldBe listOf("businessId", "businessName", "registrationNumber", "registrationStatus")
+            // 기대값 변경(BIZ-GUIDE-ALIGN-001 S3 T3-04 — 추가형, 골든 v4): 기존 사업자의 가맹점 수(종료 포함 — 제안 BR-BIZ-450).
+            t.get("existing").keys() shouldBe listOf("businessId", "businessName", "registrationNumber", "registrationStatus", "merchantCount")
+            t.get("existing").get("merchantCount").asLong() shouldBe 0L
             t.get("existing").get("businessId").asString() shouldBe first
             t.get("existing").get("businessName").asString() shouldBe "먼저 등록한 사업자"
             // 기대값 변경(BRN-UNMASK-001 — D-BIZ-007·D-PII-001 ①): 조회 응답 번호는 저장 원문 10자리(응답 필드 `registrationNumber` — v2 계약, M-1). 중복 안내도 범위(D-PII-001 ①).
@@ -603,6 +605,18 @@ class BusinessProfileApiSpec(
             val id = created(content = BusinessBodies.corporation(name = "조회모양 법인"), n = n)
             val list = post(BusinessBodies.SEARCHES, """{"displayNamePrefix":"조회모양 법인","limit":1}""").tree()
             list.keys() shouldBe listOf("items", "next")
+            // BIZ-GUIDE-ALIGN-001 T2-03(HTTP): 값 커서 next로 이어 읽기, 다른 정렬의 커서·옛 사업자 키 단독 커서·1,025자 커서는 400 REQUEST_MALFORMED(값 미반환).
+            created(content = BusinessBodies.corporation(name = "조회모양 커서"))
+            created(content = BusinessBodies.corporation(name = "조회모양 커서"))
+            run {
+                val next = post(BusinessBodies.SEARCHES, """{"displayNamePrefix":"조회모양 커서","limit":1}""").tree().get("next").asString()
+                Regex("^biz_[0-9A-HJKMNP-TV-Z]{26}\\.1\\.C\\.D\\.[A-Za-z0-9_-]+$").matches(next) shouldBe true
+                post(BusinessBodies.SEARCHES, """{"displayNamePrefix":"조회모양 커서","limit":1,"after":"$next"}""").tree().get("items").size() shouldBe 1
+                post(BusinessBodies.SEARCHES, """{"sort":"UPDATED_AT","direction":"DESC","after":"$next"}""").body() shouldBe """{"error":"REQUEST_MALFORMED"}"""
+                post(BusinessBodies.SEARCHES, """{"after":"${next.substringBefore('.')}"}""").body() shouldBe """{"error":"REQUEST_MALFORMED"}"""
+            }
+            post(BusinessBodies.SEARCHES, """{"after":"biz_01JC0000000000000000000001.1.N.A.${"A".repeat(988)}"}""").body() shouldBe """{"error":"REQUEST_MALFORMED"}"""
+            post(BusinessBodies.SEARCHES, """{"sort":"DISPLAY_NAME"}""").body() shouldBe """{"error":"REQUEST_MALFORMED"}"""
             list.get("items").get(0).keys() shouldBe listOf(
                 // 기대값 변경(ADMIN-BIZ-UI-FB-001 B3 T3-02 — D-GOV-028 ①, v3): 목록 대표자 키 `representativeName`(원문).
                 "businessId", "businessName", "registrationNumber", "businessType", "registrationStatus", "verificationStatus", "representativeName",
@@ -615,7 +629,8 @@ class BusinessProfileApiSpec(
             val found = post(BusinessBodies.LOOKUPS, """{"registrationNumber":"$n"}""")
             // 기대값 변경(BRN-UNMASK-001 — D-BIZ-007·D-PII-001 ①): 조회 응답 번호는 저장 원문 10자리(응답 필드 `registrationNumber` — v2 계약, M-1).
             // 기대값 변경(MERCHANT-FLOW-001 FLOW-2d — Coordinator 결정(가역) (a): 가맹점 등록 ① 사전 안내용 응답 키 추가, 완화 아님): `businessContractStatus`(계약 없음 = null).
-            found.body() shouldBe """{"items":[{"businessId":"$id","businessName":"조회모양 법인","registrationNumber":"$n","registrationStatus":"REGISTERED","businessContractStatus":null}]}"""
+            // 기대값 변경(BIZ-GUIDE-ALIGN-001 S3 T3-04 — 추가형, 골든 v4): registrationStatus 뒤 merchantCount(종료 포함).
+            found.body() shouldBe """{"items":[{"businessId":"$id","businessName":"조회모양 법인","registrationNumber":"$n","registrationStatus":"REGISTERED","merchantCount":0,"businessContractStatus":null}]}"""
             val missing = post(BusinessBodies.LOOKUPS, """{"registrationNumber":"${number()}"}""").tree()
             missing.keys() shouldBe listOf("items")
             missing.get("items").size() shouldBe 0

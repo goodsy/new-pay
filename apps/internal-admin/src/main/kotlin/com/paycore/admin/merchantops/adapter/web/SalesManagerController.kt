@@ -18,7 +18,7 @@ import java.util.UUID
 
 /**
  * 사업자 영업 담당자(ADMIN-BIZ-UI-FB-001 B4 — 명세 rev 0.3a §4.5, D-GOV-028 ②). 세션 + CSRF(보안 체인), 모두 `no-store`.
- * - 후보 `GET /api/sales-managers?purpose=REGISTRATION|ASSIGN`(필수 — 없거나 다르면 400): 활성 OPERATOR 조회자만(아니면 403). 응답 `{"items":[{"ref","displayName","self"}],"truncated"}` —
+ * - 후보 `GET /api/sales-managers?purpose=REGISTRATION|ASSIGN|LIST_FILTER`(필수 — 없거나 다르면 400; LIST_FILTER = 사업자 목록 영업 담당자 조건 — BIZ-GUIDE-ALIGN-001 §4.3): 활성 OPERATOR 조회자만(아니면 403). 응답 `{"items":[{"ref","displayName","self"}],"truncated"}` —
  *   계정 키 대신 이 세션의 **그 쓰임새 전용** 대응표([SalesManagerReferences.Purpose] — 계약 담당자 대응표와도, 다른 쓰임새와도 다른 속성, 응답마다 새로 발급해 그 쓰임새의 옛 참조만 무효 —
  *   B4 리뷰 MINOR-2) 불투명 참조. 로그인 이름·이메일·역할·상태 없음.
  * - 배정 `POST /api/businesses/{businessId}/sales-manager`: 본문 [SalesManagerBodyParser](참조는 ASSIGN 대응표로만) → Use Case. 응답 [BusinessCommandResponses](사업자 명령과 같은 모양 — 화면은 성공 뒤 상세를 다시 읽는다).

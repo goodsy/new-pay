@@ -17,10 +17,14 @@ class SalesManagerReferences(clock: Clock) {
     @Autowired
     constructor() : this(Clock.systemUTC())
 
-    /** 참조 쓰임새: [REGISTRATION] = 사업자 등록(REGISTERED 생성)·등록 완료 본문 `salesManagerRef`, [ASSIGN] = 영업 담당자 지정·변경 명령 `managerRef`. */
+    /**
+     * 참조 쓰임새: [REGISTRATION] = 사업자 등록(REGISTERED 생성)·등록 완료 본문 `salesManagerRef`, [ASSIGN] = 영업 담당자 지정·변경 명령 `managerRef`,
+     * [LIST_FILTER] = 사업자 목록 '영업 담당자' 검색 조건(BIZ-GUIDE-ALIGN-001 §4.3 — 제안 BR-BIZ-448, 별도 대응표라 등록 폼의 참조를 무효화하지 않는다).
+     */
     enum class Purpose(val attribute: String) {
         REGISTRATION("paycore.merchantops.salesManagerRefs.registration"),
         ASSIGN("paycore.merchantops.salesManagerRefs.assign"),
+        LIST_FILTER("paycore.merchantops.salesManagerRefs.listFilter"),
     }
 
     private val tables: Map<Purpose, OperatorReferenceTable> = Purpose.entries.associateWith { OperatorReferenceTable(clock, it.attribute, PREFIX) }

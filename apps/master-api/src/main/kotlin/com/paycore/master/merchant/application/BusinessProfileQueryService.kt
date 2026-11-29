@@ -14,6 +14,7 @@ import com.paycore.master.merchant.application.required.BusinessHistoryReader
 import com.paycore.master.merchant.application.required.BusinessLookupReader
 import com.paycore.master.merchant.application.required.ContractIntakeReader
 import com.paycore.master.merchant.application.required.MasterClock
+import com.paycore.master.merchant.application.required.MasterOperationalMetrics
 import com.paycore.master.merchant.application.required.StoredRowInvariantViolation
 import com.paycore.master.merchant.domain.BusinessContract
 import java.time.Instant
@@ -35,15 +36,21 @@ class BusinessProfileQueryService(
     private val histories: BusinessHistoryReader,
     private val contractIntakes: ContractIntakeReader,
     private val clock: MasterClock,
+    private val metrics: MasterOperationalMetrics,
 ) : BusinessProfileQueryUseCase {
 
     /**
-     * ADMIN-BIZ-UI-FB-001 B2: 목록 한 쪽 + 항목마다 '계약 상태'([BusinessContractSummary] — 최신 계약이 있으면 조회 시각(MASTER 시계, ms)에 Domain `statusAt`, 없으면 최신 접수 건 상태,
+     * ADMIN-BIZ-UI-FB-001 B2: 목록 한 쪽 + 항목마다 '계약 상태'([BusinessContractSummary] — 최신 계약이 있으면 판정 시각(MASTER 시계, ms)에 Domain `statusAt`, 없으면 최신 접수 건 상태,
      * 둘 다 없으면 NONE). 계약·접수 건은 Reader가 같은 스냅샷에서 쪽 단위 일괄로 읽는다. 저장 행 불변식 위반은 숨기지 않는다 — 값 없는 ERROR 경보 뒤 결함(호출자 503, 번호 조회 MINOR-3와 같은 규칙).
+     *
+     * BIZ-GUIDE-ALIGN-001 §4.4: 판정 시각 `at`은 **조회 전에** 정해 Reader(계약 상태 조건의 SQL 판정)와 칸 계산에 같이 쓴다 — 같은 스냅샷이면 칸 = 조건(`judgedAt`도 둘 다 같은 식).
+     * 어긋남 방어: 계약 상태 조건으로 나온 행의 Domain 칸 값이 조건과 다르면 행은 그대로 돌려주고(표시 진실은 Domain) 값 없는 WARN + 지표
+     * [MasterOperationalMetrics.businessListContractFilterDrift](label 없음)를 남긴다. 결제·정산 효과 없음(BR-BIZ-313 — 표시용).
      */
     override fun search(filter: BusinessSearchFilter): BusinessDirectoryPage {
+        val at = clock.now().truncatedTo(ChronoUnit.MILLIS)
         val snapshot = try {
-            directory.search(filter)
+            directory.search(filter, at)
         } catch (e: StoredRowInvariantViolation) {
             // 리뷰 m-1: 어느 사업자(내부 키)·어느 묶음(contract|intake)인지 — 값·사유·번호·이름 없음.
             log.error(
@@ -56,10 +63,16 @@ class BusinessProfileQueryService(
             log.error("stored rows violate a domain invariant alert=BUSINESS_DIRECTORY_LOAD_INVARIANT scope=businessList aggregate=unknown")
             throw e
         }
-        val at = clock.now().truncatedTo(ChronoUnit.MILLIS)
         val items = snapshot.rows.map { row ->
             val id = BusinessId(row.businessId)
             row.toItem(BusinessContractSummary.of(snapshot.latestContracts[id], snapshot.latestIntakeStatuses[id], at))
+        }
+        filter.contractStatus?.let { wanted ->
+            val drifted = items.count { !wanted.matches(it.contractSummary) }
+            if (drifted > 0) {
+                log.warn("business list contract filter drift alert=BUSINESS_LIST_CONTRACT_FILTER_DRIFT rows={}", drifted)
+                repeat(drifted) { metrics.businessListContractFilterDrift() }
+            }
         }
         return BusinessDirectoryPage(items, snapshot.next)
     }

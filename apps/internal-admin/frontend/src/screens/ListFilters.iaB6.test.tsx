@@ -183,7 +183,8 @@ describe('MERCHANT-IA-001 B6 — 사업자 목록 필터 묶음', () => {
     const form = panel('사업자 검색')
     expect(form).toHaveClass('filterpanel')
     // 기대값 변경(BIZ-NORM-002 — D-GOV-008 ② '등록일' → '최초 저장일', 칸 수·순서·group 구조 그대로)
-    expect(labelsOf(form)).toEqual(['사업자등록번호', '상호', '사업체 구분', '등록 상태', '최초 저장일'])
+    // 기대값 변경(BIZ-GUIDE-ALIGN-001 §4.7 — D-GOV-030 ⑫, 칸 추가·기존 순서 그대로): 수정일(기간 group)·계약 상태·영업 담당자·정렬.
+    expect(labelsOf(form)).toEqual(['사업자등록번호', '상호', '사업체 구분', '등록 상태', '최초 저장일', '수정일', '계약 상태', '영업 담당자', '정렬'])
     expect(within(form).getByRole('group', { name: '최초 저장일' })).toContainElement(screen.getByLabelText('최초 저장일 시작'))
     expect(within(form).getByRole('group', { name: '최초 저장일' })).toContainElement(screen.getByLabelText('최초 저장일 끝'))
     for (const name of ['사업자등록번호', '상호', '사업체 구분', '등록 상태']) expect(within(form).getByLabelText(name)).toBeInTheDocument()

@@ -20,7 +20,7 @@ import { EnrollmentScreen } from './screens/EnrollmentScreen'
 import { HomeScreen } from './screens/HomeScreen'
 import { LoginScreen } from './screens/LoginScreen'
 import { BusinessProfileFormScreen } from './screens/BusinessProfileFormScreen'
-import { BusinessesScreen, markBusinessListStale, openBusinessIn, showBusinessListIn } from './screens/BusinessesScreen'
+import { BusinessesScreen, clearBusinessNextSteps, markBusinessListStale, markBusinessNextSteps, openBusinessIn, showBusinessListIn } from './screens/BusinessesScreen'
 import { MerchantRegistrationScreen, registrationHandoffState, startWithBusiness } from './screens/MerchantRegistrationScreen'
 import { MerchantsScreen, showMerchantListIn } from './screens/MerchantsScreen'
 import { PaymentOpsScreen } from './screens/PaymentOpsScreen'
@@ -188,7 +188,11 @@ export function App({ api: injected }: { api?: AdminApi } = {}) {
 
   // 보이지 않는 화면으로는 가지 않는다(표시 규칙 — 서버도 따로 거부한다).
   const visible = (target: View) => target === 'home' || menus.some((m) => pagesOf(m).some((t) => t.page === target))
-  const open = (target: View) => setView(visible(target) ? target : 'home')
+  const open = (target: View) => {
+    // BIZ-GUIDE-ALIGN-001 §5.4(리뷰 NIT-4): 사업자 화면을 떠나면 다음 업무 안내는 사라진다(App 메모리만).
+    if (target !== 'businesses') clearBusinessNextSteps(businessesMemory)
+    setView(visible(target) ? target : 'home')
+  }
   const menu = menus.find((m) => m.id === menuOf(view)) ?? menus[0]!
   /** 사업자 상세 링크(중복 안내 D-BIZ-003·가맹점 등록 ① DRAFT D-BIZ-006 ③·등록 성공 뒤 재조회 C-18): 사업자 조회 탭 + 메모리 선택(URL 없음). */
   const openBusiness = (businessId: string) => {
@@ -315,7 +319,17 @@ export function App({ api: injected }: { api?: AdminApi } = {}) {
             )}
             {page === 'businessRegistration' && (
               // BUSINESS-PROFILE-001 BIZ-4(C-27): 옛 번호·상호 두 칸 화면을 새 등록 폼으로 교체. 성공하면 사업자 조회 상세로(다시 읽기 — C-18).
-              <BusinessProfileFormScreen api={api} mode={{ kind: 'create' }} memory={businessMemory} workspace onSaved={(businessId) => { markBusinessListStale(businessesMemory); openBusiness(businessId) } /* ADMIN-BIZ-UI-FB-001 리뷰 m-3: 등록 뒤 목록으로 오면 다시 읽는다 */} onOpenBusiness={openBusiness} onBack={() => backToList('businesses')} onSessionEnded={sessionEnded} />
+              // BIZ-GUIDE-ALIGN-001 §5.3·§5.4: 중복 안내의 '이 사업자로 가맹점 등록'은 상세와 같은 이관 경로, REGISTERED 생성 성공이면 상세 상단 다음 업무 안내(열기 뒤 표시 — 메모리만).
+              <BusinessProfileFormScreen
+                api={api} mode={{ kind: 'create' }} memory={businessMemory} workspace
+                onSaved={(businessId, registered) => {
+                  markBusinessListStale(businessesMemory) // ADMIN-BIZ-UI-FB-001 리뷰 m-3: 등록 뒤 목록으로 오면 다시 읽는다
+                  openBusiness(businessId)
+                  if (registered) markBusinessNextSteps(businessesMemory, businessId)
+                }}
+                onOpenBusiness={openBusiness} onBack={() => backToList('businesses')} onSessionEnded={sessionEnded}
+                onContinue={continueToMerchantRegistration} handoffState={() => registrationHandoffState(registrationMemory)}
+              />
             )}
             {page === 'merchantRegistration' && (
               <MerchantRegistrationScreen

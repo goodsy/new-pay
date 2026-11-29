@@ -41,7 +41,7 @@ class MasterBusinessGatewaySpec : BehaviorSpec({
 
     StubMasterOpsServer.start()
     val json = JsonMapper.builder().build()
-    val golden: JsonNode = json.readTree(requireNotNull(javaClass.getResourceAsStream("/contracts/business-profile-response-shapes-v3.golden.json")).readAllBytes())
+    val golden: JsonNode = json.readTree(requireNotNull(javaClass.getResourceAsStream("/contracts/business-profile-response-shapes-v4.golden.json")).readAllBytes())
     fun g(name: String): String = json.writeValueAsString(golden.get(name))
 
     fun settings(read: Duration = Duration.ofSeconds(2)) = MasterOpsSettings(
@@ -69,12 +69,35 @@ class MasterBusinessGatewaySpec : BehaviorSpec({
             sent.forEach { listOf(it.method, it.query, it.signatureValid) shouldBe listOf("POST", null, true) }
             sent.forEach { String(it.body, Charsets.UTF_8) shouldNotContain "null" }
         }
+        Then("BIZ-GUIDE-ALIGN-001 S2-2: sort, direction, updated dates, contract status and a resolved sales manager (admin:<account>) are sent in a fixed order; MINE / Unresolved never reach MASTER") {
+            reply("$base/searches", 200, g("list"))
+            val before = StubMasterOpsServer.requestsForPath("$base/searches").size
+            val cursor = "biz_01JC0000000000000000000001.1.U.A.MTc5MTUxMTIwMDAwMA"
+            gateway().search(
+                BusinessSearchCriteria(
+                    after = cursor, sort = "UPDATED_AT", direction = "ASC", updatedFrom = "2026-11-01", updatedTo = "2026-11-30", contractStatus = "CONTRACT_ACTIVE",
+                    salesManager = com.paycore.admin.merchantops.application.provided.BusinessListSalesManagerFilter.Account("adm_01JC00000000000000000000S1"),
+                ),
+            ).shouldBeInstanceOf<MasterCallResult.Found>()
+            String(StubMasterOpsServer.requestsForPath("$base/searches").drop(before).single().body, Charsets.UTF_8) shouldBe
+                """{"after":"$cursor","sort":"UPDATED_AT","direction":"ASC","updatedFrom":"2026-11-01","updatedTo":"2026-11-30","contractStatus":"CONTRACT_ACTIVE",""" +
+                """"salesManager":"admin:adm_01JC00000000000000000000S1"}"""
+            listOf(
+                com.paycore.admin.merchantops.application.provided.BusinessListSalesManagerFilter.Mine,
+                com.paycore.admin.merchantops.application.provided.BusinessListSalesManagerFilter.Unresolved,
+            ).forEach { sm ->
+                runCatching { gateway().search(BusinessSearchCriteria(salesManager = sm)) }.isFailure shouldBe true
+            }
+            StubMasterOpsServer.requestsForPath("$base/searches").size shouldBe before + 1
+        }
         Then("lookup: the number only in the POST body (never in the path); found/not-found golden parse; a plain registrationNumber key in the answer is unreadable (fail-closed)") {
             reply("$base/registration-number-lookups", 200, g("lookupFound"))
             val r = gateway().lookup("9120000004").shouldBeInstanceOf<MasterCallResult.Found>()
             @Suppress("UNCHECKED_CAST")
             // 기대값 변경(MERCHANT-FLOW-001 FLOW-2d — Coordinator 결정 (a): 응답 키 추가, 완화 아님): businessContractStatus.
-            ((r.document["items"] as List<Map<String, Any?>>).single()).keys shouldBe setOf("businessId", "businessName", "registrationNumber", "registrationStatus", "businessContractStatus")
+            // 기대값 변경(BIZ-GUIDE-ALIGN-001 S3 T3-05 — 골든 v4, 추가형): merchantCount(종료 포함).
+            ((r.document["items"] as List<Map<String, Any?>>).single()).keys shouldBe
+                setOf("businessId", "businessName", "registrationNumber", "registrationStatus", "merchantCount", "businessContractStatus")
             val req = StubMasterOpsServer.requestsForPath("$base/registration-number-lookups").last()
             String(req.body, Charsets.UTF_8) shouldBe """{"registrationNumber":"9120000004"}"""
             req.path shouldNotContain "9120000004"
@@ -178,8 +201,9 @@ class MasterBusinessGatewaySpec : BehaviorSpec({
         Then("duplicate rejection carries existing (D-BIZ-003); a duplicate without existing, another rejection with existing or a reference on a rejection → Unknown(RESPONSE_UNREADABLE)") {
             reply(create, 200, g("duplicateRejected"))
             gateway().command(command(BusinessProfileOperation.CREATE)).shouldBeInstanceOf<MasterBusinessCommandResult.Decided>().existing shouldBe
+                // 기대값 변경(BIZ-GUIDE-ALIGN-001 S3 T3-05 — 골든 v4, 추가형): 기존 사업자의 가맹점 수(종료 포함).
                 linkedMapOf("businessId" to "biz_01JC0000000000000000000001", "businessName" to "DEMO 사업자 (운영값 아님)", "registrationNumber" to "0000000000",
-                    "registrationStatus" to "REGISTERED")
+                    "registrationStatus" to "REGISTERED", "merchantCount" to 1L)
             reply(create, 200, g("otherRejected"))
             gateway().command(command(BusinessProfileOperation.CREATE)) shouldBe MasterBusinessCommandResult.Decided(false, null, "BUSINESS_VERSION_CONFLICT", true, null)
             listOf(

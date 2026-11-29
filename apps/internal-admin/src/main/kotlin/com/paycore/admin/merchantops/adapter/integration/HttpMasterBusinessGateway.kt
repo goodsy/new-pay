@@ -1,6 +1,7 @@
 package com.paycore.admin.merchantops.adapter.integration
 
 import com.paycore.admin.merchantops.application.provided.BusinessFieldError
+import com.paycore.admin.merchantops.application.provided.BusinessListSalesManagerFilter
 import com.paycore.admin.merchantops.application.provided.BusinessSearchCriteria
 import com.paycore.admin.merchantops.application.required.MasterBusinessCommand
 import com.paycore.admin.merchantops.application.required.MasterBusinessCommandResult
@@ -62,6 +63,16 @@ class HttpMasterBusinessGateway(private val settings: MasterOpsSettings, private
         criteria.createdTo?.let { body["createdTo"] = it }
         criteria.after?.let { body["after"] = it }
         criteria.limit?.let { body["limit"] = it }
+        // BIZ-GUIDE-ALIGN-001 S2: 정렬·수정일·계약 상태·영업 담당자(풀린 계정만 — `admin:<actorId>`; 'MINE'·풀리지 않은 참조는 Use Case가 먼저 바꾸거나 막는다).
+        criteria.sort?.let { body["sort"] = it }
+        criteria.direction?.let { body["direction"] = it }
+        criteria.updatedFrom?.let { body["updatedFrom"] = it }
+        criteria.updatedTo?.let { body["updatedTo"] = it }
+        criteria.contractStatus?.let { body["contractStatus"] = it }
+        criteria.salesManager?.let { manager ->
+            require(manager is BusinessListSalesManagerFilter.Account) { "sales manager filter must be resolved to an account before MASTER" }
+            body["salesManager"] = "admin:" + manager.actorId
+        }
         return query("business-search", HttpMethod.POST, "$BASE/searches", json.writeValueAsBytes(body), MasterResponseShape.BUSINESS_LIST)
     }
 
