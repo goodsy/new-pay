@@ -6975,7 +6975,7 @@
     },
     {
       "id": "Q-GUIDE-8",
-      "status": "PROPOSED",
+      "status": "ANSWERED",
       "question": "지침 §11 docs/domains/business/·BIZ-POL 번호 vs 기존 BR-BIZ 대장·DECISIONS·repository 체계",
       "recommended": "기존 체계 + BIZ-POL↔BR-BIZ 대응표",
       "alternative": "새 폴더 기준 / 새 폴더는 요약만",
@@ -6983,9 +6983,9 @@
       "dependentTasks": [],
       "askedAt": "2026-11-30",
       "origin": "사용자 제공 'PayCore IMS 사업자 관리 도메인 및 신규 등록 기능 개선 지침서' 대조(2026-11-30)",
-      "humanAnswer": "보류 — Coordinator가 문서 정리 분석안을 내면 검토 후 결정",
-      "humanEvidence": "AskUserQuestion 답 (2026-11-30, 사업자 관리 지침서 대조)",
-      "appliedSpec": null
+      "humanAnswer": "A안 기본 + C안 보완: BR 대장 정본 유지, 지침 원문 baseline 보존, 지침↔규칙 대응표, rule-trace 유지, 규칙 중복 관리 금지, docs/domains/business/README.md 도메인 안내(정의·흐름·정책·명세 링크), 다른 도메인(계약·가맹점·대리점 AID·결제·정산)도 같은 원칙, 미구현 기능은 확정 규칙과 구분",
+      "humanEvidence": "사용자 메시지 (2026-11-30)",
+      "appliedSpec": "D-GOV-033"
     },
     {
       "id": "Q-GUIDE-14",
