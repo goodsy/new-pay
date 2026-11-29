@@ -5,6 +5,7 @@ import com.paycore.master.merchant.application.provided.AdminRequest
 import com.paycore.master.merchant.application.provided.CompleteBusinessRegistrationCommand
 import com.paycore.master.merchant.application.provided.CreateBusinessCommand
 import com.paycore.master.merchant.application.provided.ProposeBusinessCriticalChangeCommand
+import com.paycore.master.merchant.application.provided.SalesManagerReferenceFormat
 import com.paycore.master.merchant.application.provided.UpdateBusinessCommand
 import com.paycore.master.merchant.domain.ActorRef
 import com.paycore.master.merchant.domain.ApprovalEvidence
@@ -36,6 +37,7 @@ import com.paycore.master.merchant.domain.PersonName
 import com.paycore.master.merchant.domain.PhoneNumber
 import com.paycore.master.merchant.domain.PostalCode
 import com.paycore.master.merchant.domain.RepresentativeType
+import com.paycore.master.merchant.domain.SalesManagerRef
 import tools.jackson.core.StreamReadFeature
 import tools.jackson.databind.DeserializationFeature
 import tools.jackson.databind.JsonNode
@@ -85,6 +87,12 @@ object BusinessProfileRequestParser {
     /** BIZ-CRIT-APPROVAL-001 BR-BIZ-391: update·complete의 **선택 key** `evidenceRef`(없거나 null = 근거 없음 — 기존 ADMIN 본문 그대로 받는다). */
     private const val EVIDENCE = "evidenceRef"
 
+    /**
+     * ADMIN-BIZ-UI-FB-001 B4(§4.6·§4.11): REGISTERED 생성·등록 완료의 **선택 key** `salesManager`(없거나 null = 지정 없음 — 기존 ADMIN 본문 그대로 받는다). 값은 ADMIN 정규형
+     * `admin:adm_<ULID>`만 — 빈 값 REQUIRED, 그 밖(`system:demo-seed` 포함 — Demo seed 경로만 쓰는 값) FORMAT(path `salesManager`, 저장 없음). DRAFT 생성 본문에 오면 모르는 key(구조 위반).
+     */
+    private const val SALES_MANAGER = "salesManager"
+
     /** BIZ-CRIT-APPROVAL-001 §5.1 제안: update 본문 + `evidenceRef`(필수 문자열). 번호·등록 상태 key는 없다(오면 모르는 key → 400 — P-6). */
     private val PROPOSAL = UPDATE + EVIDENCE
     private val EVIDENCE_TEXT = Regex("^[A-Za-z0-9._:#/-]{1,128}$")
@@ -101,17 +109,19 @@ object BusinessProfileRequestParser {
     private val DATE_TEXT = Regex("^[0-9]{4}-[0-9]{2}-[0-9]{2}$")
     private val DATE: DateTimeFormatter = DateTimeFormatter.ofPattern("uuuu-MM-dd").withResolverStyle(ResolverStyle.STRICT)
 
-    fun create(body: ByteArray): BusinessCommandParse<CreateBusinessCommand> = parse(body, CREATE) { root, v ->
+    fun create(body: ByteArray): BusinessCommandParse<CreateBusinessCommand> = parse(body, CREATE, optional = setOf(SALES_MANAGER)) { root, v ->
         val target = when (text(root, "registrationStatus")) {
             BusinessRegistrationStatus.DRAFT.name -> BusinessRegistrationStatus.DRAFT
             BusinessRegistrationStatus.REGISTERED.name -> BusinessRegistrationStatus.REGISTERED
             else -> throw Malformed()
         }
+        if (target == BusinessRegistrationStatus.DRAFT && root.has(SALES_MANAGER)) throw Malformed()
         val request = request(root)
         val number = v.value("registrationNumber", text(root, "registrationNumber"), BusinessRegistrationNumber::errorOf, ::BusinessRegistrationNumber)
+        val manager = salesManager(root, v)
         val content = v.content(root)
         v.finish(target, content.type, number, content.name, content.profile) { type, n, name, profile ->
-            CreateBusinessCommand(request, target, type, requireNotNull(n), name, profile)
+            CreateBusinessCommand(request, target, type, requireNotNull(n), name, profile, manager)
         }
     }
 
@@ -125,14 +135,27 @@ object BusinessProfileRequestParser {
         }
     }
 
-    fun completeRegistration(body: ByteArray): BusinessCommandParse<CompleteBusinessRegistrationCommand> = parse(body, UPDATE, optional = setOf(EVIDENCE)) { root, v ->
-        val (request, id, version) = target(root)
-        val reason = v.optValue("reason", optText(root, "reason"), BusinessChangeReason::errorOf, ::BusinessChangeReason)
-        val evidence = root.get(EVIDENCE)?.let { v.optValue(EVIDENCE, optText(root, EVIDENCE), ::evidenceErrorOf, ::EvidenceRef) }
-        val content = v.content(root)
-        v.finish(BusinessRegistrationStatus.REGISTERED, content.type, null, content.name, content.profile) { type, _, name, profile ->
-            CompleteBusinessRegistrationCommand(request, id, version, reason, type, name, profile, evidence)
+    fun completeRegistration(body: ByteArray): BusinessCommandParse<CompleteBusinessRegistrationCommand> =
+        parse(body, UPDATE, optional = setOf(EVIDENCE, SALES_MANAGER)) { root, v ->
+            val (request, id, version) = target(root)
+            val reason = v.optValue("reason", optText(root, "reason"), BusinessChangeReason::errorOf, ::BusinessChangeReason)
+            val evidence = root.get(EVIDENCE)?.let { v.optValue(EVIDENCE, optText(root, EVIDENCE), ::evidenceErrorOf, ::EvidenceRef) }
+            val manager = salesManager(root, v)
+            val content = v.content(root)
+            v.finish(BusinessRegistrationStatus.REGISTERED, content.type, null, content.name, content.profile) { type, _, name, profile ->
+                CompleteBusinessRegistrationCommand(request, id, version, reason, type, name, profile, evidence, manager)
+            }
         }
+
+    /** 선택 key `salesManager`(없음·null = 지정 없음). 형식은 관리 채널 정규형만([SalesManagerReferenceFormat.ADMIN_ACCOUNT]). */
+    private fun salesManager(root: JsonNode, v: Values): SalesManagerRef? =
+        root.get(SALES_MANAGER)?.let { v.optValue(SALES_MANAGER, optText(root, SALES_MANAGER), ::salesManagerErrorOf, ::SalesManagerRef) }
+
+    /** ADMIN-BIZ-UI-FB-001 B4: 관리 채널 영업 담당자 형식(빈 값 REQUIRED, `admin:adm_<ULID>` 아님 FORMAT — `system:*` 포함). 배정 명령 parser도 쓴다. */
+    internal fun salesManagerErrorOf(raw: String): BusinessFieldErrorCode? = when {
+        raw.isEmpty() -> BusinessFieldErrorCode.REQUIRED
+        !SalesManagerReferenceFormat.ADMIN_ACCOUNT.matches(raw) -> BusinessFieldErrorCode.FORMAT
+        else -> null
     }
 
     /**

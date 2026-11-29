@@ -64,7 +64,8 @@
       "version": 0,
       "createdAt": "2026-11-17T01:00:00.000Z",
       "updatedAt": "2026-11-17T01:00:00.000Z",
-      "merchantCount": 1
+      "merchantCount": 1,
+      "registeredBy": "admin:adm_01JC00000000000000000000V1"
     },
     "registration": {
       "corporateRegistrationNumber": null,
@@ -105,7 +106,14 @@
         "phoneNumber": "01000000000",
         "primary": true
       }
-    ]
+    ],
+    "salesManager": {
+      "managerRef": "admin:adm_01JC00000000000000000000S1",
+      "assignmentSeq": 1,
+      "since": "2026-11-17T01:00:00.000Z"
+    },
+    "latestAssignmentSeq": 1,
+    "salesManagerRequired": true
   },
   "history": {
     "items": [
@@ -173,6 +181,57 @@
           }
         ],
         "evidence": "PRESENT"
+      },
+      {
+        "seq": 44,
+        "changeType": "BusinessSalesManagerAssigned",
+        "actorRef": "admin:adm_01JC00000000000000000000V1",
+        "occurredAt": "2026-11-17T04:00:00.000Z",
+        "reason": "DEMO 영업 담당 지정",
+        "changes": [
+          {
+            "field": "salesManager",
+            "before": null,
+            "after": "admin:adm_01JC00000000000000000000S1"
+          }
+        ]
+      },
+      {
+        "seq": 45,
+        "changeType": "BusinessContactsConsolidated",
+        "actorRef": "system:migration",
+        "occurredAt": "2026-11-17T05:00:00.000Z",
+        "reason": null,
+        "changes": [
+          {
+            "field": "contacts",
+            "ended": [
+              {
+                "name": "D******",
+                "email": "d***@p***.test",
+                "phoneNumber": "****0000",
+                "primary": false,
+                "order": 1
+              },
+              {
+                "name": "D******",
+                "email": "d***@p***.test",
+                "phoneNumber": "****0001",
+                "primary": true,
+                "order": 2
+              }
+            ],
+            "added": [
+              {
+                "name": "D******",
+                "email": "d***@p***.test",
+                "phoneNumber": "****0001",
+                "primary": true,
+                "order": 1
+              }
+            ]
+          }
+        ]
       }
     ],
     "nextAfter": null

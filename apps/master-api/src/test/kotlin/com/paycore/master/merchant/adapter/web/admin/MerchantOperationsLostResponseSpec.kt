@@ -91,7 +91,10 @@ class MerchantOperationsLostResponseSpec(
             count("SELECT COUNT(*) FROM admin_request WHERE idempotency_key = ?", s.idempotencyKey) shouldBe 1L
             count("SELECT COUNT(*) FROM business WHERE registration_number = ?", brn) shouldBe 1L
             count("SELECT COUNT(*) FROM business_representative WHERE business_id = ?", businessId) shouldBe 2L
-            count("SELECT COUNT(*) FROM master_change_history WHERE aggregate_id = ?", businessId) shouldBe 1L
+            // 기대값 변경(ADMIN-BIZ-UI-FB-001 B4 §4.8 — 추가형): REGISTERED 생성은 생성 이력 1행 + 영업 담당자 배정 이력 1행(같은 요청 하나 — 재전송으로 늘지 않는다).
+            count("SELECT COUNT(*) FROM master_change_history WHERE aggregate_id = ? AND change_type = 'BusinessCreated'", businessId) shouldBe 1L
+            count("SELECT COUNT(*) FROM master_change_history WHERE aggregate_id = ? AND change_type = 'BusinessSalesManagerAssigned'", businessId) shouldBe 1L
+            count("SELECT COUNT(DISTINCT request_record_id) FROM master_change_history WHERE aggregate_id = ?", businessId) shouldBe 1L
             count("SELECT COUNT(*) FROM outbox_event WHERE aggregate_id = ?", businessId) shouldBe 1L
             OnboardingFixture.runtime(container).use {
                 it.scalar("SELECT correlation_id FROM outbox_event WHERE aggregate_id = ?", businessId)

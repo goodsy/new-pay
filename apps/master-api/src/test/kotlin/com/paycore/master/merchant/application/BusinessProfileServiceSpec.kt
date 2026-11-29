@@ -83,7 +83,9 @@ class BusinessProfileServiceSpec(
         number: BusinessRegistrationNumber = BusinessFixtures.registrationNumber(),
         name: String = "사업자 상호",
         k: AdminIdempotencyKey = key(),
-    ) = CreateBusinessCommand(request(k), status, type, number, DisplayName(name), profile)
+        // ADMIN-BIZ-UI-FB-001 B4(§4.6): REGISTERED 생성 = 영업 담당자 필수(시험 운영자 참조). 필수 규칙 자체는 BusinessSalesManagerServiceSpec이 시험한다.
+        salesManager: com.paycore.master.merchant.domain.SalesManagerRef? = com.paycore.master.merchant.domain.BusinessSalesManagerFixtures.DEMO_OPERATOR_REF.takeIf { status == REGISTERED },
+    ) = CreateBusinessCommand(request(k), status, type, number, DisplayName(name), profile, salesManager)
 
     fun update(
         id: String,
@@ -96,7 +98,10 @@ class BusinessProfileServiceSpec(
     ) = UpdateBusinessCommand(request(k), BusinessId(id), version, reason?.let(::BusinessChangeReason), type, DisplayName(name), profile)
 
     fun complete(id: String, version: Long, profile: BusinessProfile = individualProfile(), name: String = "사업자 상호", reason: String? = null, k: AdminIdempotencyKey = key()) =
-        CompleteBusinessRegistrationCommand(request(k), BusinessId(id), version, reason?.let(::BusinessChangeReason), BusinessType.INDIVIDUAL, DisplayName(name), profile)
+        CompleteBusinessRegistrationCommand(
+            request(k), BusinessId(id), version, reason?.let(::BusinessChangeReason), BusinessType.INDIVIDUAL, DisplayName(name), profile,
+            salesManager = com.paycore.master.merchant.domain.BusinessSalesManagerFixtures.DEMO_OPERATOR_REF, // B4 §4.6: 등록 완료 = 영업 담당자 필수
+        )
 
     fun history(id: String): List<Pair<String, Map<*, *>>> = runtime(container).use { c ->
         c.prepareStatement("SELECT change_type, detail FROM master_change_history WHERE aggregate_type = 'Business' AND aggregate_id = ? ORDER BY id").use { ps ->
@@ -134,7 +139,9 @@ class BusinessProfileServiceSpec(
             val corporation = succeeded(service.create(create(BusinessFixtures.corporationProfile(), type = BusinessType.CORPORATION)))
             listOf(draft, individual, corporation).map { listOf(status(it), version(it)) } shouldBe
                 listOf(listOf("DRAFT", 0L), listOf("REGISTERED", 0L), listOf("REGISTERED", 0L))
-            val (type, detail) = history(individual).single()
+            // 기대값 변경(ADMIN-BIZ-UI-FB-001 B4 §4.8 — 추가형): REGISTERED 생성은 영업 담당자 배정 이력 행이 따로 하나 더 있다(Outbox 없음 — 아래 outbox 단언 불변).
+            history(individual).map { it.first } shouldBe listOf("BusinessCreated", "BusinessSalesManagerAssigned")
+            val (type, detail) = history(individual).first()
             type shouldBe "BusinessCreated"
             listOf(detail["registrationStatus"], detail["version"], (detail["registrationNumberMasked"] as String).endsWith("*******"), detail.containsKey("reason")) shouldBe
                 listOf("REGISTERED", 0, true, false)
@@ -266,7 +273,8 @@ class BusinessProfileServiceSpec(
             ) shouldBe listOf("REJECTED", "BUSINESS_INACTIVE", null)
             service.update(command).toString() shouldBe "Rejected(rejection=BUSINESS_INACTIVE, reference=null, replayed=true)"
             listOf(footprint(id), version(id), status(id), adminRequests(k)) shouldBe listOf(before, 0L, "INACTIVE", 1L)
-            history(id).map { it.first } shouldBe listOf("BusinessCreated")
+            // 기대값 변경(B4 §4.8 — 추가형): 생성 요청의 영업 담당자 배정 이력 행(거절된 수정은 이력을 더하지 않는다 — 의도 불변).
+            history(id).map { it.first } shouldBe listOf("BusinessCreated", "BusinessSalesManagerAssigned")
             outbox(id).map { it.first } shouldBe listOf("BusinessCreated")
         }
 
@@ -311,7 +319,8 @@ class BusinessProfileServiceSpec(
             service.update(update(id, 0, added)) shouldBe AdminCommandResult.Rejected(MasterRejection.BUSINESS_CRITICAL_CHANGE_APPROVAL_REQUIRED, null, replayed = false)
             service.update(update(id, 0, added, name = "새 상호", reason = "공동대표 체제 전환")) shouldBe
                 AdminCommandResult.Rejected(MasterRejection.BUSINESS_CRITICAL_CHANGE_APPROVAL_REQUIRED, null, replayed = false)
-            listOf(history(id).size, version(id)) shouldBe listOf(1, 0L)
+            // 기대값 변경(B4 §4.8): 생성 이력 + 영업 담당자 배정 이력 = 2행(거절은 이력을 더하지 않는다 — 의도 불변).
+            listOf(history(id).size, version(id)) shouldBe listOf(2, 0L)
             service.update(update(id, 3, name = "또 다른 상호", reason = "x")) shouldBe AdminCommandResult.Rejected(MasterRejection.BUSINESS_VERSION_CONFLICT, null, replayed = false)
             service.update(update(BusinessFixtures.individualRegistered().business.id.value, 0)) shouldBe
                 AdminCommandResult.Rejected(MasterRejection.BUSINESS_NOT_FOUND, null, replayed = false)
@@ -367,7 +376,8 @@ class BusinessProfileServiceSpec(
             faults.reset()
             ids.forceNext(BusinessId.PREFIX, id)
             service.create(create(BusinessFixtures.corporationProfile(), type = BusinessType.CORPORATION, k = k)) shouldBe AdminCommandResult.Succeeded(id, replayed = false)
-            footprint(id) shouldBe listOf(1L, 1L, 2L, 2L, 4L, 1L, 1L)
+            // 기대값 변경(B4): 법인 Fixture 담당자 1명(D-GOV-028 ②), 이력 = 생성 + 영업 담당자 배정 2행(Outbox 1 불변).
+            footprint(id) shouldBe listOf(1L, 1L, 2L, 1L, 4L, 2L, 1L)
         }
 
         Then("a DB CHECK violation (3819) inside the same transaction also rolls everything back") {

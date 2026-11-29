@@ -1,4 +1,4 @@
-import type { BusinessDetail, BusinessHistoryChange, BusinessProfileContent, BusinessRegistrationStatus } from '../api/adminApi'
+import type { BusinessDetail, BusinessHistoryChange, BusinessProfileContent, BusinessRegistrationStatus, InternalManagerView } from '../api/adminApi'
 import type { FieldError } from '../errors/fieldErrors'
 
 /**
@@ -22,6 +22,9 @@ export const CHANGE_TYPE_LABELS: Readonly<Record<string, string>> = {
   BusinessRegistrationCompleted: '등록 완료',
   // 옛 사업자 등록 경로(BIZ-4 전환에서 제거 — C-27)가 남긴 이력 행.
   BusinessRegistered: '등록(이전 경로)',
+  // ADMIN-BIZ-UI-FB-001 B4(§4.8): 영업 담당자 배정(배정 명령·등록 완료와 함께 지정)·V28 사업자 담당자 1명 정리.
+  BusinessSalesManagerAssigned: '영업 담당자 지정',
+  BusinessContactsConsolidated: '사업자 담당자 정리(이관)',
 }
 /** 이력 `changes[].field` → 항목 이름(MASTER `BusinessProfileChange` field 이름). */
 export const HISTORY_FIELD_LABELS: Readonly<Record<string, string>> = {
@@ -36,7 +39,26 @@ export const HISTORY_FIELD_LABELS: Readonly<Record<string, string>> = {
   representatives: '대표자',
   categories: '업태·종목',
   addresses: '주소',
-  contacts: '등록 담당자',
+  // ADMIN-BIZ-UI-FB-001 B4(D-GOV-028 ② — 용어 반전): 사업자 측 연락 담당자 = '사업자 담당자'(옛 '등록 담당자'), 내부 영업 담당자 배정 = '영업 담당자'.
+  contacts: '사업자 담당자',
+  salesManager: '영업 담당자',
+}
+
+/** 최대 사업자 담당자 수(ADMIN-BIZ-UI-FB-001 B4 — D-GOV-028 ②: 1명, 서버 규칙 복제). */
+export const MAX_CONTACTS = 1
+
+/**
+ * 내부 담당자 표시(ADMIN 투영 — 계정 키 없음, §4.3·§4.7): 운영자 표시명 / 'Demo seed' / '시스템(이관)' / '확인 불가'. 운영자가 비활성·OPERATOR 역할 없음이면 그 상태를 덧붙인다
+ * (영업 담당자는 재지정 필요 — BR-BIZ-421: 자동 해제하지 않고 표시만).
+ */
+export function internalManagerText(view: InternalManagerView | null | undefined, role: 'registrant' | 'salesManager'): string {
+  if (!view) return '미지정'
+  if (view.kind === 'DEMO_SEED') return 'Demo seed'
+  if (view.kind === 'SYSTEM') return '시스템(이관)'
+  if (view.kind === 'UNKNOWN' || view.name === null) return '확인 불가'
+  if (view.active === false) return `${view.name} (비활성${role === 'salesManager' ? ' — 재지정 필요' : ''})`
+  if (role === 'salesManager' && view.operator === false) return `${view.name} (운영자 역할 없음 — 재지정 필요)`
+  return view.name
 }
 
 /** 진위확인(TC-21): 이번 범위는 `NOT_CHECKED`만 — 항상 "미검증". 다른 값이 오면 꾸미지 않고 원래 code(성공 위조 없음). */
@@ -298,7 +320,10 @@ export function validateForm(form: BusinessForm, registrationNumber: string | nu
     add('addresses', 'ACTUAL_SAME_AS_REGISTERED')
   }
   const primaries = form.contacts.filter((c) => c.primary).length
+  // ADMIN-BIZ-UI-FB-001 B4(§4.2 — 서버 복제): 사업자 담당자 1명, 1명이면 기본 담당자.
+  if (form.contacts.length > MAX_CONTACTS) add('contacts', 'TOO_MANY')
   if (primaries > 1) add('contacts', 'PRIMARY_MULTIPLE')
+  if (form.contacts.length === 1 && primaries === 0) add('contacts', 'PRIMARY_REQUIRED')
   if (target === 'REGISTERED') {
     if (form.openingDate === '') add('registration.openingDate', 'REQUIRED')
     if (form.phoneNumber === '') add('registration.phoneNumber', 'REQUIRED')
@@ -349,12 +374,13 @@ const FIELD_ERROR_MESSAGES: Readonly<Record<string, string>> = {
   REQUIRED: '필수 입력입니다.',
   FORMAT: '형식이 올바르지 않습니다.',
   TOO_LONG: '허용 길이를 넘었습니다.',
-  TOO_MANY: '개수 상한을 넘었습니다(대표자 5·업태 10·종목 10·주소 유형별 1·등록 담당자 5).',
+  TOO_MANY: '개수 상한을 넘었습니다(대표자 5·업태 10·종목 10·주소 유형별 1·사업자 담당자 1).',
   DUPLICATE: '같은 이름이 이미 있습니다.',
   NOT_ALLOWED: '이 사업체 구분에서는 입력할 수 없습니다.',
   SOLE_WITH_OTHERS: '단독 대표는 대표자가 1명일 때만 고를 수 있습니다(2명 이상이면 공동·각자).',
-  PRIMARY_REQUIRED: '기본 등록 담당자를 1명 고르세요.',
-  PRIMARY_MULTIPLE: '기본 등록 담당자는 1명만 고를 수 있습니다.',
+  // 리뷰 NIT-4: 화면은 기본 담당자 선택이 없다(늘 기본) — 서버와 어긋날 때만 보이는 문구.
+  PRIMARY_REQUIRED: '사업자 담당자 정보가 저장 규칙과 맞지 않습니다. 화면을 다시 불러온 뒤 다시 저장하세요.',
+  PRIMARY_MULTIPLE: '사업자 담당자는 1명만 둘 수 있습니다.',
   ACTUAL_SAME_AS_REGISTERED: '실사업장 주소가 사업장 주소와 같습니다(다를 때만 입력하세요).',
   BUSINESS_TYPE_ITEM_REQUIRED: '업태와 종목을 각각 1개 이상 입력하세요.',
   CARD_NUMBER_PATTERN: '카드 번호처럼 보이는 13~19자리 숫자가 있어 저장할 수 없습니다. 카드 번호는 적지 말고, 다른 번호라면 숫자 묶음 사이에 구분 기호를 더 넣어 주세요.',
@@ -375,6 +401,9 @@ const FORMAT_HINTS: Readonly<Record<string, string>> = {
 }
 
 export function fieldErrorMessage(key: string, code: string): string {
+  // ADMIN-BIZ-UI-FB-001 B4(§4.5·§4.6): 영업 담당자 칸 — 필수(새 등록 완료), 고른 사람 지정 불가(목록 만료·비활성·운영자 역할 없음).
+  if (key === 'salesManager' && code === 'REQUIRED') return '영업 담당자를 고르세요(새 등록 완료 시 필수).'
+  if (key === 'salesManager' && code === 'NOT_ALLOWED') return '고른 영업 담당자를 지정할 수 없습니다(목록이 만료됐거나 비활성·운영자 역할 없음). 목록을 다시 불러와 고르세요.'
   if (code === 'FORMAT') {
     const hint = FORMAT_HINTS[key] ?? FORMAT_HINTS[key.slice(key.lastIndexOf('.') + 1)]
     if (hint) return hint
@@ -467,6 +496,13 @@ function rowText(field: string, row: Record<string, unknown>): string {
 
 function valueText(field: string, value: unknown): string {
   if (value === null || value === undefined) return '없음'
+  // ADMIN-BIZ-UI-FB-001 B4(§4.8): 영업 담당자 이력 값 = ADMIN 투영 `{kind, name, active}`(계정 키 없음).
+  if (field === 'salesManager') {
+    // 리뷰 MINOR-1: 투영되지 않은 값(문자열 — 계정 참조일 수 있다)은 그리지 않는다('확인 불가').
+    if (typeof value !== 'object') return '확인 불가'
+    const v = value as Partial<InternalManagerView>
+    return internalManagerText({ kind: v.kind ?? 'UNKNOWN', name: v.name ?? null, active: v.active ?? null, operator: null }, 'registrant')
+  }
   const s = String(value)
   if (field === 'registrationStatus') return labelIn(REGISTRATION_STATUS_LABELS, s)
   if (field === 'businessType') return labelIn(BUSINESS_TYPE_LABELS, s)

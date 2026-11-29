@@ -110,8 +110,9 @@ class MasterBusinessGatewaySpec : BehaviorSpec({
             @Suppress("UNCHECKED_CAST")
             // 기대값 변경(S4 리뷰 N-3): 골든 이력에 evidence 변형(seq 43)이 더해져 세 번째 항목도 PRESENT.
             val items = ((gateway().history(id, 0) as MasterCallResult.Found).document["items"] as List<Map<String, Any?>>)
-            items.map { it["evidence"] } shouldBe listOf(null, "PRESENT", "PRESENT")
-            items.map { it.containsKey("evidence") } shouldBe listOf(false, true, true)
+            // 기대값 변경(ADMIN-BIZ-UI-FB-001 B4 — 골든 v3 갱신, 추가형): 영업 담당자 배정(seq 44)·담당자 이관(seq 45) 항목은 evidence 키 없음.
+            items.map { it["evidence"] } shouldBe listOf(null, "PRESENT", "PRESENT", null, null)
+            items.map { it.containsKey("evidence") } shouldBe listOf(false, true, true, false, false)
             reply("$base/$id/history/after/0", 200, withEvidence.replace("\"evidence\":\"PRESENT\"", "\"evidence\":\"REG-DOC/9\""))
             gateway().history(id, 0) shouldBe MasterCallResult.Unavailable("RESPONSE_UNREADABLE")
         }

@@ -46,12 +46,12 @@ internal object MasterPersistenceMapper {
         BusinessId(row.businessId), BusinessRegistrationNumber(row.registrationNumber), DisplayName(row.displayName),
         row.businessType?.let(BusinessType::valueOf), BusinessRegistrationStatus.valueOf(row.registrationStatus),
         BusinessVerificationStatus.valueOf(row.verificationStatus), Lifecycle.valueOf(row.lifecycle), row.createdAt, ActorRef(row.createdBy),
-        row.updatedAt, ActorRef(row.updatedBy), checkNotNull(row.version) { "stored business has no version" },
+        row.updatedAt, ActorRef(row.updatedBy), checkNotNull(row.version) { "stored business has no version" }, row.salesManagerRequired,
     )
 
     fun businessRow(b: Business) = JpaBusinessEntity.newRow(
         b.id.value, b.registrationNumber.value, b.displayName.value, b.lifecycle.name, b.createdAt, b.createdBy.value,
-        b.businessType?.name, b.registrationStatus.name, b.verificationStatus.name, b.updatedAt, b.updatedBy.value,
+        b.businessType?.name, b.registrationStatus.name, b.verificationStatus.name, b.updatedAt, b.updatedBy.value, b.salesManagerRequired,
     )
 
     /** MERCHANT-CODE-001: 배정 행(seq 오름차순)을 함께 받아 조립한다 — 배정 없음은 Domain 불변식 위반(결함 신호, IllegalState). */

@@ -303,6 +303,30 @@ class BusinessProfileServiceSpec : BehaviorSpec({
         }
     }
 
+    Given("ADMIN-BIZ-UI-FB-001 B4 사업자 담당자 1명(§4.2 — D-GOV-028 ② 정책 반영, MASTER 복제 규칙)") {
+        Then("2 contacts → contacts TOO_MANY (DRAFT·REGISTERED), 1 non-primary → PRIMARY_REQUIRED regardless of status, DRAFT with 0 contacts passes; the body parser refuses 2 contacts structurally") {
+            fun run(content: BusinessProfileContent, status: String) = Fixture().service.execute(operatorId, BusinessInputFixture.create(sub(), status, content = content), ctx)
+            val base = BusinessInputFixture.individualRegistered()
+            fun withContacts(contacts: List<BusinessContactInput>, from: BusinessProfileContent = base) =
+                BusinessProfileContent(from.businessType, from.displayName, from.registration, from.representatives, from.categories, from.addresses, contacts)
+            val one = base.contacts.single()
+            val second = BusinessContactInput("둘째 담당", "two@paycore.test", "01022223333", false)
+            listOf("DRAFT", "REGISTERED").forEach { status ->
+                withClue(status) {
+                    run(withContacts(listOf(one, second)), status) shouldBe BusinessProfileResult.InvalidInput(listOf(BusinessFieldError("contacts", "TOO_MANY")))
+                    run(withContacts(listOf(BusinessContactInput(one.name, one.email, one.phoneNumber, false))), status) shouldBe
+                        BusinessProfileResult.InvalidInput(listOf(BusinessFieldError("contacts", "PRIMARY_REQUIRED")))
+                }
+            }
+            (run(withContacts(emptyList(), BusinessInputFixture.draftMinimal()), "DRAFT") is BusinessProfileResult.Decided) shouldBe true
+            val twoContacts = BusinessInputFixture.createJson(sub(), BusinessInputFixture.randomNumber(), content = withContacts(listOf(one, second)))
+            com.paycore.admin.merchantops.adapter.web.BusinessProfileBodyParser.parse(BusinessProfileOperation.CREATE, null, twoContacts.toByteArray()) shouldBe null
+            com.paycore.admin.merchantops.adapter.web.BusinessProfileBodyParser.parse(
+                BusinessProfileOperation.CREATE, null, BusinessInputFixture.createJson(sub(), BusinessInputFixture.randomNumber()).toByteArray(),
+            ).shouldBeInstanceOf<com.paycore.admin.merchantops.application.provided.BusinessProfileRequest.Create>()
+        }
+    }
+
     Given("BIZ-3-1 windows and the shared registration-number bucket") {
         Then("registration window exceeded → 429 + RATE_LIMITED, no MASTER call (window shared by the three operations of this service)") {
             val f = Fixture(registrationsPerMinute = 2)

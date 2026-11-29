@@ -16,7 +16,14 @@ sealed interface BusinessProfileRequest {
         val registrationStatus: String,
         val registrationNumber: String,
         override val content: BusinessProfileContent,
+        /** ADMIN-BIZ-UI-FB-001 B4(§4.6): REGISTERED 생성의 영업 담당자(화면 불투명 참조를 푼 결과 — 없으면 null, DRAFT 생성은 항상 null). */
+        val salesManager: SalesManagerChoice? = null,
     ) : BusinessProfileRequest {
+        init {
+            require(salesManager == null || registrationStatus == "REGISTERED") { "a sales manager is sent only with a REGISTERED creation" }
+            require(salesManager != SalesManagerChoice.Release) { "a creation cannot release a sales manager" }
+        }
+
         override val operation: BusinessProfileOperation get() = BusinessProfileOperation.CREATE
 
         override fun toString(): String = "BusinessProfileRequest.Create(status=$registrationStatus, ***)"
@@ -32,9 +39,13 @@ sealed interface BusinessProfileRequest {
         override val content: BusinessProfileContent,
         /** BIZ-CRIT-APPROVAL-001 BR-BIZ-391: 1인 경로 선택 근거 참조(없으면 null — MASTER 본문에 key를 보내지 않는다). 감사에는 있음 표시만. */
         val evidenceRef: String? = null,
+        /** ADMIN-BIZ-UI-FB-001 B4(§4.6): 등록 완료의 영업 담당자(없으면 null — MASTER 본문에 key를 보내지 않아 지문이 배포 전과 같다, MINOR-B). 수정에는 없다. */
+        val salesManager: SalesManagerChoice? = null,
     ) : BusinessProfileRequest {
         init {
             require(operation != BusinessProfileOperation.CREATE) { "a change is an update or a registration completion" }
+            require(salesManager == null || operation == BusinessProfileOperation.COMPLETE_REGISTRATION) { "a sales manager is sent only with a registration completion" }
+            require(salesManager != SalesManagerChoice.Release) { "a registration completion cannot release a sales manager" }
         }
 
         override fun toString(): String = "BusinessProfileRequest.Change(operation=$operation, version=$version, ***)"
@@ -79,4 +90,34 @@ class BusinessAddressInput(val addressType: String, val postalCode: String, val 
 
 class BusinessContactInput(val name: String, val email: String, val phoneNumber: String, val primary: Boolean) {
     override fun toString(): String = "BusinessContactInput(***)"
+}
+
+/**
+ * ADMIN-BIZ-UI-FB-001 B4(§4.5·§4.6): 화면이 고른 영업 담당자(불투명 참조 — D-GOV-024 방식)를 웹 adapter가 이 세션 대응표로 푼 결과. 계정 키는 서버 안에서만 쓴다.
+ * - [Account]: 풀린 계정 키(`adm_<ULID>`) — Use Case가 ACTIVE + OPERATOR를 다시 본다(아니면 `salesManager NOT_ALLOWED`).
+ * - [Unresolved]: 참조를 풀지 못함(세션·만료·옛 목록·형식) → `salesManager NOT_ALLOWED`(MASTER 미호출, fail-closed).
+ * - [Release]: 해제(배정 명령만 — JSON null).
+ */
+sealed interface SalesManagerChoice {
+    data class Account(val actorId: String) : SalesManagerChoice {
+        override fun toString(): String = "Account(***)"
+    }
+
+    data object Unresolved : SalesManagerChoice
+
+    data object Release : SalesManagerChoice
+}
+
+/**
+ * 영업 담당자 배정 명령 입력(§4.5 — 화면 → ADMIN). [expectedCurrent]는 상세의 `latestAssignmentSeq`(종료 포함 최신 순번 — 0 이상), [reason]은 '사유 및 비고'(선택),
+ * [submissionId]는 멱등 키 재료(같은 값 재전송 = 같은 MASTER 키 → 저장 결과 재생). toString은 값을 가린다.
+ */
+class SalesManagerAssignRequest(
+    val businessId: String,
+    val submissionId: String,
+    val manager: SalesManagerChoice,
+    val expectedCurrent: Long,
+    val reason: String?,
+) {
+    override fun toString(): String = "SalesManagerAssignRequest(expectedCurrent=$expectedCurrent, ***)"
 }

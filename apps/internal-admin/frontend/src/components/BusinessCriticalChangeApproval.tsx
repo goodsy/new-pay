@@ -48,7 +48,7 @@ export function businessSnapshotOf(text: string): BusinessChangeSnapshot | null 
 const FIELD_LABELS: Readonly<Record<string, string>> = {
   displayName: '상호', businessType: '사업체 구분', 'registration.corporateRegistrationNumber': '법인등록번호', 'registration.openingDate': '개업일',
   'registration.englishName': '영문 상호', 'registration.phoneNumber': '사업체 전화', 'registration.email': '사업체 이메일', representatives: '대표자',
-  categories: '업태·종목', addresses: '주소', contacts: '등록 담당자',
+  categories: '업태·종목', addresses: '주소', contacts: '사업자 담당자', // ADMIN-BIZ-UI-FB-001 B4(D-GOV-028 ②): 옛 '등록 담당자'
 }
 
 export const businessKindLabel = (snapshot: BusinessChangeSnapshot | null) =>
@@ -68,7 +68,8 @@ function OriginalContent({ content }: { content: BusinessProposalOriginal['conte
     ['주소', content.addresses.map((a) => `${a.postalCode} ${a.baseAddress}${a.detailAddress ? ` ${a.detailAddress}` : ''}`).join(' / ') || '없음'],
     ['사업체 전화', r.phoneNumber ? formatPhone(r.phoneNumber) : '없음'],
     ['사업체 이메일', r.email ?? '없음'],
-    ['등록 담당자', content.contacts.map((c) => `${c.name}${c.primary ? '(기본)' : ''}`).join(', ') || '없음'],
+    // ADMIN-BIZ-UI-FB-001 B4(D-GOV-028 ②): 사업자 측 연락 담당자 = '사업자 담당자'(옛 제안 원문은 여러 명일 수 있어 그대로 나열).
+    ['사업자 담당자', content.contacts.map((c) => `${c.name}${c.primary ? '(기본)' : ''}`).join(', ') || '없음'],
   ]
   return (
     <section aria-label="변경 후 원문" className="flex flex-col gap-1 rounded-md border px-3 py-2 text-sm">

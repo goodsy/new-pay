@@ -20,6 +20,7 @@ import com.paycore.master.merchant.domain.BusinessFixtures.t0
 import com.paycore.master.merchant.domain.BusinessProfileEdit
 import com.paycore.master.merchant.domain.BusinessRegistrationStatus
 import com.paycore.master.merchant.domain.BusinessType
+import com.paycore.master.merchant.domain.completeRegistration
 import com.paycore.master.merchant.domain.BusinessVerificationStatus
 import com.paycore.master.merchant.domain.DisplayName
 import io.kotest.core.spec.style.BehaviorSpec
@@ -97,7 +98,7 @@ class JpaBusinessRepositorySpec(
                 created.business.registrationNumber, DisplayName("법인 상호"), BusinessType.CORPORATION, BusinessRegistrationStatus.REGISTERED,
                 BusinessVerificationStatus.NOT_CHECKED, 0L, t0, t0, operator,
             )
-            listOf(read.profile.representatives.size, read.profile.categories.size, read.profile.addresses.size, read.profile.contacts.size) shouldBe listOf(2, 4, 2, 2)
+            listOf(read.profile.representatives.size, read.profile.categories.size, read.profile.addresses.size, read.profile.contacts.size) shouldBe listOf(2, 4, 2, 1) // B4: 사업자 담당자 1명(Fixture)
             query("SELECT COUNT(*) FROM business_registration WHERE business_id = ?", created.business.id.value).single()[0] shouldBe "1"
         }
 
@@ -129,7 +130,8 @@ class JpaBusinessRepositorySpec(
                     val after = locked.profile.copy(
                         representatives = listOf(joint("이공동"), joint("최공동")),
                         addresses = listOf(registeredAddress("909호"), actualAddress()),
-                        contacts = listOf(contact(primary = false), contact("최보조", primary = true, email = "sub@example.test", phone = "0298765432")),
+                        // 기대값 변경(ADMIN-BIZ-UI-FB-001 B4 — D-GOV-028 ② 사업자 담당자 1명): 기본 담당자 교체(같은 순서 1·기본 — 현재 행 UNIQUE 3개가 모두 걸리는 flush 순서 시험).
+                        contacts = listOf(contact("최보조", primary = true, email = "sub@example.test", phone = "0298765432")),
                     )
                     locked.business.updateProfile(locked.profile, BusinessType.CORPORATION, locked.business.displayName, after, BusinessChangeReason("대표자 교체"), 0, NO_HISTORY, at, operator)
                 }
@@ -150,9 +152,7 @@ class JpaBusinessRepositorySpec(
             )
             contacts(id).map { it.drop(1) } shouldBe listOf(
                 listOf("김담당/1/1", "01:00:00", "01:00:01", operator.value),
-                listOf("최보조/0/2", "01:00:00", "01:00:01", operator.value),
-                listOf("김담당/0/1", "01:00:01", "open", null),
-                listOf("최보조/1/2", "01:00:01", "open", null),
+                listOf("최보조/1/1", "01:00:01", "open", null),
             )
             // 물리 삭제 0: 이전 행 ID가 모두 남아 있다(행 수 단조 증가).
             listOf(representatives(id), categories(id), addresses(id), contacts(id)).zip(before).forEach { (now, old) -> now.map { it[0] } shouldContainAll old.map { it[0] } }
@@ -163,7 +163,7 @@ class JpaBusinessRepositorySpec(
                     ?: emptySet()
             val updates = sql.filter { it.trimStart().startsWith("update", ignoreCase = true) }
             val childUpdates = updates.filter { s -> listOf("business_representative", "business_category", "business_address", "business_contact").any { s.contains("update $it ", true) } }
-            childUpdates.size shouldBe 4 // 대표자 1·주소 1·담당자 2 종료(등록정보·업태는 그대로)
+            childUpdates.size shouldBe 3 // 대표자 1·주소 1·담당자 1 종료(등록정보·업태는 그대로 — B4: 담당자 1명)
             childUpdates.map(::setColumns).toSet() shouldBe setOf(setOf("effective_to", "ended_by"))
             updates.filter { it.contains("update business ", true) }.flatMap(::setColumns).toSet().let { listOf("registration_number" in it, "created_at" in it, "business_id" in it) } shouldBe
                 listOf(false, false, false)

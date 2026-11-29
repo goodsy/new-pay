@@ -167,7 +167,8 @@ object OnboardingFixture {
         name: String = "Demo Business",
         adminRequest: AdminRequest = request(),
     ): AdminCommandResult = businessesOf(service).create(
-        CreateBusinessCommand(adminRequest, BusinessRegistrationStatus.REGISTERED, BusinessType.INDIVIDUAL, number, DisplayName(name), BusinessFixtures.individualProfile()),
+        // ADMIN-BIZ-UI-FB-001 B4(§4.6 Named Fixture 갱신): REGISTERED 생성 = 영업 담당자 필수 → 시험 운영자 참조.
+        CreateBusinessCommand(adminRequest, BusinessRegistrationStatus.REGISTERED, BusinessType.INDIVIDUAL, number, DisplayName(name), BusinessFixtures.individualProfile(), com.paycore.master.merchant.domain.BusinessSalesManagerFixtures.DEMO_OPERATOR_REF),
     ).also { created ->
         // FLOW-3(§4B.8 — 입력 보강): 가맹점 등록 시험 준비의 사업자는 유효 사업자 계약을 갖는다.
         if (created is AdminCommandResult.Succeeded && !created.replayed) contracted(service, BusinessId(created.reference))

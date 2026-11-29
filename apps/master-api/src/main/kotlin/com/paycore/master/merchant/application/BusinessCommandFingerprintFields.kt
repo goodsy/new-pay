@@ -15,8 +15,13 @@ import com.paycore.master.merchant.domain.BusinessProfile
  */
 internal object BusinessCommandFingerprintFields {
 
+    /**
+     * ADMIN-BIZ-UI-FB-001 B4(§4.6 MINOR-B·MINOR-E — 지문 호환): 영업 담당자가 **있을 때만** 끝에 붙인다(생성에는 다른 선택 필드가 없다) — 없는 요청은 배포 전과 바이트가 같은 canonical 입력
+     * (배포를 건너 같은 키 재전송 = 재생), 있는 요청은 필드가 하나 더 있어 다르다(같은 키·다른 담당자 = 409).
+     */
     fun of(command: CreateBusinessCommand): List<String?> =
-        listOf(command.registrationStatus.name, command.businessType.name, command.registrationNumber.value, command.displayName.value) + profile(command.profile)
+        listOf(command.registrationStatus.name, command.businessType.name, command.registrationNumber.value, command.displayName.value) + profile(command.profile) +
+            listOfNotNull(command.salesManager?.value)
 
     /**
      * BIZ-CRIT-APPROVAL-001 BR-BIZ-391: 선택 근거 참조는 **있을 때만** 끝에 붙인다 — 근거 없는 요청의 지문은 이전과 같은 바이트(이미 저장된 `admin_request` 재생 호환), 근거 있는 요청은
@@ -26,9 +31,16 @@ internal object BusinessCommandFingerprintFields {
         listOf(command.businessId.value, command.version.toString(), command.reason?.value, command.businessType.name, command.displayName.value) + profile(command.profile) +
             listOfNotNull(command.evidenceRef?.value)
 
-    fun of(command: CompleteBusinessRegistrationCommand): List<String?> =
-        listOf(command.businessId.value, command.version.toString(), command.reason?.value, command.businessType.name, command.displayName.value) + profile(command.profile) +
-            listOfNotNull(command.evidenceRef?.value)
+    /**
+     * 등록 완료: 영업 담당자가 없으면 수정과 같은 꼴(근거가 있을 때만 끝에 — 배포 전 바이트 그대로). 담당자가 있으면(ADMIN-BIZ-UI-FB-001 B4 MINOR-E) **근거 자리를 항상 먼저 내고**
+     * (없으면 null `~`) 그다음 담당자 — `(근거 X, 담당자 없음)`과 `(근거 없음, 담당자 X와 같은 문자열 자리)`가 같은 canonical 바이트가 되지 않는다(필드 수·`~` 자리가 다르다).
+     */
+    fun of(command: CompleteBusinessRegistrationCommand): List<String?> {
+        val base = listOf(command.businessId.value, command.version.toString(), command.reason?.value, command.businessType.name, command.displayName.value) +
+            profile(command.profile)
+        val manager = command.salesManager ?: return base + listOfNotNull(command.evidenceRef?.value)
+        return base + listOf(command.evidenceRef?.value, manager.value)
+    }
 
     /** BIZ-CRIT-APPROVAL-001 §5.1 제안: 대상·version·사유·근거 참조(필수)·내용. */
     fun of(command: ProposeBusinessCriticalChangeCommand): List<String?> =

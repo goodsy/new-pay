@@ -254,7 +254,8 @@ class BusinessReaderSpec(
             )
             view.addresses.map { it.addressType to it.detailAddress } shouldBe listOf("REGISTERED" to "101호", "ACTUAL" to "2층")
             view.contacts.map { listOf(it.name, it.email, it.phoneNumber, it.primary) } shouldBe listOf(
-                listOf("김담당", "contact@example.test", "01012345678", true), listOf("최보조", "sub@example.test", "0298765432", false),
+                // 기대값 변경(ADMIN-BIZ-UI-FB-001 B4 — D-GOV-028 ②): 법인 Fixture도 사업자 담당자 1명.
+                listOf("김담당", "contact@example.test", "01012345678", true),
             )
             view.toString() shouldNotContain "김담당"
             query.detail(BusinessId("biz_01JC0000000000000000000000")).shouldBeNull()
@@ -323,7 +324,10 @@ class BusinessReaderSpec(
 
         Then("row changes keep masked values with keys name/type/order (representatives) — the stored masking, never the raw value") {
             val b = BusinessCommandFixture.withoutMerchants(businesses, name = "행이력", profile = BusinessFixtures.canaryProfile())
-            val created = query.history(b.businessId, 0).shouldNotBeNull().items.single()
+            // 기대값 변경(ADMIN-BIZ-UI-FB-001 B4 §4.8 — 추가형): REGISTERED 생성은 영업 담당자 배정 이력 행이 따로 하나 더 있다(같은 요청).
+            val items = query.history(b.businessId, 0).shouldNotBeNull().items
+            items.map { it.changeType } shouldBe listOf("BusinessCreated", "BusinessSalesManagerAssigned")
+            val created = items.first()
             val reps = created.changes.single { it["field"] == "representatives" }
             reps.keys.toList() shouldBe listOf("field", "added")
             @Suppress("UNCHECKED_CAST")

@@ -9,6 +9,7 @@ import com.paycore.admin.merchantops.application.provided.BusinessProfileOperati
 import com.paycore.admin.merchantops.application.provided.BusinessProfileRequest
 import com.paycore.admin.merchantops.application.provided.BusinessProfileResult
 import com.paycore.admin.merchantops.application.provided.BusinessProfileUseCase
+import com.paycore.admin.merchantops.application.provided.SalesManagerChoice
 import com.paycore.admin.merchantops.application.required.BusinessOpsMetrics
 import com.paycore.admin.merchantops.application.required.MasterBusinessCommand
 import com.paycore.admin.merchantops.application.required.MasterBusinessCommandResult
@@ -38,7 +39,7 @@ import org.springframework.transaction.PlatformTransactionManager
 @Service
 class BusinessProfileService(
     transactionManager: PlatformTransactionManager,
-    sessions: AdminSessionQuery,
+    private val sessions: AdminSessionQuery,
     recorder: AdminAuditRecorder,
     private val gateway: MasterBusinessGateway,
     limits: MerchantOpsLimits,
@@ -65,6 +66,9 @@ class BusinessProfileService(
         if (!BusinessProfileInputRules.identifiersWellFormed(request)) return invalid(operation, BusinessProfileResult.InvalidInput(), ::reject, context)
         val fieldErrors = BusinessProfileInputRules.errors(request)
         if (fieldErrors.isNotEmpty()) return invalid(operation, BusinessProfileResult.InvalidInput(fieldErrors), ::reject, context)
+        // ADMIN-BIZ-UI-FB-001 B4(§4.5·§4.6 — D-GOV-024 ②): 영업 담당자는 활성 OPERATOR만(참조 풀기 실패 포함 NOT_ALLOWED, MASTER 미호출).
+        val managerErrors = SalesManagerEligibility.errors(sessions, salesManagerOf(request))
+        if (managerErrors.isNotEmpty()) return invalid(operation, BusinessProfileResult.InvalidInput(managerErrors), ::reject, context)
         // BIZ-CRIT-APPROVAL-001 §3.4·§5.2(P-8): 그 사업자에 미해결 중요정보 변경 승인이 있으면 수정·등록 완료를 MASTER 호출 전에 막는다(advisory — 경합은 MASTER version이 막는다).
         if (request is BusinessProfileRequest.Change && pendingChanges.hasUnresolved(request.businessId)) {
             // S3 리뷰 ⑨: 감사는 MASTER 저장 거절과 같은 모양(REJECTED + rejection=code) — MASTER 미호출.
@@ -168,7 +172,14 @@ class BusinessProfileService(
             }
         }
         BusinessCommandBodies.content(body, request.content)
+        // ADMIN-BIZ-UI-FB-001 B4(§4.6 MINOR-B): 영업 담당자는 있을 때만 key를 보낸다(없으면 본문·MASTER 지문이 배포 전과 같다 — 같은 키 재전송 = 재생).
+        (salesManagerOf(request) as? SalesManagerChoice.Account)?.let { body["salesManager"] = SalesManagerEligibility.masterRef(it) }
         return MasterBusinessCommand(request.operation, key, "$ACTOR_PREFIX$actorId", correlationId, body)
+    }
+
+    private fun salesManagerOf(request: BusinessProfileRequest): SalesManagerChoice? = when (request) {
+        is BusinessProfileRequest.Create -> request.salesManager
+        is BusinessProfileRequest.Change -> request.salesManager
     }
 
     /**
@@ -225,11 +236,14 @@ class BusinessProfileService(
             is BusinessProfileRequest.Create -> listOfNotNull(
                 request.registrationStatus.takeIf { it in BusinessProfileInputRules.CREATE_STATUSES }?.let { "status=$it" },
                 BusinessAudit.maskedNumber(request.registrationNumber),
+                // ADMIN-BIZ-UI-FB-001 B4: 영업 담당자 지정은 있음 표시만(계정 키·표시명 없음 — 값은 MASTER 배정 이력).
+                request.salesManager?.let { "salesManager=PRESENT" },
             )
             // 사유는 있음·없음만(reason=PRESENT|ABSENT — 원문은 MASTER master_change_history, C-13).
             // BIZ-CRIT-APPROVAL-001 R3-m2: 선택 근거는 있을 때만 `evidence=PRESENT`(원문 없음 — 근거 없는 수정의 기존 감사 detail은 그대로).
             is BusinessProfileRequest.Change -> listOfNotNull(
                 "version=${request.version}", "reason=" + if (request.reason == null) "ABSENT" else "PRESENT", request.evidenceRef?.let { "evidence=PRESENT" },
+                request.salesManager?.let { "salesManager=PRESENT" },
             )
         }
         val target: String? = (request as? BusinessProfileRequest.Change)?.businessId?.takeIf { BusinessAudit.BUSINESS_ID.matches(it) }

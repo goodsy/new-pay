@@ -102,7 +102,8 @@ class JpaBusinessRepository(
             registration.email?.value,
         )
         check(rows.registration.countryCode == registration.countryCode) { "country code is fixed (KR)" }
-        val rootChanged = row.applyProfile(business.displayName.value, business.businessType?.name, business.registrationStatus.name, at, by)
+        check(!row.salesManagerRequired || business.salesManagerRequired) { "the sales manager requirement never goes back to false" }
+        val rootChanged = row.applyProfile(business.displayName.value, business.businessType?.name, business.registrationStatus.name, at, by, business.salesManagerRequired)
 
         // ③ 종료 UPDATE를 먼저 DB에 반영한다(현재 행 UNIQUE 생성 열 — 새 행 INSERT 전에 옛 행이 닫혀 있어야 한다).
         entityManager.flush()

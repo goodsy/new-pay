@@ -63,7 +63,7 @@ describe('ADMIN-BIZ-UI-FB-001 ② 필수 표기', () => {
     expect(type).toHaveAttribute('aria-required', 'true')
     expect(type.firstElementChild).toHaveAttribute('data-required', 'always')
     expect(screen.getByRole('group', { name: '사업자등록번호' }).firstElementChild).toHaveAttribute('data-required', 'always')
-    for (const label of ['개업일', '법인등록번호', '사업체 전화', '사업장 우편번호', '사업장 기본주소', '대표자 1 이름', '업태', '종목', '등록 담당자 1 이름', '등록 담당자 1 이메일', '등록 담당자 1 전화']) {
+    for (const label of ['개업일', '법인등록번호', '사업체 전화', '사업장 우편번호', '사업장 기본주소', '대표자 1 이름', '업태', '종목', '사업자 담당자 이름', '사업자 담당자 이메일', '사업자 담당자 전화']) {
       expect(markOf(label), label).toBe('registration')
     }
     for (const label of ['영문 상호(선택)', '사업체 이메일(선택)', '사업장 상세주소(선택)', '국가']) expect(markOf(label), label).toBeNull()

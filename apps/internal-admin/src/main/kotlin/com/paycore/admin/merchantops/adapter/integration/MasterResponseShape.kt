@@ -334,12 +334,23 @@ internal sealed interface MasterResponseShape {
             ),
         )
 
-        /** 상세(§6.4 — 개인정보 원문(D-BIZ-006 ②), 사업자등록번호도 원문(D-BIZ-007)). 목록 상한 = MASTER 구조 상한(대표자 5·업태+종목 20·주소 2·담당자 5). */
+        /**
+         * ADMIN-BIZ-UI-FB-001 B4(§4.5·§4.11 — MASTER `BusinessSalesManagerRefs`·DB CHECK와 같은 문법): 영업 담당자 참조 = 관리자 계정 `admin:adm_<ULID>` 또는 **정확히** `system:demo-seed`
+         * (Demo seed 경로만 쓰는 값 — D-GOV-023 ① 계약 담당자 선례). 다른 `system:*`·옛 형식은 해석 불가(fail-closed). 원 참조는 ADMIN 안에서만 — 화면 응답에는 표시명으로 바꾼다(§4.7·§4.8).
+         */
+        private val SALES_MANAGER_REF = Text(Regex("^(admin:adm_$ULID|system:demo-seed)$"))
+
+        /**
+         * 상세(§6.4 — 개인정보 원문(D-BIZ-006 ②), 사업자등록번호도 원문(D-BIZ-007)). 목록 상한 = MASTER 구조 상한(대표자 5·업태+종목 20·주소 2). ADMIN-BIZ-UI-FB-001 B4(골든 v3 갱신 —
+         * MASTER와 같은 배포 단위): 사업자 담당자 `contacts` **최대 1**(D-GOV-028 ② — 2개면 해석 불가 503), `business.registeredBy`(등록 담당자 원 참조 = `created_by` — 행위자 문법),
+         * `salesManager`(현재 영업 담당자 `{managerRef, assignmentSeq ≥ 1, since}` 또는 null)·`latestAssignmentSeq`(종료 포함 최신 순번 ≥ 0)·`salesManagerRequired`(불리언).
+         * 원 참조는 ADMIN 투영([com.paycore.admin.merchantops.application.BusinessInternalManagers])이 지운다.
+         */
         val BUSINESS_DETAIL: MasterResponseShape = obj(
             "business" to obj(
                 "businessId" to BUSINESS_ID, "businessName" to DISPLAY_NAME, "registrationNumber" to REGISTRATION_NUMBER, "businessType" to opt(BUSINESS_TYPE),
                 "registrationStatus" to REGISTRATION_STATUS, "verificationStatus" to VERIFICATION_STATUS, "lifecycle" to BUSINESS_LIFECYCLE, "version" to COUNT,
-                "createdAt" to TIME, "updatedAt" to TIME, "merchantCount" to COUNT,
+                "createdAt" to TIME, "updatedAt" to TIME, "merchantCount" to COUNT, "registeredBy" to ACTOR,
             ),
             "registration" to obj(
                 "corporateRegistrationNumber" to opt(Text(Regex("^[0-9]{13}$"))), "openingDate" to opt(DATE), "countryCode" to oneOf("KR"),
@@ -351,7 +362,10 @@ internal sealed interface MasterResponseShape {
                 obj("addressType" to oneOf("REGISTERED", "ACTUAL"), "postalCode" to Text(Regex("^[0-9]{5}$")), "baseAddress" to ADDRESS_LINE, "detailAddress" to opt(ADDRESS_LINE)),
                 max = 2,
             ),
-            "contacts" to Arr(obj("name" to PERSON_NAME, "email" to EMAIL, "phoneNumber" to PHONE, "primary" to Flag), max = 5),
+            "contacts" to Arr(obj("name" to PERSON_NAME, "email" to EMAIL, "phoneNumber" to PHONE, "primary" to Flag), max = 1),
+            "salesManager" to opt(obj("managerRef" to SALES_MANAGER_REF, "assignmentSeq" to Whole(1), "since" to TIME)),
+            "latestAssignmentSeq" to COUNT,
+            "salesManagerRequired" to Flag,
         )
 
         /** 이력 행 항목(§5.6·E-6·E-11 — 저장된 마스킹 값). 필드별 키 집합이 정해져 있다(주소는 순서 키 없음). */
@@ -368,17 +382,28 @@ internal sealed interface MasterResponseShape {
             "registration\\.phoneNumber", "registration\\.email",
         )
 
-        /** 이력 `changes` 항목: 값 변경(생성 = after만)·행 변경(생성 = added만). 그 밖 키·필드는 해석 불가. */
-        private val HISTORY_CHANGE = AnyOf(
+        /**
+         * 변경 항목(이력·승인 상세 공용): 값 변경(생성 = after만)·행 변경(생성 = added만). 그 밖 키·필드는 해석 불가. 승인 상세([BUSINESS_PROPOSAL_VIEW])는 이 집합만 받는다 —
+         * 영업 담당자 변형이 오면 해석 불가(ADMIN-BIZ-UI-FB-001 B4 리뷰 MINOR-1: 승인 상세는 내부 담당자 투영을 거치지 않으므로 계정 참조를 받지 않는다, fail-closed).
+         */
+        private val CHANGE_ENTRY_OPTIONS: List<MasterResponseShape> = listOf(
+            obj("field" to HISTORY_VALUE_FIELDS, "after" to opt(HISTORY_VALUE)),
+            obj("field" to HISTORY_VALUE_FIELDS, "before" to opt(HISTORY_VALUE), "after" to opt(HISTORY_VALUE)),
+        ) + HISTORY_ROWS.flatMap { (field, row) ->
             listOf(
-                obj("field" to HISTORY_VALUE_FIELDS, "after" to opt(HISTORY_VALUE)),
-                obj("field" to HISTORY_VALUE_FIELDS, "before" to opt(HISTORY_VALUE), "after" to opt(HISTORY_VALUE)),
-            ) + HISTORY_ROWS.flatMap { (field, row) ->
-                listOf(
-                    obj("field" to oneOf(field), "added" to Arr(row, ROWS)),
-                    obj("field" to oneOf(field), "ended" to Arr(row, ROWS), "added" to Arr(row, ROWS)),
-                )
-            },
+                obj("field" to oneOf(field), "added" to Arr(row, ROWS)),
+                obj("field" to oneOf(field), "ended" to Arr(row, ROWS), "added" to Arr(row, ROWS)),
+            )
+        }
+        private val CHANGE_ENTRY = AnyOf(CHANGE_ENTRY_OPTIONS)
+
+        /**
+         * 사업자 **이력** `changes` 항목 = [CHANGE_ENTRY] + ADMIN-BIZ-UI-FB-001 B4(§4.8 MAJOR-2) 영업 담당자 배정 **전용 변형** `{field: salesManager, before, after}`(값 = [SALES_MANAGER_REF]
+         * 또는 null — 일반 값 필드 [HISTORY_VALUE_FIELDS]에 넣지 않아 임의 문자열을 받지 않는다). 계정 참조 원문이므로 ADMIN 이력 투영이 표시명으로 바꾼 뒤에만 화면에 간다(BR-BIZ-425).
+         * 이력 모양([BUSINESS_HISTORY])만 쓴다.
+         */
+        private val HISTORY_CHANGE = AnyOf(
+            CHANGE_ENTRY_OPTIONS + obj("field" to oneOf(SALES_MANAGER_FIELD), "before" to opt(SALES_MANAGER_REF), "after" to opt(SALES_MANAGER_REF)),
         )
 
         /** 이력(§6.5 — 쪽 20, `nextAfter` 순번). 옛 `BusinessRegistered` 행은 사유 null·changes 빈 목록. */
@@ -504,6 +529,34 @@ internal sealed interface MasterResponseShape {
         /** 사업자 명령 성공(첫 응답·재생 같은 모양 — reference = `biz_`, C-18). */
         val BUSINESS_COMMAND_SUCCEEDED: MasterResponseShape = obj("outcome" to oneOf("SUCCEEDED"), "reference" to BUSINESS_ID, "replayed" to Flag)
 
+        // ---------------------------------------------------------------- ADMIN-BIZ-UI-FB-001 B4 영업 담당자 배정 명령(§4.5 — MASTER `POST …/businesses/commands/assign-sales-manager`)
+
+        /** 이력 전용 변형의 field 이름(§4.8). */
+        const val SALES_MANAGER_FIELD = "salesManager"
+
+        /**
+         * 배정 명령의 저장된 거절 code(§4.5 거절 표 순서 — MASTER `MasterRejection` 중 이 명령이 내는 것만). 그 밖 code는 해석 불가(fail-closed — 결과 불명, 접수 건 명령 [CONTRACT_INTAKE_REJECTIONS] 관례).
+         * 사업자 생성·등록 완료 명령은 공통 거절 모양([COMMAND_REJECTED] — code 문법만)이라 `BUSINESS_SALES_MANAGER_REQUIRED`·`…_CHANGED`(NIT-E)도 이미 Decided로 읽힌다(시험 고정).
+         */
+        val SALES_MANAGER_REJECTIONS: List<String> = listOf(
+            "BUSINESS_NOT_FOUND", "BUSINESS_NOT_ACTIVE", "BUSINESS_INACTIVE", "BUSINESS_SALES_MANAGER_CHANGED", "BUSINESS_SALES_MANAGER_UNCHANGED", "BUSINESS_SALES_MANAGER_REQUIRED",
+        )
+
+        /** 배정 명령 거절(reference·existing 없음 — C-12). */
+        val SALES_MANAGER_REJECTED: MasterResponseShape = obj(
+            "outcome" to oneOf("REJECTED"), "rejection" to oneOf(*SALES_MANAGER_REJECTIONS.toTypedArray()), "replayed" to Flag,
+        )
+
+        /** 배정 명령 400 값 규칙 위반(MASTER `BusinessSalesManagerRequestParser` 값 단계 — path `manager`·`reason`만, code 집합·최대 50, 값 없음). */
+        val SALES_MANAGER_VALIDATION_FAILED: MasterResponseShape = obj(
+            "error" to oneOf("BUSINESS_VALIDATION_FAILED"),
+            "fieldErrors" to Arr(
+                obj("path" to oneOf("manager", "reason"), "code" to oneOf(*BusinessFieldError.CODES.toTypedArray())),
+                max = BusinessFieldError.MAX,
+                min = 1,
+            ),
+        )
+
         // ---------------------------------------------------------------- BIZ-CRIT-APPROVAL-001 §5.1(MASTER 사업자 중요정보 변경 — 엄격 모양, 모르는 키·값이면 해석 불가)
 
         private val PROPOSAL_ID = Text(Regex("^bcp_$ULID$"))
@@ -529,13 +582,13 @@ internal sealed interface MasterResponseShape {
         )
 
         /**
-         * S4 리뷰 m-1 승인 상세(MASTER `BusinessCriticalChangeQueryController.proposal` — 키 12개 정확히): 마스킹 전후 항목([HISTORY_CHANGE] — 이력과 같은 저장 마스킹 모양)·
+         * S4 리뷰 m-1 승인 상세(MASTER `BusinessCriticalChangeQueryController.proposal` — 키 12개 정확히): 마스킹 전후 항목([CHANGE_ENTRY] — 이력과 같은 저장 마스킹 모양, 영업 담당자 변형 없음)·
          * 서버 중요 분류(`importantFields` — 첫 입력·임시저장 대표자 추가는 일반, BR-BIZ-310)·변경 후 상호. 원문(대표자·연락처 원문)은 없다.
          */
         val BUSINESS_PROPOSAL_VIEW: MasterResponseShape = obj(
             "proposalId" to PROPOSAL_ID, "businessId" to BUSINESS_ID, "baseVersion" to COUNT, "contentDigest" to CONTENT_DIGEST, "displayName" to DISPLAY_NAME,
             "changedFields" to Arr(CHANGE_FIELD, max = 11, min = 1, distinct = true), "importantFields" to Arr(CHANGE_FIELD, max = 11, distinct = true),
-            "representativeChanged" to Flag, "subjectCorrection" to Flag, "changes" to Arr(HISTORY_CHANGE, max = 16, min = 1), "requestedBy" to ADMIN_ACTOR, "requestedAt" to TIME,
+            "representativeChanged" to Flag, "subjectCorrection" to Flag, "changes" to Arr(CHANGE_ENTRY, max = 16, min = 1), "requestedBy" to ADMIN_ACTOR, "requestedAt" to TIME,
         )
 
         /** 변경 후 원문(M-1 — MASTER 제안 원문 JSON: 구분·상호·등록정보·하위 행. 하위 행 키는 MASTER 정규 내용 이름 `type`). */

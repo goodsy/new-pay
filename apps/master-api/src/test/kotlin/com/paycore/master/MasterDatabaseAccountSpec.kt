@@ -238,6 +238,8 @@ class MasterDatabaseAccountSpec(
             // 기대값 변경(BIZ-CRIT-APPROVAL-001 S2 V27 — 목록 증가, 완화 아님): 중요정보 변경 제안·1인 근거 원문 INSERT 전용(UPDATE·DELETE 1142).
             "business_change_evidence" to "SELECT, INSERT",
             "business_change_proposal" to "SELECT, INSERT",
+            // 기대값 변경(ADMIN-BIZ-UI-FB-001 B4 V30 — 목록 증가, 완화 아님): 영업 담당자 기간 행 — 종료 기록 UPDATE, DELETE 없음.
+            "business_sales_manager" to "SELECT, INSERT, UPDATE",
             "default_designation" to "SELECT, INSERT",
             "entitlement_snapshot_ack" to "SELECT, INSERT",
             "entitlement_snapshot_issue" to "SELECT, INSERT",

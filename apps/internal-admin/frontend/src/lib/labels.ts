@@ -75,6 +75,8 @@ export const AUDIT_ACTION_LABELS: Readonly<Record<string, string>> = {
   BUSINESS_CONTRACT_INTAKE_OPEN: '계약 접수',
   BUSINESS_CONTRACT_INTAKE_MOVE: '계약 접수 상태 변경',
   BUSINESS_CONTRACT_INTAKE_COMPLETE: '계약 완료(사업자 계약)',
+  // ADMIN-BIZ-UI-FB-001 B4(§4.5 — 영업 담당자 지정·변경·해제 감사 action)
+  BUSINESS_SALES_MANAGER_ASSIGN: '사업자 영업 담당자 지정',
   // TXN-OPS-001 §5.1(admin.paymentops)
   PAYMENT_VIEWED: '거래 상세 조회',
   // ACQ-VIEW-001 §4.6(admin.financialops — D-ACQV-001)

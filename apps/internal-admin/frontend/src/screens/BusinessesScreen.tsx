@@ -23,6 +23,7 @@ import { displayRegistrationNumber, isRegistrationNumber } from '../lib/registra
 import { useRemembered, type ScreenMemory } from '../lib/screenMemory'
 import { BusinessProfileFormScreen } from './BusinessProfileFormScreen'
 import { BusinessContractProgressSection, BUSINESS_CONTRACT_STATUS_TONE } from './BusinessContractProgressSection'
+import { BusinessSalesManagerSection } from './BusinessSalesManagerSection'
 import { BUSINESS_CONTRACT_STATUS_LABELS, contractSummaryLabel, intakeProgressLabel, latestIntake } from '../lib/contractProgress'
 
 /**
@@ -584,7 +585,9 @@ export function BusinessesScreen({
                 {
                   key: 'info',
                   label: '기본정보',
-                  panel: editable ? (
+                  panel: (
+                    <div className="flex flex-col gap-4">
+                    {editable ? (
                     <BusinessProfileFormScreen
                       key={`${base!.business.businessId}:${base!.business.version}`}
                       api={api}
@@ -614,7 +617,19 @@ export function BusinessesScreen({
                       pendingChange={current.pendingCriticalChange ?? null}
                       onRequested={(businessId) => refreshDetail(businessId)}
                     />
-                  ) : <DetailInfo detail={current} />,
+                  ) : <DetailInfo detail={current} />}
+                    {/* ADMIN-BIZ-UI-FB-001 B4(§4.3·§4.7): 등록·영업 담당자 — 편집 폼의 저장과 묶이지 않는 별도 묶음(영업 담당자 지정은 사업자 version을 바꾸지 않는다). */}
+                    <BusinessSalesManagerSection
+                      detail={current}
+                      api={api}
+                      memory={memory}
+                      canEdit={canEdit}
+                      newSubmissionId={newSubmissionId}
+                      onSessionEnded={onSessionEnded}
+                      onChanged={() => refreshDetail(current.business.businessId)}
+                    />
+                    </div>
+                  ),
                 },
                 {
                   key: 'linked',
@@ -891,10 +906,10 @@ function DetailInfo({ detail }: { detail: BusinessDetail }) {
           <Row key={i} term={`대표자 ${i + 1}`}>{`${r.name} (${labelIn(REPRESENTATIVE_TYPE_LABELS, r.representativeType)})`}</Row>
         ))}
       </InfoCard>
-      <InfoCard title="담당자">
-        {/* D-GOV-008 ④: 줄 이름 '등록 담당자 n'·'(기본 등록 담당자)'. 섹션 제목 '담당자'는 D-ADMIN-UI-010 ⑥ 그대로. */}
-        {detail.contacts.length === 0 ? <Row term="등록 담당자">{none}</Row> : detail.contacts.map((c, i) => (
-          <Row key={i} term={`등록 담당자 ${i + 1}${c.primary ? ' (기본 등록 담당자)' : ''}`}>
+      <InfoCard title="사업자 담당자">
+        {/* ADMIN-BIZ-UI-FB-001 B4(D-GOV-028 ② — D-GOV-008 ④ 대체): 사업자 측 연락 담당자 1명 = '사업자 담당자'(옛 '등록 담당자 n'·'기본 등록 담당자'). 내부 등록·영업 담당자는 아래 별도 묶음. */}
+        {detail.contacts.length === 0 ? <Row term="사업자 담당자">{none}</Row> : detail.contacts.map((c, i) => (
+          <Row key={i} term="사업자 담당자">
             <span>{c.name}</span>
             <span>{c.email}</span>
             <span className="font-mono">{formatPhone(c.phoneNumber)}</span>

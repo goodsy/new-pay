@@ -138,6 +138,8 @@ class MerchantOpsApiSpec(
                 "POST" to "/internal/v1/admin/businesses/commands/create",
                 "POST" to "/internal/v1/admin/businesses/commands/update",
                 "POST" to "/internal/v1/admin/businesses/commands/complete-registration",
+                // 기대값 변경(ADMIN-BIZ-UI-FB-001 B4 §4.5 — 목록 증가): 영업 담당자 배정 명령.
+                "POST" to "/internal/v1/admin/businesses/commands/assign-sales-manager",
                 // 기대값 변경(MERCHANT-FLOW-001 FLOW-1 §6 — 새 조회 handler 1개): 사업자 상세 '계약 진행' 섹션(읽기 전용) = 28(401 검사 대상). 경로 목록 갱신이지 완화가 아니다.
                 "GET" to "/internal/v1/admin/businesses/x/contract-intakes",
                 // 기대값 변경(MERCHANT-FLOW-001 FLOW-2b §4B.7 — 새 명령 handler 3개, 401 검사 대상). 경로 목록 갱신이지 완화가 아니다.
@@ -166,7 +168,8 @@ class MerchantOpsApiSpec(
             // 기대값 변경(MERCHANT-FLOW-001 FLOW-2c §4B.7): 31 → 34(사업자 계약 명령 handler 3개 — 위 집합과 같은 근거).
             // 기대값 변경(MERCHANT-FLOW-001 FLOW-2d §4B.7): 34 → 35(접수 항목 수정 handler 1개 — 위 집합과 같은 근거).
             // 기대값 변경(BIZ-CRIT-APPROVAL-001 S2 §5.1): 35 → 41(위 집합과 같은 근거 — 중복 매핑 검사 의도 유지).
-            mapped.size shouldBe 41
+            // 기대값 변경(ADMIN-BIZ-UI-FB-001 B4 §4.5): 41 → 42(영업 담당자 배정 handler 1개 — 위 집합과 같은 근거).
+            mapped.size shouldBe 42
             (mapped + listOf("GET" to "/internal/v1/admin/merchants/mer_00000000000000000000000000", "DELETE" to "/internal/v1/admin/anything")).forEach { (method, path) ->
                 val r = mvc.perform(MockMvcRequestBuilders.request(org.springframework.http.HttpMethod.valueOf(method), path)).andReturn()
                 withClue("$method $path") {

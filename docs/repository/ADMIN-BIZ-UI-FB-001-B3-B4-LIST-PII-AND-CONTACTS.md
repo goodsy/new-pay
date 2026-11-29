@@ -609,3 +609,19 @@ Fixture: 업무 조건이 드러나는 Named Fixture(예 `contactsWithPrimaryAt(
 | 형식 검증 전 FORBIDDEN 행 | 잘못된 값은 `INVALID`로 기록(원문 입력을 감사에 넣지 않음) |
 | v2 golden | 두 앱에 보존, 읽지 않음(v3와 목록만 다름을 시험으로 고정) |
 | T3-08 51개·형식 위반 | ADMIN 모양이 HTTP 경로에서 막으므로 감사 모듈 수준(실제 recorder + TX)에서 시험 |
+
+## 16. B4-S1·S2 구현 뒤 Coordinator 정정(2026-11-29, 가역 — 리뷰 수용)
+
+| 항목 | 처리 |
+|---|---|
+| §4.4 V28 시각 | `NOW(3)` → `UTC_TIMESTAMP(3)`(V21 관례, 세션 time_zone 무관), 이력 조립용 `SET SESSION group_concat_max_len = 65536` |
+| §4.4 (4) 새 행 시작 | `effective_from` = 그 사업자 migration 종료 행 중 최대 `effective_to`(기간 겹침 방지), 이력 행 JOIN 추가 |
+| §4.11 판정 위치 | `system:*` 참조 판정·Demo seed 이중 방어는 application `BusinessSalesManagerRefs`(ArchitectureSpec B3-1F-1 — domain에 `system:` 금지), domain `SalesManagerRef`는 불투명 참조 |
+| §4.1 V15 주석 | 적용된 migration checksum 때문에 바꾸지 않음 — 새 용어는 V28/V29·KDoc에만 |
+| §4.6 판정 순서 | 등록 완료: 생명주기 → DRAFT → version → 정정·2인·사유 → 규칙 → 영업 담당자. REGISTERED 생성: 번호 중복 → 규칙 → 담당자 필수 |
+| §4.6 본문 | 생성 `salesManager: null` = 없음(지문 동일), DRAFT 생성 본문의 key는 REQUEST_MALFORMED(ADMIN은 DRAFT 생성에 보내지 않음) |
+| §4.8 이력 detail | `version`·`assignmentSeq` 포함(해제 시 `assignmentSeq: null` — ADMIN 이력 모양 허용) |
+| §4.5 NIT-E(B4-S3 리뷰 NIT-2) | 사업자 생성·등록 완료의 ADMIN 거절 모양은 공통 `COMMAND_REJECTED`(code 문법 `^[A-Z][A-Z0-9_]{0,47}$`만 — 닫힌 집합 아님)라 `BUSINESS_SALES_MANAGER_REQUIRED`·`…_CHANGED`가 이미 Decided로 읽힌다(결과 불명 아님 — `BusinessShapeGoldenSpec` NIT-E 시험). 배정 명령만 닫힌 거절 집합 `SALES_MANAGER_REJECTIONS` |
+| §4.5 영업 담당자 참조(B4-S3 리뷰 MINOR-2) | 세션 대응표를 쓰임새별로 나눈다 — `GET /api/sales-managers?purpose=REGISTRATION\|ASSIGN`(등록용 = 생성·등록 완료 본문, 배정용 = 배정 명령). 한 쓰임새 참조는 다른 쓰임새로 풀리지 않고, 같은 쓰임새의 새 목록만 그 쓰임새 옛 참조를 무효화(D-GOV-024 의미 유지) |
+| §4.6 이력·승인 모양(B4-S3 리뷰 MINOR-1) | 영업 담당자 변형은 사업자 **이력** 모양에만. 승인 상세(`BUSINESS_PROPOSAL_VIEW.changes`)는 그 변형을 받지 않는다(내부 담당자 투영을 거치지 않는 경로 — fail-closed) |
+| 운영 메모 | precheck/revert의 실행 중 연결 수 확인은 DBA 계정에 PROCESS 권한이 없으면 적게 셈(기존 관례) — LIVE Gate. 기존 Demo DB의 seed 사업자는 seed 단계 재사용으로 `required = 0`·담당자 없음(새 DB에서만 `system:demo-seed` 배정) |

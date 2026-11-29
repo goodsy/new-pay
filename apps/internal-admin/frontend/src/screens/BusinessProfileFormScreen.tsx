@@ -12,6 +12,7 @@ import { RegistrationNumberInput } from '../components/RegistrationNumberInput'
 import { REJECTION_MESSAGES } from '../components/RegistrationStep'
 import { ActionButton } from '../components/ActionButton'
 import { FormRow, RequiredLegend, type FieldWidth, type RequiredMark } from '../components/FormRow'
+import { SalesManagerPicker } from '../components/SalesManagerPicker'
 import { Input } from '../components/ui/input'
 import { NativeSelect } from '../components/ui/native-select'
 import { Textarea } from '../components/ui/textarea'
@@ -19,7 +20,7 @@ import { SESSION_ENDING, type ConsoleErrorCode } from '../errors/errorCodes'
 import { codeOf, ERROR_MESSAGES } from '../errors/messages'
 import {
   BRN_RATE_LIMITED, changeModeOf, COMMAND_RATE_LIMITED, compactForm, contentOf, contentOfDetail, EMPTY_FORM, errorsAfterEdit, evidenceError, fieldErrorMap, fieldErrorMessage, formatCorporateNumber,
-  formatPhone, formOf, importantChange, REGISTRATION_STATUS_LABELS, REPRESENTATIVE_TYPE_LABELS, reasonError, subjectCorrectionChange, validateForm, withInputRows, type AddressForm,
+  formatPhone, formOf, importantChange, internalManagerText, MAX_CONTACTS, REGISTRATION_STATUS_LABELS, REPRESENTATIVE_TYPE_LABELS, reasonError, subjectCorrectionChange, validateForm, withInputRows, type AddressForm,
   type BusinessForm,
 } from '../lib/businessProfile'
 import { defaultSubmissionId } from '../lib/registration'
@@ -29,7 +30,7 @@ import { sendUnknownLocked } from '../lib/useUnknownLockedSubmission'
 
 /**
  * 사업자 등록·수정 폼(BUSINESS-PROFILE-001 §8.3 — BIZ-4, 기존 BusinessRegistrationScreen 교체 C-27). 섹션 1 사업자 기본 · 2 사업 내용 · 3 주소 · 4 대표자 · 5 사업체 연락 ·
- * 6 등록 담당자 · 8 버튼(7 증빙은 P1 — 표시하지 않음). 판정·감사·속도 제한은 서버(ADMIN → MASTER), 화면 검사는 같은 규칙의 복제(`lib/businessProfile.ts`).
+ * 6 사업자 담당자(ADMIN-BIZ-UI-FB-001 B4 — 옛 '등록 담당자', 1명) · 영업 담당자(새 등록 완료만 — 등록 완료 시 필수) · 8 버튼(7 증빙은 P1 — 표시하지 않음). 판정·감사·속도 제한은 서버(ADMIN → MASTER), 화면 검사는 같은 규칙의 복제(`lib/businessProfile.ts`).
  * - 생성: 임시저장(DRAFT — 구분·번호·상호, D-BIZ-002) / 등록 완료(REGISTERED). 수정: DRAFT = 임시저장(update)·등록 완료(complete-registration), REGISTERED = 저장(update).
  * - 본문 = 모든 key·선택 값 null·countryCode "KR"(BIZ-3 리뷰 2). 수정·등록 완료에는 번호·상태가 없고 version은 상세 `business.version`(낙관적 잠금).
  * - D-BIZ-005: 생성 모드 번호 칸 아래·저장 버튼 근처에 "저장 후 변경할 수 없습니다"(확인 대화상자 없음). 수정 모드 번호는 읽기 전용(원문 하이픈 표시 — TBD-04, D-BIZ-007).
@@ -82,7 +83,7 @@ interface Props {
   onBack?: () => void
   /**
    * 칸 배치(ADMIN-DS-001 §6.3 열거형 variant — §5 "사업자 폼 배치"):
-   * - 'sections'(기본): 등록 화면 6섹션(1 사업자 기본 · 2 사업 내용 · 3 주소 · 4 대표자 · 5 사업체 연락 · 6 등록 담당자).
+   * - 'sections'(기본): 등록 화면 6섹션(1 사업자 기본 · 2 사업 내용 · 3 주소 · 4 대표자 · 5 사업체 연락 · 6 사업자 담당자 — 새 등록 완료는 번호 없는 '영업 담당자' 섹션이 더 붙는다).
    * - 'detail': MERCHANT-IA-001 B5(D-ADMIN-UI-011 ② pg-lab식 — 사업자 상세 = 항상 편집 폼): 섹션 회사 / 대표자 / 담당자, 회사는 2열, 국가 줄 없음(늘 KR — Q-IA-2, 본문은 그대로 KR),
    *   제목 줄 없음(상세 머리가 있다), 하단 '저장'(DRAFT는 '임시저장'·'등록 완료') + '목록으로'. 바뀐 칸이 없으면 '저장'·'임시저장'은 누를 수 없다('등록 완료'는 그대로).
    * 칸·이름·검사·저장 규칙(사유·version·결과 불명 잠금)은 두 배치가 같다.
@@ -146,7 +147,6 @@ const REQUESTED_NOTICE = '승인 요청을 보냈습니다. 다른 승인자가 
 const EVIDENCE_HINT = '증빙을 찾을 수 있는 참조(예: BIZ-DOC/2026-0001#p1). 원문은 승인자·요청자만 볼 수 있고 열람은 감사 기록에 남습니다. 개인정보·카드번호를 적지 마세요.'
 
 const MAX_REPRESENTATIVES = 5
-const MAX_CONTACTS = 5
 
 const DRAFT_HINT = '사업자등록번호는 저장 후 변경할 수 없습니다. 저장 전에 번호를 확인하세요.'
 
@@ -167,6 +167,10 @@ export function BusinessProfileFormScreen({
   const [requested, setRequested] = useRemembered(memory, key('requested'), false)
   const [retryConflict, setRetryConflict] = useRemembered(memory, key('retryConflict'), false)
   const [errors, setErrors] = useRemembered<Readonly<Record<string, string>>>(memory, key('errors'), NO_ERRORS)
+  // ADMIN-BIZ-UI-FB-001 B4(§4.6): 새 등록 완료(REGISTERED로 생성·임시저장의 등록 완료)의 영업 담당자 = 이 세션 불투명 참조(App 메모리 — 브라우저 저장소 없음).
+  const [salesManagerRef, setSalesManagerRef] = useRemembered(memory, key('salesManagerRef'), '')
+  /** 서버가 참조를 거절하면(NOT_ALLOWED — 목록 만료·비활성) 목록을 다시 받는다(고르기 칸을 새로 그린다). */
+  const [pickerGeneration, setPickerGeneration] = useState(0)
   const [status, setStatus] = useRemembered<CommandStatus>(memory, key('cmd.status'), IDLE)
   const [pending, setPending] = useRemembered<Pending | null>(memory, key('cmd.pending'), null)
   // 평문 번호·중복 확인 결과는 화면 자체 상태(메모리·저장소 없음 — 화면을 바꾸면 비워진다).
@@ -235,7 +239,7 @@ export function BusinessProfileFormScreen({
   }
 
   const clearAll = () => {
-    for (const name of ['form', 'reason', 'reasonForced', 'evidence', 'requested', 'retryConflict', 'errors', 'cmd.status', 'cmd.pending']) memory.remove(key(name))
+    for (const name of ['form', 'reason', 'reasonForced', 'evidence', 'requested', 'retryConflict', 'errors', 'salesManagerRef', 'cmd.status', 'cmd.pending']) memory.remove(key(name))
     setNumber('')
     setDupCheck(null)
     setNumberFormatError(false)
@@ -291,6 +295,10 @@ export function BusinessProfileFormScreen({
           }
         }
         if (map.reason) setReasonForced(true)
+        if (map.salesManager === 'NOT_ALLOWED') {
+          setSalesManagerRef('')
+          setPickerGeneration((g) => g + 1)
+        }
         setErrors(map)
       }
     }
@@ -314,6 +322,9 @@ export function BusinessProfileFormScreen({
       const problem = evidenceError(evidence, showEvidence)
       if (problem) map.evidenceRef = problem
     }
+    // ADMIN-BIZ-UI-FB-001 B4(§4.6 — D-GOV-029 ②): 새 등록 완료는 영업 담당자 필수(이미 지정된 임시저장 사업자는 비워 두면 그대로 — 판정 권위는 서버).
+    const registering = kind === 'createRegistered' || kind === 'complete'
+    if (registering && salesManagerRef === '' && !detail?.salesManager) map.salesManager = 'REQUIRED'
     setErrors(map)
     if (Object.keys(map).length > 0) {
       setStatus({ kind: 'invalid' })
@@ -323,10 +334,13 @@ export function BusinessProfileFormScreen({
     const submissionId = newSubmissionId()
     const change: BusinessChangeInput = { submissionId, version: detail?.business.version ?? 0, reason: (showReason || showOptionalReason) && reason !== '' ? reason : null, ...content }
     // BIZ-CRIT-APPROVAL-001: 승인 요청은 근거 참조 필수, 1인 수정·등록 완료는 선택 근거를 넣었을 때만 키를 보낸다(근거 없는 본문은 이전과 같다).
+    const withEvidence: BusinessChangeInput = showOptionalEvidence && evidence !== '' ? { ...change, evidenceRef: evidence } : change
+    // 영업 담당자 참조는 새 등록 완료(REGISTERED 생성·등록 완료)이고 골랐을 때만 키를 보낸다(임시저장·수정 본문은 그대로 — MASTER 지문 불변, MINOR-B).
+    const manager = registering && salesManagerRef !== '' ? { salesManagerRef } : {}
     const payload: CommandPayload = creating
-      ? { submissionId, registrationStatus: kind === 'createDraft' ? 'DRAFT' : 'REGISTERED', registrationNumber: createNumber ?? '', ...content }
+      ? { submissionId, registrationStatus: kind === 'createDraft' ? 'DRAFT' : 'REGISTERED', registrationNumber: createNumber ?? '', ...content, ...manager }
       : kind === 'request' ? { ...change, evidenceRef: evidence }
-        : showOptionalEvidence && evidence !== '' ? { ...change, evidenceRef: evidence } : change
+        : kind === 'complete' ? { ...withEvidence, ...manager } : withEvidence
     // B5b: 번호는 1단계에서 이미 입력란을 비웠다(확인한 번호만 화면 상태 — 재전송 payload만 메모리, 기존 규칙).
     await send({ submissionId, kind, payload, sentForm }, false)
   }
@@ -468,7 +482,7 @@ export function BusinessProfileFormScreen({
   const description = detail ? `${detail.business.businessName} · ${displayRegistrationNumber(detail.business.registrationNumber)} (${REGISTRATION_STATUS_LABELS[detail.business.registrationStatus] ?? detail.business.registrationStatus})` : '사업자 기본정보를 입력합니다. 임시저장 뒤 이어서 입력할 수 있습니다.'
   const requirements = (
     <p className={workspace ? 'subtle' : 'text-xs text-muted-foreground'}>
-      임시저장은 사업체 구분·사업자등록번호·상호만 있으면 됩니다. 등록 완료에는 개업일·사업장 주소·사업체 전화·대표자·업태·종목·등록 담당자(기본 1명)가 필요하고, 법인은 법인등록번호도 필요합니다.
+      임시저장은 사업체 구분·사업자등록번호·상호만 있으면 됩니다. 등록 완료에는 개업일·사업장 주소·사업체 전화·대표자·업태·종목·사업자 담당자(1명)·영업 담당자가 필요하고, 법인은 법인등록번호도 필요합니다.
       등록 완료는 내부 기본정보 등록 완료를 뜻하며 진위확인·AML/KYB·계약 승인이 아닙니다.
     </p>
   )
@@ -636,41 +650,46 @@ export function BusinessProfileFormScreen({
 </>
   const contactsBlock = <>
             {/*
-              사용자 결정(2026-11-19 폼 줄 — B5부터 수정 폼도): 담당자 n = 이름(md)·이메일(full)·전화(sm) 줄 + 입력 열의 기본 담당자·짧은 '삭제'(이름 그대로).
-              담당자 사이는 줄 사이 선으로 구분(테두리 상자는 이름 열 정렬을 어긋나게 해 쓰지 않음).
+              ADMIN-BIZ-UI-FB-001 B4(D-GOV-028 ② — 옛 '등록 담당자 n'·'기본 등록 담당자'): 사업자 측 연락 담당자 1명 = '사업자 담당자' 이름(md)·이메일(full)·전화(sm) 줄.
+              1명이라 기본 담당자 선택·'추가'가 없다(본문 primary는 늘 true). 옛 데이터로 여러 명이 남아 있으면 번호를 붙여 보이고 줄 끝 '삭제'로 1명만 남긴다(서버 TOO_MANY).
             */}
             <div className="flex flex-col">
               {form.contacts.map((c, i) => {
-                const setContact = (patch: Partial<typeof c>) => update({ contacts: form.contacts.map((x, j) => (j === i ? { ...x, ...patch } : x)) })
+                const setContact = (patch: Partial<typeof c>) => update({ contacts: form.contacts.map((x, j) => (j === i ? { ...x, ...patch, primary: true } : x)) })
+                const name = form.contacts.length > MAX_CONTACTS ? `사업자 담당자 ${i + 1}` : '사업자 담당자'
                 return (
                   <div key={i} className="flex flex-col">
-                    <FormRow label={`등록 담당자 ${i + 1} 이름`} width="md" required={i === 0 ? 'registration' : undefined} error={err(`contacts[${i}].name`)}>
+                    <FormRow label={`${name} 이름`} width="md" required={i === 0 ? 'registration' : undefined} error={err(`contacts[${i}].name`)}
+                      trailing={form.contacts.length > MAX_CONTACTS ? removeButton(`${name} 삭제`, () => update({ contacts: form.contacts.filter((_, j) => j !== i) })) : undefined}>
                       {(describedBy, id) => <Input id={id} value={c.name} autoComplete="off" onChange={(e) => setContact({ name: e.target.value })} aria-describedby={describedBy} aria-invalid={!!err(`contacts[${i}].name`) || undefined} />}
                     </FormRow>
-                    <FormRow label={`등록 담당자 ${i + 1} 이메일`} width="full" required={i === 0 ? 'registration' : undefined} error={err(`contacts[${i}].email`)}>
+                    <FormRow label={`${name} 이메일`} width="full" required={i === 0 ? 'registration' : undefined} error={err(`contacts[${i}].email`)}>
                       {(describedBy, id) => <Input id={id} value={c.email} autoComplete="off" onChange={(e) => setContact({ email: e.target.value })} aria-describedby={describedBy} aria-invalid={!!err(`contacts[${i}].email`) || undefined} />}
                     </FormRow>
-                    <FormRow label={`등록 담당자 ${i + 1} 전화`} width="sm" required={i === 0 ? 'registration' : undefined} error={err(`contacts[${i}].phoneNumber`)}>
+                    <FormRow label={`${name} 전화`} width="sm" required={i === 0 ? 'registration' : undefined} error={err(`contacts[${i}].phoneNumber`)}>
                       {(describedBy, id) => (
                         <DigitsInput id={id} value={c.phoneNumber} onValueChange={(v) => setContact({ phoneNumber: v })} format={formatPhone} maxDigits={12} aria-describedby={describedBy} aria-invalid={!!err(`contacts[${i}].phoneNumber`) || undefined} />
                       )}
                     </FormRow>
-                    <span className="fieldoffset flex flex-wrap items-center gap-3">
-                      <label className="flex items-center gap-1.5 text-sm">
-                        <input type="radio" name={`${primaryGroup}-primary`} aria-label={`등록 담당자 ${i + 1} 기본 등록 담당자`} checked={c.primary}
-                          onChange={() => update({ contacts: form.contacts.map((x, j) => ({ ...x, primary: j === i })) })} />
-                        기본 등록 담당자
-                      </label>
-                      {removeButton(`등록 담당자 ${i + 1} 삭제`, () => update({ contacts: form.contacts.filter((_, j) => j !== i) }))}
-                    </span>
                   </div>
                 )
               })}
-              <div className="fieldoffset">
-                {addButton('등록 담당자 추가', form.contacts.length >= MAX_CONTACTS, () => update({ contacts: [...form.contacts, { name: '', email: '', phoneNumber: '', primary: form.contacts.length === 0 }] }))}
-              </div>
+              <p className="fieldoffset m-0 text-xs text-muted-foreground">사업자 측에서 PayCore와 연락하는 담당자 1명입니다(PayCore 내부 등록·영업 담당자와 다릅니다).</p>
             </div>
 </>
+  // ADMIN-BIZ-UI-FB-001 B4(§4.6 — D-GOV-029 ②): 새 등록 완료(사업자 등록·임시저장 사업자의 등록 완료)에만 영업 담당자 고르기(등록 완료 시 필수 †). 등록 완료 사업자 수정에는 없다
+  // (지정·변경은 상세 '등록·영업 담당자'). 이미 지정된 임시저장 사업자는 비워 두면 그대로 둔다(다른 사람을 고르면 서버가 거절 — 바꾸기는 상세에서).
+  const newRegistration = !detail || detail.business.registrationStatus === 'DRAFT'
+  const currentManager = detail?.salesManager ?? null
+  const salesManagerBlock = newRegistration && (
+            <Row width="md" label="영업 담당자" required="registration" error={err('salesManager')}
+              hint={currentManager ? `현재 ${internalManagerText(currentManager, 'salesManager')} — 그대로 두려면 비워 두세요(바꾸기는 상세의 '등록·영업 담당자'에서).` : '활성 운영자 중에서 고릅니다(임시저장에는 보내지 않습니다).'}>
+              {(describedBy, id) => (
+                <SalesManagerPicker key={pickerGeneration} api={api} purpose="REGISTRATION" id={id} value={salesManagerRef} enabled={!locked} describedBy={describedBy} invalid={!!err('salesManager')} onSessionEnded={onSessionEnded}
+                  onChange={(ref) => { setSalesManagerRef(ref); dropError('salesManager') }} />
+              )}
+            </Row>
+  )
 
   const formNode = (
       <form noValidate onSubmit={(e) => e.preventDefault()} className={workspace ? undefined : 'flex flex-col gap-4'}>
@@ -708,9 +727,10 @@ export function BusinessProfileFormScreen({
             {emailRow}
           </Section>
 
-          <Section label="등록 담당자" no={6} error={err('contacts')}>
+          <Section label="사업자 담당자" no={6} error={err('contacts')}>
             {contactsBlock}
           </Section>
+          {salesManagerBlock && <Section label="영업 담당자">{salesManagerBlock}</Section>}
           </Wrap>
 
           {workspace ? showReasonBlock && <div className="cardbody">{reasonFields}</div> : reasonFields}
@@ -772,7 +792,8 @@ export function BusinessProfileFormScreen({
           {addressBlock}
         </Section>
         <Section label="대표자" error={err('representatives')}>{representativesBlock}</Section>
-        <Section label="담당자" error={err('contacts')}>{contactsBlock}</Section>
+        <Section label="사업자 담당자" error={err('contacts')}>{contactsBlock}</Section>
+        {salesManagerBlock && <Section label="영업 담당자">{salesManagerBlock}</Section>}
         {reasonFields}
       </fieldset>
       {pathNotes}

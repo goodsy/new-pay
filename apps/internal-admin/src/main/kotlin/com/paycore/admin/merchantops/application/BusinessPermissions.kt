@@ -28,6 +28,12 @@ object BusinessPermissions {
     val CONTRACT_INTAKE: Set<String> = setOf("OPERATOR")
 
     /**
+     * ADMIN-BIZ-UI-FB-001 B4(§4.5 [구현 관례] — BR-BIZ-419): 영업 담당자 지정·변경·해제와 그 후보 목록 = OPERATOR 1인(APPROVER는 상세에서 보기만). [CONTRACT_INTAKE]와 같은 집합이지만
+     * 공유하지 않는다(위 분리 원칙).
+     */
+    val SALES_MANAGER: Set<String> = setOf("OPERATOR")
+
+    /**
      * 앞단(MERCHANT-OPS-001 §5.2·MERCHANT-BIZ-LOOKUP-001 §4.2 ①): 세션 계정이 업무 조회 역할조차 없으면 403 **감사 없음**(세션 없음·비활성·역할 없음 — BIZ-3-1).
      * 이 집합 안이지만 위 상수 밖이면 403 + 감사 `FORBIDDEN`(감사 대상 action만).
      */

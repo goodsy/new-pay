@@ -10,7 +10,11 @@ object BusinessProfileRules {
     const val MAX_REPRESENTATIVES = 5
     const val MAX_CATEGORIES_PER_TYPE = 10
     const val MAX_ADDRESSES = 2
-    const val MAX_CONTACTS = 5
+    /**
+     * ADMIN-BIZ-UI-FB-001 B4(명세 rev 0.3a §4.2 — D-GOV-028 ②, BR-BIZ-403·414): 사업자 담당자는 1명(업무 규칙 — 옛 기술 상한 5 대체). 2명 이상 = `contacts` TOO_MANY(parser는 구조 상한으로
+     * 먼저 REQUEST_MALFORMED). 저장된 옛 제안·이력의 5명 원문은 읽기만 한다(재검사는 실행 때 — V28이 위반 대기 제안 사업자의 version을 올려 업무 거절로 닫는다).
+     */
+    const val MAX_CONTACTS = 1
     const val MAX_ERRORS = 50
 
     @Suppress("CyclomaticComplexMethod", "LongMethod")
@@ -62,6 +66,8 @@ object BusinessProfileRules {
         if (contacts.size > MAX_CONTACTS) add("contacts", BusinessFieldErrorCode.TOO_MANY)
         val primaries = contacts.count { it.primary }
         if (primaries > 1) add("contacts", BusinessFieldErrorCode.PRIMARY_MULTIPLE)
+        // B4 §4.2(BR-BIZ-414): 담당자 1명이면 그 사람이 기본 담당자다(상태 무관 — DRAFT 0~1명, REGISTERED 정확히 1명).
+        if (contacts.size == 1 && primaries == 0) add("contacts", BusinessFieldErrorCode.PRIMARY_REQUIRED)
 
         if (target == BusinessRegistrationStatus.REGISTERED) {
             // 지침서 §4·정책 §5 REGISTERED 필수. 선택: 사업체 이메일·영문 상호·실사업장 주소·상세주소(C-31).
@@ -75,7 +81,7 @@ object BusinessProfileRules {
             if (categories.none { it.type == BusinessCategoryType.BUSINESS_TYPE } || categories.none { it.type == BusinessCategoryType.BUSINESS_ITEM }) {
                 add("categories", BusinessFieldErrorCode.BUSINESS_TYPE_ITEM_REQUIRED)
             }
-            // 지침서 F-006 "기본 등록 담당자 1명": 담당자 ≥ 1 그리고 primary 정확히 1.
+            // B4 §4.2(BR-BIZ-414 — 옛 F-006 "기본 등록 담당자 1명" 대체): 사업자 담당자 정확히 1명(기본 담당자). 1명 비기본은 위 공통 규칙, 2명 이상은 TOO_MANY.
             if (contacts.isEmpty()) {
                 add("contacts", BusinessFieldErrorCode.REQUIRED)
             } else if (primaries == 0) {

@@ -3,6 +3,10 @@ import { ApiError } from '../api/client'
 import type { AdminApi } from '../api/adminApi'
 import type { ConsoleErrorCode } from '../errors/errorCodes'
 
+/** ADMIN-BIZ-UI-FB-001 B4: 시험 대역 영업 담당자 후보(불투명 참조 형식 `smg_` + 22자 — 계정 키 아님). */
+export const DEMO_SALES_MANAGER_REF = 'smg_DemoSalesManagerRef0001'.slice(0, 26)
+export const DEMO_SALES_MANAGER_NAME = 'Demo 영업 담당'
+
 /** 시험 대역 API(모든 메서드 vi.fn — 시험마다 필요한 것만 구현). */
 export function fakeApi(overrides: Partial<AdminApi> = {}): AdminApi {
   const notStubbed = (name: string) => vi.fn(async () => { throw new Error(`not stubbed: ${name}`) })
@@ -59,6 +63,10 @@ export function fakeApi(overrides: Partial<AdminApi> = {}): AdminApi {
     // MERCHANT-FLOW-001 FLOW-2d: 접수 항목 수정·계약 담당자 후보(D-GOV-024).
     updateContractIntakeItems: notStubbed('updateContractIntakeItems'),
     listContractManagers: notStubbed('listContractManagers'),
+    // ADMIN-BIZ-UI-FB-001 B4: 영업 담당자 후보·지정.
+    // 기본 = Demo 후보 1명(사업자 폼이 새 등록 완료 칸에서 목록을 읽는다 — 명시 Demo fixture, 운영값 아님). 목록 자체를 보는 시험은 덮어쓴다.
+    listSalesManagers: vi.fn(async (_purpose: string) => ({ items: [{ ref: DEMO_SALES_MANAGER_REF, displayName: DEMO_SALES_MANAGER_NAME, self: true }], truncated: false })),
+    assignSalesManager: notStubbed('assignSalesManager'),
     moveContractIntake: notStubbed('moveContractIntake'),
     completeContractIntake: notStubbed('completeContractIntake'),
     // MERCHANT-FLOW-001 FLOW-2c: 사업자 계약 정지·정지 해제·해지.

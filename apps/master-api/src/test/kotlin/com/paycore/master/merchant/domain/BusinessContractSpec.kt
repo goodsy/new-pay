@@ -221,7 +221,7 @@ class BusinessContractSpec : BehaviorSpec({
             val contract = f.anEffectiveBusinessContract(active)
             val terminatedBusiness = Business.reconstitute(
                 active.id, active.registrationNumber, active.displayName, active.businessType, active.registrationStatus, active.verificationStatus, Lifecycle.TERMINATED,
-                f.t0, operator, f.t0, operator, 0,
+                f.t0, operator, f.t0, operator, 0, active.salesManagerRequired,
             )
             listOf<() -> Unit>(
                 { contract.suspend(terminatedBusiness, 99, f.reason, later(f.t0), operator) },

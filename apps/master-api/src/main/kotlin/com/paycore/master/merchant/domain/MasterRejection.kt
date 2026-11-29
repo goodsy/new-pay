@@ -159,6 +159,13 @@ enum class MasterRejection {
     BUSINESS_CHANGE_APPROVAL_NOT_REQUIRED,
     PROPOSAL_REQUESTER_MISMATCH,
     PROPOSAL_CONTENT_MISMATCH,
+
+    // ADMIN-BIZ-UI-FB-001 B4(명세 rev 0.3a §4.5·§4.6 — D-GOV-028 ②·D-GOV-029 ②, BR-BIZ-419·422·423): 영업 담당자 배정 거절. 모두 reference 없음, 추가만.
+    // CHANGED = 기대 최신 배정 순번 불일치 또는 등록 완료가 다른 담당자로 기존 배정을 덮어쓰려 함(MINOR-A), UNCHANGED = 지정 대상이 현재 담당자(또는 해제인데 현재 없음),
+    // REQUIRED = 새 등록 완료(REGISTERED 전이)에 담당자 없음 또는 필수 사업자의 해제.
+    BUSINESS_SALES_MANAGER_CHANGED,
+    BUSINESS_SALES_MANAGER_UNCHANGED,
+    BUSINESS_SALES_MANAGER_REQUIRED,
 }
 
 /**

@@ -25,7 +25,7 @@ class MerchantRegistrationGateSpec : BehaviorSpec({
     /** 생명주기·등록 상태를 정한 사업자(저장된 행의 복원 — 종료 명령은 아직 없어 TERMINATED는 reconstitute로만 만든다). */
     fun stored(lifecycle: Lifecycle, status: BusinessRegistrationStatus, type: BusinessType? = BusinessType.INDIVIDUAL) = Business.reconstitute(
         MasterFixture.businessId(), MasterFixture.registrationNumber(), DisplayName("저장된 사업자"), type, status, BusinessVerificationStatus.NOT_CHECKED, lifecycle,
-        MasterFixture.t0, MasterFixture.operator, MasterFixture.t0, MasterFixture.operator, 0,
+        MasterFixture.t0, MasterFixture.operator, MasterFixture.t0, MasterFixture.operator, 0, false,
     )
 
     Given("BIZ-4-1 D-BIZ-001: a new merchant needs a REGISTERED business") {

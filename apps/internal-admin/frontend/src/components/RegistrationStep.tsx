@@ -44,8 +44,13 @@ export const REJECTION_MESSAGES: Readonly<Record<string, string>> = {
   // 상태로 문구를 고르지 않고 두 경우에 맞는 공통 문구를 쓴다.
   BUSINESS_NOT_DRAFT: '등록 완료할 수 없는 상태입니다(이미 등록 완료됐거나 사용중지된 사업자)',
   // BIZ-NORM-002 M-3(BR-BIZ-311): 사용중지 사업자 수정 — MASTER가 저장한 업무 거절(효과 없음 확정, 결과 불명 아님).
-  BUSINESS_INACTIVE: '사용중지된 사업자는 수정할 수 없습니다',
+  // ADMIN-BIZ-UI-FB-001 B4 리뷰 NIT-1: 영업 담당자 배정 거절에도 같은 code — 수정·배정 모두에 맞는 문구.
+  BUSINESS_INACTIVE: '사용중지된 사업자는 정보 수정·담당자 변경을 할 수 없습니다',
   BUSINESS_VERSION_CONFLICT: '다른 사용자가 먼저 수정했습니다. 다시 불러온 뒤 수정하세요',
+  // ADMIN-BIZ-UI-FB-001 B4(§4.5·§4.6 — NIT-E: 생성·등록 완료·영업 담당자 지정 공통).
+  BUSINESS_SALES_MANAGER_REQUIRED: '새로 등록 완료하는 사업자는 영업 담당자를 지정해야 합니다(지정된 담당자는 해제할 수 없고 바꾸기만 할 수 있습니다)',
+  BUSINESS_SALES_MANAGER_CHANGED: '그 사이 영업 담당자가 바뀌었습니다. 상세를 다시 불러온 뒤 확인하세요',
+  BUSINESS_SALES_MANAGER_UNCHANGED: '이미 그 영업 담당자로 지정되어 있습니다',
   BUSINESS_CHANGE_REASON_REQUIRED: "중요정보를 바꾸려면 '사유 및 비고'에 사유를 적어야 합니다",
   BUSINESS_PROFILE_UNCHANGED: '바뀐 내용이 없습니다',
 }

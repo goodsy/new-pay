@@ -11,6 +11,11 @@ export const MERCHANT_CHANGE_TYPE_LABELS: Readonly<Record<string, string>> = {
   BusinessRegistrationCompleted: '사업자 등록 완료',
   // 옛 사업자 등록 경로(BIZ-4 전환에서 제거 — C-27)가 남긴 이력 행(사업자 이력 CHANGE_TYPE_LABELS와 같은 뜻).
   BusinessRegistered: '사업자 등록(이전 경로)',
+  // ADMIN-BIZ-UI-FB-001 B4(MINOR-C — 가맹점 이력에도 사업자 행이 섞인다): 영업 담당자 지정·사업자 담당자 이관(V28). 명령 operation 이름도 같은 라벨(원 코드를 보이지 않게).
+  BusinessSalesManagerAssigned: '사업자 영업 담당자 지정',
+  AssignBusinessSalesManager: '사업자 영업 담당자 지정',
+  BusinessContactsConsolidated: '사업자 담당자 정리(이관)',
+  MigrateBusinessContacts: '사업자 담당자 정리(이관)',
   MerchantRegistered: '가맹점 등록',
   MerchantCodeChanged: '가맹점 코드 변경',
   // MERCHANT-IA-001 B6(B1 리뷰 NIT-2 — 용어 통일): '사이트' → 'Site'(관리자 화면·명세·결정 문서에서 더 많이 쓰는 말 — 명세 §7.7).

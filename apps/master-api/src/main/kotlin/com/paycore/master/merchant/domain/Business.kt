@@ -10,6 +10,9 @@ import java.time.Instant
  * [businessType] null은 migration·과도기 옛 등록 경로 행만이다(X-1·X-10 — 그 행의 첫 수정·등록 완료에서 구분 입력이 강제된다).
  * 하위 정보([BusinessProfile])는 Root와 따로 들고(Root 전용 읽기 경로 유지 — m-3), 전이 메서드가 현재 profile을 함께 받는다.
  * [version]은 낙관적 잠금 기대값(저장된 행의 version) — 전이 결과는 정확히 +1이다.
+ * ADMIN-BIZ-UI-FB-001 B4(명세 rev 0.3a §4.6 — D-GOV-029 ②, BR-BIZ-407·422·423): [salesManagerRequired] = 새 규칙 뒤 REGISTERED 전이(등록 완료·등록 완료 상태로 생성)를 거친 사업자.
+ * 한 번 true면 false로 돌아가지 않고(전이 메서드가 false로 만들지 않는다), DRAFT는 false만. 기존 REGISTERED(false)는 경과 규정 — 영업 담당자 미지정 허용.
+ * 영업 담당자 배정 자체는 Aggregate 밖 기간 행이다([BusinessSalesManagerState] — 사업자 version 불변, §4.5 (b)).
  */
 @Suppress("LongParameterList")
 class Business private constructor(
@@ -25,9 +28,11 @@ class Business private constructor(
     val updatedAt: Instant,
     val updatedBy: ActorRef,
     val version: Long,
+    val salesManagerRequired: Boolean,
 ) {
     init {
         require(version >= 0) { "business version must not be negative" }
+        require(!salesManagerRequired || registrationStatus != BusinessRegistrationStatus.DRAFT) { "a DRAFT business never requires a sales manager yet" }
         require(registrationStatus == BusinessRegistrationStatus.DRAFT || businessType != null) { "a non-DRAFT business must have a business type" }
         require(!updatedAt.isBefore(createdAt)) { "updatedAt must not precede createdAt" }
     }
@@ -81,6 +86,8 @@ class Business private constructor(
         reason: BusinessChangeReason?,
         expectedVersion: Long,
         history: BusinessContractMerchantHistory,
+        salesManager: SalesManagerRef?,
+        salesManagers: BusinessSalesManagerState,
         at: Instant,
         by: ActorRef,
     ): BusinessProfileEdit {
@@ -90,8 +97,43 @@ class Business private constructor(
         val content = BusinessProfileChange.of(registrationStatus, BusinessContent(businessType, displayName, current), BusinessContent(type, name, profile))
         requireSinglePerson(BusinessChangeApprovalLevel.of(registrationStatus, content, history), reason)
         BusinessProfileRules.require(type, registrationNumber, name, profile, BusinessRegistrationStatus.REGISTERED)
+        val assignment = registrationSalesManager(salesManager, salesManagers, monotonic(at), by)
         val change = content.withStatusTransition(BusinessRegistrationStatus.DRAFT, BusinessRegistrationStatus.REGISTERED)
-        return BusinessProfileEdit(next(type, name, BusinessRegistrationStatus.REGISTERED, monotonic(at), by), profile.canonical(), change)
+        return BusinessProfileEdit(
+            next(type, name, BusinessRegistrationStatus.REGISTERED, monotonic(at), by, salesManagerRequired = true), profile.canonical(), change, assignment,
+        )
+    }
+
+    /**
+     * ADMIN-BIZ-UI-FB-001 B4 영업 담당자 지정·변경·해제(명세 rev 0.3a §4.5 — BR-BIZ-419·420·423). 사업자 version·Root는 바뀌지 않는다(반환은 배정 변경뿐). [salesManagers]는 Application이
+     * **사업자 행 잠금 뒤** 읽은 상태다. 판정 순서(§4.5 거절 코드 표 2~6 — 1 `BUSINESS_NOT_FOUND`는 Application): 생명주기(`BUSINESS_NOT_ACTIVE`) → 사용중지(`BUSINESS_INACTIVE`)
+     * → 기대 최신 순번(`BUSINESS_SALES_MANAGER_CHANGED`) → 같은 담당자·없는데 해제(`BUSINESS_SALES_MANAGER_UNCHANGED`) → 필수 사업자 해제(`BUSINESS_SALES_MANAGER_REQUIRED`).
+     * 승인 대기 제안이 있어도 막지 않는다(BR-BIZ-420 — 사업자 정보 변경이 아니고 version을 바꾸지 않는다). DRAFT에도 지정할 수 있다(등록 완료 때 그 배정을 쓴다 — MINOR-A).
+     */
+    fun assignSalesManager(salesManagers: BusinessSalesManagerState, expectedCurrent: Int, manager: SalesManagerRef?, at: Instant, by: ActorRef): BusinessSalesManagerChange {
+        require(salesManagers.businessId == id) { "sales manager state belongs to this business" }
+        requireActive()
+        if (registrationStatus == BusinessRegistrationStatus.INACTIVE) throw MasterRuleViolation(MasterRejection.BUSINESS_INACTIVE)
+        if (expectedCurrent != salesManagers.latestSeq) throw MasterRuleViolation(MasterRejection.BUSINESS_SALES_MANAGER_CHANGED)
+        if (manager == salesManagers.current?.manager) throw MasterRuleViolation(MasterRejection.BUSINESS_SALES_MANAGER_UNCHANGED)
+        if (manager == null && salesManagerRequired) throw MasterRuleViolation(MasterRejection.BUSINESS_SALES_MANAGER_REQUIRED)
+        return salesManagers.change(manager, at, by)
+    }
+
+    /**
+     * §4.6 판정(REGISTERED 전이 TX — 사업자 행 잠금 아래): ① 명령에 없고 현재 없음 → `BUSINESS_SALES_MANAGER_REQUIRED` ② 명령에 있고 현재 없음 → 새 배정 ③ 명령에 있고 현재 있음 →
+     * 같은 사람이면 받아들임(새 행 없음), 다르면 `BUSINESS_SALES_MANAGER_CHANGED`(등록 완료가 기존 배정을 조용히 덮어쓰지 않는다 — MINOR-A) ④ 명령에 없고 현재 있음 → 그대로.
+     */
+    private fun registrationSalesManager(requested: SalesManagerRef?, state: BusinessSalesManagerState, at: Instant, by: ActorRef): BusinessSalesManagerChange? {
+        require(state.businessId == id) { "sales manager state belongs to this business" }
+        val current = state.current
+        return when {
+            requested == null && current == null -> throw MasterRuleViolation(MasterRejection.BUSINESS_SALES_MANAGER_REQUIRED)
+            requested == null -> null
+            current == null -> state.change(requested, at, by)
+            current.manager == requested -> null
+            else -> throw MasterRuleViolation(MasterRejection.BUSINESS_SALES_MANAGER_CHANGED)
+        }
     }
 
     /**
@@ -177,9 +219,15 @@ class Business private constructor(
         if (expected != version) throw MasterRuleViolation(MasterRejection.BUSINESS_VERSION_CONFLICT)
     }
 
-    private fun next(type: BusinessType, name: DisplayName, status: BusinessRegistrationStatus, at: Instant, by: ActorRef) = Business(
-        id, registrationNumber, name, type, status, verificationStatus, lifecycle, createdAt, createdBy, at, by, version + 1,
-    )
+    @Suppress("LongParameterList")
+    private fun next(
+        type: BusinessType,
+        name: DisplayName,
+        status: BusinessRegistrationStatus,
+        at: Instant,
+        by: ActorRef,
+        salesManagerRequired: Boolean = this.salesManagerRequired,
+    ) = Business(id, registrationNumber, name, type, status, verificationStatus, lifecycle, createdAt, createdBy, at, by, version + 1, salesManagerRequired)
 
     override fun toString(): String =
         "Business(id=${id.value}, registrationNumber=${registrationNumber.masked()}, lifecycle=$lifecycle, registrationStatus=$registrationStatus)"
@@ -197,7 +245,10 @@ class Business private constructor(
             by: ActorRef,
         ): BusinessProfileEdit = create(id, type, registrationNumber, displayName, profile, BusinessRegistrationStatus.DRAFT, at, by)
 
-        /** 등록 완료 상태로 바로 생성(지침서 §5 "DRAFT 또는 유효한 REGISTERED 생성" — REGISTERED 규칙). */
+        /**
+         * 등록 완료 상태로 바로 생성(지침서 §5 "DRAFT 또는 유효한 REGISTERED 생성" — REGISTERED 규칙). ADMIN-BIZ-UI-FB-001 B4(§4.6 — BR-BIZ-422): 생성 자체가 REGISTERED 전이라
+         * 영업 담당자 필수 — [salesManager]가 없으면 `BUSINESS_SALES_MANAGER_REQUIRED`(규칙 검사 뒤), 있으면 같은 결과에 첫 배정(순번 1)과 [salesManagerRequired] = true.
+         */
         @Suppress("LongParameterList")
         fun createRegistered(
             id: BusinessId,
@@ -207,7 +258,12 @@ class Business private constructor(
             profile: BusinessProfile,
             at: Instant,
             by: ActorRef,
-        ): BusinessProfileEdit = create(id, type, registrationNumber, displayName, profile, BusinessRegistrationStatus.REGISTERED, at, by)
+            salesManager: SalesManagerRef?,
+        ): BusinessProfileEdit {
+            val edit = create(id, type, registrationNumber, displayName, profile, BusinessRegistrationStatus.REGISTERED, at, by, salesManagerRequired = true)
+            val manager = salesManager ?: throw MasterRuleViolation(MasterRejection.BUSINESS_SALES_MANAGER_REQUIRED)
+            return edit.copy(salesManager = BusinessSalesManagerState.none(id).change(manager, at, by))
+        }
 
         @Suppress("LongParameterList")
         private fun create(
@@ -219,9 +275,10 @@ class Business private constructor(
             status: BusinessRegistrationStatus,
             at: Instant,
             by: ActorRef,
+            salesManagerRequired: Boolean = false,
         ): BusinessProfileEdit {
             BusinessProfileRules.require(type, number, name, profile, status)
-            val business = Business(id, number, name, type, status, BusinessVerificationStatus.NOT_CHECKED, Lifecycle.ACTIVE, at, by, at, by, 0)
+            val business = Business(id, number, name, type, status, BusinessVerificationStatus.NOT_CHECKED, Lifecycle.ACTIVE, at, by, at, by, 0, salesManagerRequired)
             return BusinessProfileEdit(business, profile.canonical(), BusinessProfileChange.created(BusinessContent(type, name, profile)))
         }
 
@@ -240,8 +297,11 @@ class Business private constructor(
             updatedAt: Instant,
             updatedBy: ActorRef,
             version: Long,
+            // 리뷰 NIT-1: 기본값 없음(fail-open 방지) — 저장 행 값을 반드시 넘긴다.
+            salesManagerRequired: Boolean,
         ) = Business(
             id, registrationNumber, displayName, businessType, registrationStatus, verificationStatus, lifecycle, createdAt, createdBy, updatedAt, updatedBy, version,
+            salesManagerRequired,
         )
     }
 }

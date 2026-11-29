@@ -176,6 +176,117 @@ class BusinessShapeGoldenSpec : BehaviorSpec({
             ) shouldBe false
         }
 
+        Then("ADMIN-BIZ-UI-FB-001 B4 T4-06: detail contacts ≤ 1 (2 → unreadable 503), registeredBy·salesManager·latestAssignmentSeq·salesManagerRequired exact; old proposal originals and history rows keep 5 contacts") {
+            fun detail() = copy("detail")
+            fun business(node: ObjectNode) = node.get("business") as ObjectNode
+            fun manager(node: ObjectNode) = node.get("salesManager") as ObjectNode
+            val goldenDetail = golden.get("detail")
+            goldenDetail.get("business").get("registeredBy").asString() shouldBe "admin:adm_01JC00000000000000000000V1"
+            goldenDetail.get("salesManager").propertyNames().toList() shouldBe listOf("managerRef", "assignmentSeq", "since")
+            goldenDetail.get("contacts").size() shouldBe 1
+            // 사업자 담당자 1명(D-GOV-028 ②): 2명은 해석 불가, 0명(DRAFT)은 통과.
+            parses(MasterResponseShape.BUSINESS_DETAIL, detail().also { (it.get("contacts") as ArrayNode).add(it.get("contacts").get(0).deepCopy()) }) shouldBe false
+            parses(MasterResponseShape.BUSINESS_DETAIL, detail().also { it.set("contacts", mapper.createArrayNode()) }) shouldBe true
+            // 등록 담당자 원 참조: 행위자 문법(관리자·Demo seed·이관 시스템 행위자 통과), 누락·null·형식 밖 거부.
+            listOf("admin:adm_01JC00000000000000000000V2", "system:demo-seed", "system:migration").forEach { v ->
+                withClue(v) { parses(MasterResponseShape.BUSINESS_DETAIL, detail().also { business(it).put("registeredBy", v) }) shouldBe true }
+            }
+            parses(MasterResponseShape.BUSINESS_DETAIL, detail().also { business(it).remove("registeredBy") }) shouldBe false
+            parses(MasterResponseShape.BUSINESS_DETAIL, detail().also { business(it).putNull("registeredBy") }) shouldBe false
+            parses(MasterResponseShape.BUSINESS_DETAIL, detail().also { business(it).put("registeredBy", "admin:adm 01") }) shouldBe false
+            // 영업 담당자: null 통과, 관리자 계정·정확히 system:demo-seed만(§4.11), 다른 system:*·옛 형식·순번 0·키 추가/누락 거부.
+            parses(MasterResponseShape.BUSINESS_DETAIL, detail().also { it.putNull("salesManager"); it.put("latestAssignmentSeq", 0); it.put("salesManagerRequired", false) }) shouldBe true
+            parses(MasterResponseShape.BUSINESS_DETAIL, detail().also { manager(it).put("managerRef", "system:demo-seed") }) shouldBe true
+            listOf("system:migration", "system:demo-seedx", "adm_01JC00000000000000000000S1", "admin:adm_01JC0000000000000000000S1", "admin:operator", "").forEach { v ->
+                withClue(v) { parses(MasterResponseShape.BUSINESS_DETAIL, detail().also { manager(it).put("managerRef", v) }) shouldBe false }
+            }
+            parses(MasterResponseShape.BUSINESS_DETAIL, detail().also { manager(it).put("assignmentSeq", 0) }) shouldBe false
+            parses(MasterResponseShape.BUSINESS_DETAIL, detail().also { manager(it).put("endedAt", "2026-11-17T01:00:00.000Z") }) shouldBe false
+            parses(MasterResponseShape.BUSINESS_DETAIL, detail().also { manager(it).remove("since") }) shouldBe false
+            parses(MasterResponseShape.BUSINESS_DETAIL, detail().also { it.remove("salesManager") }) shouldBe false
+            parses(MasterResponseShape.BUSINESS_DETAIL, detail().also { it.remove("latestAssignmentSeq") }) shouldBe false
+            parses(MasterResponseShape.BUSINESS_DETAIL, detail().also { it.put("latestAssignmentSeq", -1) }) shouldBe false
+            parses(MasterResponseShape.BUSINESS_DETAIL, detail().also { it.remove("salesManagerRequired") }) shouldBe false
+            parses(MasterResponseShape.BUSINESS_DETAIL, detail().also { it.put("salesManagerRequired", "true") }) shouldBe false
+            // ADMIN 화면용 키(투영 결과)는 MASTER 문서에 오면 해석 불가.
+            parses(MasterResponseShape.BUSINESS_DETAIL, detail().also { it.putNull("registrant") }) shouldBe false
+            // 옛 제안 원문(제안 원문 모양 max 5 유지)·이력 담당자 행(max 20 유지)은 5명도 읽는다.
+            val contact = mapper.createObjectNode().put("name", "DEMO 담당").put("email", "d@paycore.test").put("phoneNumber", "01000000000").put("primary", false)
+            val original = mapper.createObjectNode().put("proposalId", "bcp_01JC00000000000000000000P1").put("businessId", "biz_01JC00000000000000000000B1").also { o ->
+                val content = o.putObject("content")
+                content.put("businessType", "CORPORATION").put("displayName", "DEMO 사업자")
+                content.putObject("registration").putNull("corporateRegistrationNumber").putNull("openingDate").put("countryCode", "KR").putNull("englishName").putNull("phoneNumber").putNull("email")
+                content.putArray("representatives")
+                content.putArray("categories")
+                content.putArray("addresses")
+                content.putArray("contacts").also { a -> repeat(5) { a.add(contact.deepCopy()) } }
+            }
+            parses(MasterResponseShape.BUSINESS_PROPOSAL_ORIGINAL, original) shouldBe true
+            parses(MasterResponseShape.BUSINESS_PROPOSAL_ORIGINAL, original.deepCopy().also { ((it.get("content") as ObjectNode).get("contacts") as ArrayNode).add(contact.deepCopy()) }) shouldBe false
+            val consolidated = copy("history").also { h ->
+                val items = h.get("items") as ArrayNode
+                val row = (0 until items.size()).map { items.get(it) }.first { it.get("changeType")?.asString() == "BusinessContactsConsolidated" }.get("changes").get(0) as ObjectNode
+                (row.get("ended") as ArrayNode).let { ended -> repeat(3) { ended.add(ended.get(0).deepCopy()) } }
+            }
+            parses(MasterResponseShape.BUSINESS_HISTORY, consolidated) shouldBe true
+        }
+
+        Then("ADMIN-BIZ-UI-FB-001 B4 T4-18: the history salesManager entry is a dedicated variant — refs or null only; arbitrary strings, other system:* and the generic value forms with field salesManager fail") {
+            fun items(node: ObjectNode): List<JsonNode> = (node.get("items") as ArrayNode).let { a -> (0 until a.size()).map { a.get(it) } }
+            fun salesManagerEntry(node: ObjectNode): ObjectNode =
+                items(node).first { it.get("changeType")?.asString() == "BusinessSalesManagerAssigned" }.get("changes").get(0) as ObjectNode
+            val goldenEntry = salesManagerEntry(copy("history"))
+            goldenEntry.toString() shouldBe """{"field":"salesManager","before":null,"after":"admin:adm_01JC00000000000000000000S1"}"""
+            items(copy("history")).map { it.get("changeType").asString() }.takeLast(2) shouldBe listOf("BusinessSalesManagerAssigned", "BusinessContactsConsolidated")
+            parses(MasterResponseShape.BUSINESS_HISTORY, copy("history").also { salesManagerEntry(it).put("before", "admin:adm_01JC00000000000000000000S2") }) shouldBe true
+            parses(MasterResponseShape.BUSINESS_HISTORY, copy("history").also { salesManagerEntry(it).put("before", "system:demo-seed") }) shouldBe true
+            parses(MasterResponseShape.BUSINESS_HISTORY, copy("history").also { salesManagerEntry(it).putNull("after") }) shouldBe true
+            listOf("홍길동", "system:migration", "admin:adm_x", "").forEach { v ->
+                withClue(v) {
+                    parses(MasterResponseShape.BUSINESS_HISTORY, copy("history").also { salesManagerEntry(it).put("after", v) }) shouldBe false
+                    parses(MasterResponseShape.BUSINESS_HISTORY, copy("history").also { salesManagerEntry(it).put("before", v) }) shouldBe false
+                }
+            }
+            // 생성 모양(after만)·행 변경 모양·키 추가는 salesManager에 없다.
+            parses(MasterResponseShape.BUSINESS_HISTORY, copy("history").also { salesManagerEntry(it).remove("before") }) shouldBe false
+            parses(MasterResponseShape.BUSINESS_HISTORY, copy("history").also { salesManagerEntry(it).put("assignmentSeq", 1) }) shouldBe false
+            parses(MasterResponseShape.BUSINESS_HISTORY, copy("history").also { salesManagerEntry(it).also { e -> e.remove("before"); e.remove("after"); e.putArray("added") } }) shouldBe false
+        }
+
+        Then("ADMIN-BIZ-UI-FB-001 B4 리뷰 MINOR-1: the approval proposal view does not accept the salesManager variant (no ADMIN projection on that path — fail-closed); the usual entries still parse") {
+            fun view(change: String) = mapper.readTree(
+                """{"proposalId":"bcp_01JC0000000000000000000001","businessId":"biz_01JC0000000000000000000001","baseVersion":0,"contentDigest":"h1:${"ab".repeat(32)}",""" +
+                    """"displayName":"새 상호","changedFields":["displayName"],"importantFields":["displayName"],"representativeChanged":false,"subjectCorrection":false,""" +
+                    """"changes":[$change],"requestedBy":"admin:adm_01JC00000000000000000000V1","requestedAt":"2026-11-28T01:00:00.000Z"}""",
+            )
+            parses(MasterResponseShape.BUSINESS_PROPOSAL_VIEW, view("""{"field":"displayName","before":"옛 상호","after":"새 상호"}""")) shouldBe true
+            parses(MasterResponseShape.BUSINESS_PROPOSAL_VIEW, view("""{"field":"salesManager","before":null,"after":"admin:adm_01JC00000000000000000000S1"}""")) shouldBe false
+            parses(MasterResponseShape.BUSINESS_PROPOSAL_VIEW, view("""{"field":"salesManager","before":"system:demo-seed","after":null}""")) shouldBe false
+        }
+
+        Then("ADMIN-BIZ-UI-FB-001 B4 NIT-E: create/complete rejections BUSINESS_SALES_MANAGER_REQUIRED·CHANGED parse with the common rejected shape; the assign command rejected set is closed") {
+            listOf("BUSINESS_SALES_MANAGER_REQUIRED", "BUSINESS_SALES_MANAGER_CHANGED").forEach { code ->
+                withClue(code) { parses(MasterResponseShape.COMMAND_REJECTED, copy("otherRejected").also { it.put("rejection", code) }) shouldBe true }
+            }
+            MasterResponseShape.SALES_MANAGER_REJECTIONS.forEach { code ->
+                withClue(code) { parses(MasterResponseShape.SALES_MANAGER_REJECTED, copy("otherRejected").also { it.put("rejection", code) }) shouldBe true }
+            }
+            listOf("BUSINESS_VERSION_CONFLICT", "BUSINESS_REGISTRATION_NUMBER_DUPLICATE", "CONTRACT_INTAKE_NOT_FOUND").forEach { code ->
+                withClue(code) { parses(MasterResponseShape.SALES_MANAGER_REJECTED, copy("otherRejected").also { it.put("rejection", code) }) shouldBe false }
+            }
+            parses(MasterResponseShape.SALES_MANAGER_REJECTED, copy("otherRejected").also { it.put("rejection", "BUSINESS_SALES_MANAGER_REQUIRED"); it.put("reference", "biz_01JC00000000000000000000B1") }) shouldBe false
+            fun withErrors(vararg errors: Pair<String, String>) = copy("validationFailed").also { v ->
+                val list = mapper.createArrayNode()
+                errors.forEach { (p, c) -> list.add(mapper.createObjectNode().put("path", p).put("code", c)) }
+                v.set("fieldErrors", list)
+            }
+            parses(MasterResponseShape.SALES_MANAGER_VALIDATION_FAILED, withErrors("manager" to "FORMAT", "reason" to "CARD_NUMBER_PATTERN")) shouldBe true
+            parses(MasterResponseShape.SALES_MANAGER_VALIDATION_FAILED, withErrors("salesManager" to "FORMAT")) shouldBe false
+            parses(MasterResponseShape.SALES_MANAGER_VALIDATION_FAILED, withErrors("displayName" to "FORMAT")) shouldBe false
+            // 생성·등록 완료 400의 salesManager path(MASTER 형식 FORMAT·REQUIRED).
+            parses(MasterResponseShape.BUSINESS_VALIDATION_FAILED, withErrors("salesManager" to "FORMAT")) shouldBe true
+        }
+
         Then("control: history changes accept only the §5.6 entry forms (value before/after, rows ended/added with fixed row keys)") {
             fun changes(node: ObjectNode): ArrayNode = ((node.get("items") as ArrayNode).get(1) as ObjectNode).get("changes") as ArrayNode
             parses(MasterResponseShape.BUSINESS_HISTORY, copy("history").also { (changes(it).get(0) as ObjectNode).put("field", "registrationNumber") }) shouldBe false

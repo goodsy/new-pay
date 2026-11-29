@@ -12,9 +12,12 @@ data class BusinessFieldError(val path: String, val code: String) {
     companion object {
         private const val INDEX = "\\[(0|[1-9][0-9]?)\\]"
 
-        /** §4.6 path 문법(i = 0부터 — 목록 전체 상한 안의 정수). */
+        /**
+         * §4.6 path 문법(i = 0부터 — 목록 전체 상한 안의 정수). ADMIN-BIZ-UI-FB-001 B4(§4.5·§4.6): `salesManager` — REGISTERED 생성·등록 완료의 영업 담당자(MASTER 형식 FORMAT·REQUIRED,
+         * ADMIN 참조 풀기 실패·비활성·OPERATOR 아님 NOT_ALLOWED)와 배정 명령의 담당자(MASTER path `manager`는 gateway가 이 이름으로 바꾼다).
+         */
         val PATH = Regex(
-            "^(businessType|registrationNumber|displayName|reason|version" +
+            "^(businessType|registrationNumber|displayName|reason|version|salesManager" +
                 "|registration\\.(corporateRegistrationNumber|openingDate|countryCode|englishName|phoneNumber|email)" +
                 "|representatives($INDEX\\.(name|type))?" +
                 "|categories($INDEX\\.(type|name))?" +

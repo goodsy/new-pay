@@ -124,9 +124,24 @@ class BusinessHttpSpec(
                 // 기대값 변경(BIZ-CRIT-APPROVAL-001 S3 §5 — 추가형, 완화 아님): advisory 키 3개. 섹션 불가(fail-safe)이면 판정 2개는 null, 대기 중 변경 없음도 null.
                 // 상세 문서 부분은 여전히 골든과 정확히 같아야 한다.
                 listOf("criticalChangeMode", "subjectCorrection", "pendingCriticalChange").map { key -> body.remove(key)?.isNull } shouldBe listOf(true, true, true)
-                body shouldBe golden.get("detail")
+                // 기대값 변경(ADMIN-BIZ-UI-FB-001 B4 §4.3·§4.7 — D-GOV-028 ②): 등록·영업 담당자 원 참조는 ADMIN이 표시명 투영으로 바꾼다(계정 키 없음 — T4-07). 이 시험의 골든 계정은
+                // ADMIN에 없으므로 둘 다 UNKNOWN(name null). 그 두 키를 빼고 MASTER 원 참조를 뺀 골든과 상세 문서 부분이 정확히 같다.
+                body.remove("registrant").toString() shouldBe """{"kind":"UNKNOWN","name":null,"active":null,"operator":null}"""
+                body.remove("salesManager").toString() shouldBe """{"kind":"UNKNOWN","name":null,"active":null,"operator":null,"since":"2026-11-17T01:00:00.000Z"}"""
+                body.toString() shouldNotContain "adm_"
+                val expected = (golden.get("detail").deepCopy() as ObjectNode).also { d -> (d.get("business") as ObjectNode).remove("registeredBy"); d.remove("salesManager") }
+                body shouldBe expected
             }
-            send(client, get("/api/businesses/$id/history")).let { json.readTree(it.contentAsString) shouldBe golden.get("history") }
+            // 기대값 변경(ADMIN-BIZ-UI-FB-001 B4 §4.8 — T4-18): 영업 담당자 배정 항목만 표시명 투영(계정 키 없음), 다른 항목·actorRef는 MASTER 문서 그대로.
+            send(client, get("/api/businesses/$id/history")).let {
+                val body = json.readTree(it.contentAsString) as ObjectNode
+                val expected = (golden.get("history").deepCopy() as ObjectNode).also { h ->
+                    val items = h.get("items") as tools.jackson.databind.node.ArrayNode
+                    val assigned = (0 until items.size()).map { i -> items.get(i) }.first { i -> i.get("changeType").asString() == "BusinessSalesManagerAssigned" } as ObjectNode
+                    assigned.set("changes", json.readTree("""[{"field":"salesManager","before":null,"after":{"kind":"UNKNOWN","name":null,"active":null}}]"""))
+                }
+                body shouldBe expected
+            }
             send(client, post("/api/businesses/registration-number-lookups"), """{"registrationNumber":"0000000000"}""").let {
                 json.readTree(it.contentAsString) shouldBe golden.get("lookupFound")
             }
@@ -491,7 +506,9 @@ class BusinessHttpSpec(
                 // 기대값 변경(BIZ-CRIT-APPROVAL-001 S3 — 추가형): 중요정보 변경 요청 경로. documents·deactivate는 여전히 없다.
                 "/api/businesses/{businessId}/critical-change-requests",
                 "/api/businesses/{businessId}/history", "/api/businesses/{businessId}/registration",
-            )
+                // 기대값 변경(ADMIN-BIZ-UI-FB-001 B4 §4.5 — 추가형): 영업 담당자 배정 경로 1개. documents·deactivate는 여전히 없다(후보 목록은 `/api/sales-managers`).
+                "/api/businesses/{businessId}/sales-manager",
+            ).sorted()
             routes.none { it.contains("documents") || it.contains("deactivate") } shouldBe true
             val migrations = File(System.getProperty("user.dir")).resolve("src/main/resources/db/migration/admin").list()!!.sorted()
             // BIZ-3 기준(HEAD 5dab2e7) ADMIN migration 8개 그대로(사업자 관리는 감사 action·targetRef 형식 변경이 없어 migration 불필요 — §1.4).

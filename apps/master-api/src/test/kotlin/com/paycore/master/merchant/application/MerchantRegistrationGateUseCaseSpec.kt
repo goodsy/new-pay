@@ -66,7 +66,8 @@ class MerchantRegistrationGateUseCaseSpec(
      * migration이 남긴 기존 데이터와 같은 행 모양을 runtime 계정 UPDATE로 재현한다(운영 데이터 형태 재현 — 업무 규칙 우회 아님).
      */
     fun backfillAsDraft(business: BusinessId) = runtime(container).use { c ->
-        c.prepareStatement("UPDATE business SET registration_status = 'DRAFT', business_type = NULL WHERE business_id = ?").use { ps ->
+        // ADMIN-BIZ-UI-FB-001 B4(V29): V15 백필 행은 영업 담당자 필수 표시가 없다(0 — 경과 규정, DRAFT는 0만 — ck_business_sales_manager_required).
+        c.prepareStatement("UPDATE business SET registration_status = 'DRAFT', business_type = NULL, sales_manager_required = 0 WHERE business_id = ?").use { ps ->
             ps.setString(1, business.value)
             ps.executeUpdate() shouldBe 1
         }

@@ -72,6 +72,12 @@ class JpaBusinessEntity protected constructor() {
     var version: Long? = null
         protected set
 
+    // ADMIN-BIZ-UI-FB-001 B4 V29(§4.6·§4.9): 새 등록 완료부터 영업 담당자 필수 표시. Root 열이라 REGISTERED 전이 UPDATE(@Version +1) 안에서 함께 바뀐다(추가 증가 없음).
+    // 값은 Domain 전이가 정한다(한 번 true면 false로 돌아가지 않는다 — Business 불변식, DB CHECK는 DRAFT 0만).
+    @field:Column(name = "sales_manager_required", nullable = false)
+    var salesManagerRequired: Boolean = false
+        protected set
+
     override fun equals(other: Any?): Boolean =
         this === other || (other != null && Hibernate.getClass(this) == Hibernate.getClass(other) && businessId == (other as JpaBusinessEntity).businessId)
 
@@ -80,9 +86,18 @@ class JpaBusinessEntity protected constructor() {
     override fun toString(): String = "JpaBusinessEntity(businessId=$businessId, lifecycle=$lifecycle, registrationStatus=$registrationStatus)"
 
     /** Root 필드 덮어쓰기(사업자 명령 전용 — 번호·생명주기·생성 값은 바꾸지 않는다). 값이 하나라도 바뀌었는지 돌려준다(변경 감지 UPDATE 유무 = version +1 경로 판단). */
-    fun applyProfile(displayName: String, businessType: String?, registrationStatus: String, updatedAt: Instant, updatedBy: String): Boolean {
+    @Suppress("LongParameterList")
+    fun applyProfile(
+        displayName: String,
+        businessType: String?,
+        registrationStatus: String,
+        updatedAt: Instant,
+        updatedBy: String,
+        salesManagerRequired: Boolean,
+    ): Boolean {
         val changed = this.displayName != displayName || this.businessType != businessType || this.registrationStatus != registrationStatus ||
-            this.updatedAt != updatedAt || this.updatedBy != updatedBy
+            this.updatedAt != updatedAt || this.updatedBy != updatedBy || this.salesManagerRequired != salesManagerRequired
+        this.salesManagerRequired = salesManagerRequired
         this.displayName = displayName
         this.businessType = businessType
         this.registrationStatus = registrationStatus
@@ -105,7 +120,9 @@ class JpaBusinessEntity protected constructor() {
             verificationStatus: String,
             updatedAt: Instant,
             updatedBy: String,
+            salesManagerRequired: Boolean,
         ) = JpaBusinessEntity().also {
+            it.salesManagerRequired = salesManagerRequired
             it.businessId = id
             it.registrationNumber = registrationNumber
             it.displayName = displayName

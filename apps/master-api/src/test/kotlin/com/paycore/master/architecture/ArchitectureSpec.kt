@@ -43,6 +43,16 @@ class ArchitectureSpec : FunSpec({
         classes.any { it.packageName.startsWith("$GENERATED_JOOQ_PACKAGE.tables") } shouldBe true
     }
 
+    // ADMIN-BIZ-UI-FB-001 B4 T4-14: 새 domain 타입은 패키지 기반 공통 규칙(rule domainIsPure 등 — 아래 ALLOW_EMPTY 루프)이 덮는다. 이 시험은 그 규칙이 새 타입을 실제로
+    // 가져온 집합에 포함해 검사함을 고정하고(경로·이름 오류로 빈 통과 금지), 새 domain 타입이 Spring·JPA·jOOQ·Jackson·Fixture Monkey에 직접 의존하지 않음을 따로 확인한다.
+    test("T4-14 (ADMIN-BIZ-UI-FB-001 B4): the new sales-manager domain types are imported and depend on no framework, persistence or test library") {
+        val names = setOf("SalesManagerRef", "BusinessSalesManagerAssignment", "BusinessSalesManagerState", "BusinessSalesManagerChange")
+        val types = classes.filter { it.packageName == "com.paycore.master.merchant.domain" && it.simpleName in names }
+        types.map { it.simpleName }.toSet() shouldBe names
+        val forbidden = listOf("org.springframework", "jakarta.", "org.hibernate", "org.jooq", "tools.jackson", "com.navercorp.fixturemonkey", "com.paycore.master.merchant.adapter")
+        types.flatMap { t -> t.directDependenciesFromSelf.map { it.targetClass.name } }.filter { dep -> forbidden.any { dep.startsWith(it) } } shouldBe emptyList()
+    }
+
     test("the base package root holds only the application entry point") {
         classes.filter { it.packageName == BASE_PACKAGE }.map { it.name }.toSet() shouldBe setOf(
             "com.paycore.master.MasterApiApplication",

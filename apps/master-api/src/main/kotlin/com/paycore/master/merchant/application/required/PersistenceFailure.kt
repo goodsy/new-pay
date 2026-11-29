@@ -65,6 +65,10 @@ enum class StoreConstraint(val businessKey: Boolean) {
     // MERCHANT-FLOW-001 §4B.5(V21): 사업자 계약·버전(생성 접수 건 UNIQUE — I-2)·범위·닫기·사건(해지 1회 UNIQUE — I-6) 표 PK·UNIQUE. **업무 유일키가 아니다** — Domain 규칙과
     // 사업자 행 FOR UPDATE 직렬화가 먼저 막으므로 위반은 순번 부여 결함 또는 잠금 우회다(재시도·재판정 없음).
     BUSINESS_CONTRACT_ROW(false),
+
+    // ADMIN-BIZ-UI-FB-001 B4(V29): 영업 담당자 현재 1행(uk_bsm_current)·(사업자, 순번) PK. **업무 유일키가 아니다** — 사업자 행 FOR UPDATE 직렬화와 Domain 기대 순번 판정이 먼저 막으므로
+    // 위반은 순번 부여 결함 또는 잠금 우회다(재시도·재판정 없음 — BUSINESS_PROFILE_ROW와 같은 결함 분류).
+    BUSINESS_SALES_MANAGER_ROW(false),
     IDENTIFIER(false),
     OUTBOX_EVENT_ID(false),
     OUTBOX_EFFECT_KEY(false),

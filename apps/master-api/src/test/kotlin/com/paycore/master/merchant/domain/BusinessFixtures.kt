@@ -49,13 +49,13 @@ object BusinessFixtures {
         registration(), listOf(sole()), listOf(businessType(), businessItem()), listOf(registeredAddress()), listOf(contact()),
     )
 
-    /** 법인 사업자 REGISTERED 필수값(법인등록번호 포함, 공동대표 2명 — TC-08). */
+    /** 법인 사업자 REGISTERED 필수값(법인등록번호 포함, 공동대표 2명 — TC-08). 사업자 담당자 1명(ADMIN-BIZ-UI-FB-001 B4 — D-GOV-028 ②, 옛 2명 Fixture 대체). */
     fun corporationProfile() = BusinessProfile(
         registration(corporate = "1101110000001", englishName = "Demo Corp"),
         listOf(joint("이공동"), joint("박공동")),
         listOf(businessType("도소매"), businessType("서비스"), businessItem("소프트웨어"), businessItem("전자상거래")),
         listOf(registeredAddress(), actualAddress()),
-        listOf(contact(), contact("최보조", primary = false, email = "sub@example.test", phone = "0298765432")),
+        listOf(contact()),
     )
 
     /** 캔어리 값이 들어간 개인 REGISTERED 내용(비노출 시험 대조값). */
@@ -68,10 +68,12 @@ object BusinessFixtures {
     )
 
     fun individualRegistered(number: BusinessRegistrationNumber = registrationNumber(), name: String = "개인 상호"): BusinessProfileEdit =
-        Business.createRegistered(MasterFixture.businessId(), BusinessType.INDIVIDUAL, number, DisplayName(name), individualProfile(), t0, operator)
+        Business.createRegistered(MasterFixture.businessId(), BusinessType.INDIVIDUAL, number, DisplayName(name), individualProfile(), t0, operator, BusinessSalesManagerFixtures.DEMO_OPERATOR_REF)
 
     fun corporationRegistered(number: BusinessRegistrationNumber = registrationNumber()): BusinessProfileEdit =
-        Business.createRegistered(MasterFixture.businessId(), BusinessType.CORPORATION, number, DisplayName("법인 상호"), corporationProfile(), t0, operator)
+        Business.createRegistered(
+            MasterFixture.businessId(), BusinessType.CORPORATION, number, DisplayName("법인 상호"), corporationProfile(), t0, operator, BusinessSalesManagerFixtures.DEMO_OPERATOR_REF,
+        )
 
     /** D-BIZ-002 DRAFT 최소(구분 + 번호 + 상호만, 하위 정보 없음). */
     fun draftMinimal(type: BusinessType = BusinessType.INDIVIDUAL, number: BusinessRegistrationNumber = registrationNumber()): BusinessProfileEdit =
@@ -83,7 +85,7 @@ object BusinessFixtures {
      */
     fun inactiveRow(number: BusinessRegistrationNumber = registrationNumber()): Business = Business.reconstitute(
         MasterFixture.businessId(), number, DisplayName("사용중지 상호"), BusinessType.INDIVIDUAL, BusinessRegistrationStatus.INACTIVE,
-        BusinessVerificationStatus.NOT_CHECKED, Lifecycle.ACTIVE, t0, operator, t0, operator, 3,
+        BusinessVerificationStatus.NOT_CHECKED, Lifecycle.ACTIVE, t0, operator, t0, operator, 3, false, // 새 규칙 전 저장 행(경과 규정 — 필수 표시 0)
     )
 
     /**
@@ -92,6 +94,6 @@ object BusinessFixtures {
      */
     fun legacyDraft(number: BusinessRegistrationNumber = registrationNumber()): Business = Business.reconstitute(
         MasterFixture.businessId(), number, DisplayName("옛 사업자"), null, BusinessRegistrationStatus.DRAFT, BusinessVerificationStatus.NOT_CHECKED, Lifecycle.ACTIVE,
-        t0, operator, t0, operator, 0,
+        t0, operator, t0, operator, 0, false, // DRAFT는 필수 표시 0만
     )
 }

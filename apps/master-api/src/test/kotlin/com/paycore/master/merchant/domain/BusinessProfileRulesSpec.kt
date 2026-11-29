@@ -160,11 +160,19 @@ class BusinessProfileRulesSpec : BehaviorSpec({
             errors(INDIVIDUAL, individualProfile().copy(representatives = emptyList(), contacts = emptyList()), DRAFT).shouldBeEmpty()
         }
 
-        Then("REGISTERED requires exactly one primary contact (mutation (c)); more than one primary is rejected in every state") {
+        // 기대값 변경(ADMIN-BIZ-UI-FB-001 B4 T4-01 — D-GOV-028 ② '사업자 담당자 1명' 정책 반영, 완화 아님: 옛 규칙은 DRAFT 비기본 1명·2명 이상을 받았다).
+        Then("T4-01 one business contact (D-GOV-028 ②): two → TOO_MANY, one non-primary → PRIMARY_REQUIRED in every state, REGISTERED none → REQUIRED, DRAFT none allowed") {
             errors(INDIVIDUAL, individualProfile().copy(contacts = listOf(contact(primary = false))), REGISTERED) shouldBe listOf("contacts" to PRIMARY_REQUIRED)
-            errors(INDIVIDUAL, individualProfile().copy(contacts = listOf(contact(primary = false))), DRAFT).shouldBeEmpty()
-            val two = listOf(contact(primary = true), contact("이담당", primary = true, email = "b@example.test"))
-            errors(INDIVIDUAL, individualProfile().copy(contacts = two), DRAFT) shouldBe listOf("contacts" to PRIMARY_MULTIPLE)
+            errors(INDIVIDUAL, individualProfile().copy(contacts = listOf(contact(primary = false))), DRAFT) shouldBe listOf("contacts" to PRIMARY_REQUIRED)
+            val twoOnePrimary = listOf(contact(primary = true), contact("이담당", primary = false, email = "b@example.test"))
+            errors(INDIVIDUAL, individualProfile().copy(contacts = twoOnePrimary), DRAFT) shouldBe listOf("contacts" to TOO_MANY)
+            errors(INDIVIDUAL, individualProfile().copy(contacts = twoOnePrimary), REGISTERED) shouldBe listOf("contacts" to TOO_MANY)
+            val twoPrimary = listOf(contact(primary = true), contact("이담당", primary = true, email = "b@example.test"))
+            errors(INDIVIDUAL, individualProfile().copy(contacts = twoPrimary), DRAFT) shouldBe listOf("contacts" to PRIMARY_MULTIPLE, "contacts" to TOO_MANY)
+            errors(INDIVIDUAL, individualProfile().copy(contacts = emptyList()), REGISTERED) shouldBe listOf("contacts" to REQUIRED)
+            errors(INDIVIDUAL, individualProfile().copy(contacts = emptyList()), DRAFT).shouldBeEmpty()
+            errors(INDIVIDUAL, individualProfile(), REGISTERED).shouldBeEmpty()
+            BusinessProfileRules.MAX_CONTACTS shouldBe 1
         }
 
         Then("REGISTERED needs at least one business type and one business item, and the REGISTERED address") {
@@ -195,7 +203,8 @@ class BusinessProfileRulesSpec : BehaviorSpec({
             errors(INDIVIDUAL, individualProfile().copy(addresses = listOf(registeredAddress(), same.copy(detailAddress = AddressLine("별관")))), DRAFT).shouldBeEmpty()
         }
 
-        Then("list limits (C-19): representatives 5, business types 10, business items 10, addresses 2, contacts 5") {
+        // 기대값 변경(ADMIN-BIZ-UI-FB-001 B4 — D-GOV-028 ②): 담당자 상한 5 → 1(업무 규칙, 정책 반영).
+        Then("list limits (C-19): representatives 5, business types 10, business items 10, addresses 2; contacts 1 (B4)") {
             val six = (1..6).map { joint("공동$it") }
             errors(INDIVIDUAL, individualProfile().copy(representatives = six.take(5)), DRAFT).shouldBeEmpty()
             errors(INDIVIDUAL, individualProfile().copy(representatives = six), DRAFT) shouldBe listOf("representatives" to TOO_MANY)
@@ -203,7 +212,8 @@ class BusinessProfileRulesSpec : BehaviorSpec({
             errors(INDIVIDUAL, individualProfile().copy(categories = types.take(10) + businessItem()), REGISTERED).shouldBeEmpty()
             errors(INDIVIDUAL, individualProfile().copy(categories = types + businessItem()), REGISTERED) shouldBe listOf("categories" to TOO_MANY)
             val contacts = (1..6).map { contact("담당$it", primary = it == 1, email = "c$it@example.test") }
-            errors(INDIVIDUAL, individualProfile().copy(contacts = contacts.take(5)), REGISTERED).shouldBeEmpty()
+            errors(INDIVIDUAL, individualProfile().copy(contacts = contacts.take(1)), REGISTERED).shouldBeEmpty()
+            errors(INDIVIDUAL, individualProfile().copy(contacts = contacts.take(2)), REGISTERED) shouldBe listOf("contacts" to TOO_MANY)
             errors(INDIVIDUAL, individualProfile().copy(contacts = contacts), REGISTERED) shouldBe listOf("contacts" to TOO_MANY)
             errors(INDIVIDUAL, individualProfile().copy(addresses = listOf(registeredAddress(), actualAddress(), actualAddress("3층"))), DRAFT) shouldBe
                 listOf("addresses" to TOO_MANY, "addresses[2].type" to TOO_MANY)
@@ -240,7 +250,9 @@ class BusinessProfileRulesSpec : BehaviorSpec({
 
         Then("the Domain transition re-checks the same rules and throws a defect carrying only paths and codes") {
             val failure = shouldThrow<BusinessProfileRuleViolation> {
-                Business.createRegistered(MasterFixture.businessId(), INDIVIDUAL, number, name, BusinessProfile.EMPTY, BusinessFixtures.t0, BusinessFixtures.operator)
+                Business.createRegistered(
+                    MasterFixture.businessId(), INDIVIDUAL, number, name, BusinessProfile.EMPTY, BusinessFixtures.t0, BusinessFixtures.operator, BusinessSalesManagerFixtures.DEMO_OPERATOR_REF,
+                )
             }
             failure.errors.map { it.path } shouldBe errors(INDIVIDUAL, BusinessProfile.EMPTY, REGISTERED).map { it.first }
             (failure.message ?: "") shouldNotContain "1234567890"

@@ -31,7 +31,7 @@ import java.time.format.ResolverStyle
  *   앞단 → 역할(VIEW 밖 `FORBIDDEN`, 해석 실패 본문 `body=MALFORMED`) → 형식(400 감사 없음) → 창(`RATE_LIMITED`) → MASTER(DB TX 밖) → 감사(`OK` + 반환 키 행 / `UNAVAILABLE`, ADMIN 로컬 TX 하나)
  *   → 반환. 감사 실패 = [BusinessQueryResult.AuditUnavailable](결과 미반환). detail = 고정 key=value(상호 접두는 유무·글자 수만 — 원문·digest 없음). 대표자는 [BusinessListProjection]으로
  *   역할 투영(OPERATOR·APPROVER 원문, 그 밖 마스킹)하고 원문 반환 수를 지표로 남긴다(label 없음).
- * - 이력: 감사 없음(D-MOPS-002), 창 초과는 지표 `rate_limited{kind=BUSINESS_READ}`만.
+ * - 이력: 감사 없음(D-MOPS-002), 창 초과는 지표 `rate_limited{kind=BUSINESS_READ}`만. 영업 담당자 배정 항목은 표시명으로 투영([BusinessInternalManagers] — ADMIN-BIZ-UI-FB-001 B4).
  * 로그: 연산·결과 분류만(상호 접두·번호·이름 없음).
  */
 @Service
@@ -61,6 +61,7 @@ class BusinessQueryService internal constructor(
 
     private val audit = BusinessAudit(transactionManager, sessions, recorder)
     private val contractProgress = BusinessContractProgress(sessions, clock)
+    private val internalManagers = BusinessInternalManagers(sessions)
 
     override fun search(actorId: String, criteria: BusinessSearchCriteria, context: AdminRequestContext): BusinessQueryResult {
         val view = audit.frontGate(actorId) ?: return BusinessQueryResult.Forbidden
@@ -146,7 +147,8 @@ class BusinessQueryService internal constructor(
             return audited("RATE_LIMITED", BusinessQueryResult.RateLimited)
         }
         return when (val result = gateway.detail(target)) {
-            is MasterCallResult.Found -> audited("OK", BusinessQueryResult.Found(withContractProgress(result.document, target, actorId)))
+            // ADMIN-BIZ-UI-FB-001 B4(§4.3·§4.7): 등록·영업 담당자 원 참조를 표시명으로 바꾼다(계정 키 제거, 표시명 조회 실패는 UNKNOWN — 상세·감사는 계속).
+            is MasterCallResult.Found -> audited("OK", BusinessQueryResult.Found(internalManagers.detail(withContractProgress(result.document, target, actorId))))
             MasterCallResult.NotFound -> audited("NOT_FOUND", BusinessQueryResult.NotFound)
             is MasterCallResult.Unavailable -> audited("UNAVAILABLE", BusinessQueryResult.Unavailable(result.reason))
         }.also { log.info("operation=business-detail result={}", it.javaClass.simpleName) }
@@ -158,7 +160,8 @@ class BusinessQueryService internal constructor(
         if (!BusinessAudit.BUSINESS_ID.matches(businessId) || after < 0) return BusinessQueryResult.InvalidInput
         if (!window.admit(actorId)) return rateLimited()
         return when (val result = gateway.history(businessId, after)) {
-            is MasterCallResult.Found -> BusinessQueryResult.Found(result.document)
+            // ADMIN-BIZ-UI-FB-001 B4(§4.8 MAJOR-2): 영업 담당자 배정 항목만 계정 참조 → 표시명(다른 항목·actorRef는 현행 그대로).
+            is MasterCallResult.Found -> BusinessQueryResult.Found(internalManagers.history(result.document))
             MasterCallResult.NotFound -> BusinessQueryResult.NotFound
             is MasterCallResult.Unavailable -> BusinessQueryResult.Unavailable(result.reason)
         }.also { log.info("operation=business-history result={}", it.javaClass.simpleName) }

@@ -55,7 +55,8 @@ class BusinessProfileRequestParserSpec : BehaviorSpec({
             cmd.profile.registration.openingDate shouldBe LocalDate.parse("2026-01-01")
             cmd.profile.representatives.map { it.name.value to it.type } shouldBe listOf("이공동" to RepresentativeType.JOINT, "박공동" to RepresentativeType.JOINT)
             cmd.profile.categories.map { it.name.value } shouldBe listOf("도소매", "서비스", "소프트웨어", "전자상거래")
-            cmd.profile.contacts.map { it.primary } shouldBe listOf(true, false)
+            cmd.profile.contacts.map { it.primary } shouldBe listOf(true) // B4(D-GOV-028 ②): 사업자 담당자 1명
+            cmd.salesManager?.value shouldBe BusinessBodies.DEMO_SALES_MANAGER // B4: REGISTERED 생성 본문 기본 Fixture
         }
         Then("TC-04 a DRAFT minimum (type + number + name, empty lists, null optionals) parses") {
             create(BusinessBodies.createMap(status = "DRAFT", number = number, content = BusinessBodies.draftMinimal()))
@@ -83,7 +84,8 @@ class BusinessProfileRequestParserSpec : BehaviorSpec({
                 "6 representatives (cap 5)" to create(with(createBase, "representatives", List(6) { representative("대표$it", "JOINT") })),
                 "21 categories (cap 20)" to create(with(createBase, "categories", List(21) { category(if (it < 11) "BUSINESS_TYPE" else "BUSINESS_ITEM", "업$it") })),
                 "3 addresses (cap 2)" to create(with(createBase, "addresses", listOf(address(), address("ACTUAL"), address("ACTUAL")))),
-                "6 contacts (cap 5)" to create(with(createBase, "contacts", List(6) { contact("담당$it", primary = it == 0) })),
+                // 기대값 변경(ADMIN-BIZ-UI-FB-001 B4 — D-GOV-028 ②): 구조 상한 5 → 1(정책 반영 — 2명 = REQUEST_MALFORMED).
+                "2 contacts (cap 1)" to create(with(createBase, "contacts", List(2) { contact("담당$it", primary = it == 0) })),
                 "status INACTIVE" to create(with(createBase, "registrationStatus", "INACTIVE")),
                 "actor outside admin namespace" to create(with(createBase, "actor", "system:demo-seed")),
                 "bad idempotency key" to create(with(createBase, "idempotencyKey", "has space")),
@@ -201,7 +203,7 @@ class BusinessProfileRequestParserSpec : BehaviorSpec({
                     representatives = List(5) { representative(text(50, it), "JOINT") },
                     categories = List(20) { category(if (it < 10) "BUSINESS_TYPE" else "BUSINESS_ITEM", text(50, it)) },
                     addresses = listOf(address("REGISTERED", "12345", text(200, 1), text(200, 2)), address("ACTUAL", "54321", text(200, 3), text(200, 4))),
-                    contacts = List(5) { contact(text(50, it), email, "012345678901", primary = it == 0) },
+                    contacts = List(1) { contact(text(50, it), email, "012345678901", primary = it == 0) }, // B4: 사업자 담당자 상한 1
                 ),
             )
             val bytes = BusinessBodies.json(body).toByteArray(Charsets.UTF_8)

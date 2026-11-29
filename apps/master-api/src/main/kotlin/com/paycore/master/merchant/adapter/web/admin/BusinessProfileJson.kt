@@ -40,7 +40,7 @@ object BusinessProfileJson {
                 "businessId" to it.businessId, "businessName" to it.businessName, "registrationNumber" to it.registrationNumber,
                 "businessType" to it.businessType, "registrationStatus" to it.registrationStatus, "verificationStatus" to it.verificationStatus,
                 "lifecycle" to it.lifecycle, "version" to it.version, "createdAt" to AdminChannelResponses.time(it.createdAt),
-                "updatedAt" to AdminChannelResponses.time(it.updatedAt), "merchantCount" to it.merchantCount,
+                "updatedAt" to AdminChannelResponses.time(it.updatedAt), "merchantCount" to it.merchantCount, "registeredBy" to it.registeredBy,
             )
         },
         "registration" to v.registration.let {
@@ -55,6 +55,12 @@ object BusinessProfileJson {
             linkedMapOf("addressType" to it.addressType, "postalCode" to it.postalCode, "baseAddress" to it.baseAddress, "detailAddress" to it.detailAddress)
         },
         "contacts" to v.contacts.map { linkedMapOf("name" to it.name, "email" to it.email, "phoneNumber" to it.phoneNumber, "primary" to it.primary) },
+        // ADMIN-BIZ-UI-FB-001 B4(§4.7 — 골든 v3 갱신): 영업 담당자(원 참조 — ADMIN이 표시명으로 투영)·최신 배정 순번·필수 표시.
+        "salesManager" to v.salesManager?.let {
+            linkedMapOf("managerRef" to it.managerRef, "assignmentSeq" to it.assignmentSeq, "since" to AdminChannelResponses.time(it.since))
+        },
+        "latestAssignmentSeq" to v.latestAssignmentSeq,
+        "salesManagerRequired" to v.salesManagerRequired,
     )
 
     /** MERCHANT-FLOW-001 FLOW-1: '계약 진행' 섹션(접수 건 최신부터, 이력 순번 오름차순). 이관 건의 접수 항목·근거·담당자는 null(화면 '이관' 표시 — R-6). */

@@ -33,6 +33,7 @@ class BusinessCommandController(
     private val profiles: BusinessProfileUseCase,
     private val registry: MeterRegistry,
     private val criticalChanges: BusinessChangeRequests,
+    private val salesManagers: SalesManagerReferences,
 ) {
 
     /**
@@ -85,7 +86,8 @@ class BusinessCommandController(
         val body = request.inputStream.readNBytes(MAX_BODY_BYTES + 1)
         if (body.size > MAX_BODY_BYTES) return rejectBody(HttpStatus.CONTENT_TOO_LARGE, "REQUEST_TOO_LARGE")
         val context = AdminRequestContext(UUID.randomUUID().toString(), request.remoteAddr?.take(REMOTE_IP_MAX))
-        val parsed = BusinessProfileBodyParser.parse(operation, businessId, body)
+        // ADMIN-BIZ-UI-FB-001 B4(§4.6·리뷰 MINOR-2): REGISTERED 생성·등록 완료의 영업 담당자 참조는 이 세션의 등록용(REGISTRATION) 대응표로만 푼다(못 풀면 400 salesManager NOT_ALLOWED).
+        val parsed = BusinessProfileBodyParser.parse(operation, businessId, body) { ref -> salesManagers.resolve(request.getSession(false), SalesManagerReferences.Purpose.REGISTRATION, ref) }
         return respond(
             if (parsed == null) profiles.rejectMalformed(authentication.name, operation, businessId, context) else profiles.execute(authentication.name, parsed, context),
         )

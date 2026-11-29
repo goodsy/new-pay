@@ -3,7 +3,7 @@
 - 작성: 2026-11-25, RULE-GOV-001 2단계 추출(문서만 — 코드·DECISIONS·questions·명세 변경 없음). 사용자 확인 전 초안이며, `확정` 표시는 "근거 결정이 사용자 답(또는 baseline 확정 문서)"이라는 뜻이다.
 - 형식: `docs/rules/README.md`. 원천: `docs/DECISIONS.md`(D-MD·MS·MS2·MOPS·MCODE·BIZ·BIZLOOKUP·FLOW·ADMIN-UI 업무 의미 부분·PII-001), `harness/questions.json`, baseline(도메인구조-Seed-MID-Site 확정본 = "구조", 초기-확정사항 = "초기", 사업자관리 정책서 PC-BIZ-POL-001 = "POL", 개발지침서 PC-BIZ-DEV-001 = "DEV"), 명세, `apps/master-api`·`apps/internal-admin`·`apps/payment-api` 시험.
 - 검증 열: `시험파일::시험 요약`. 파일 위치는 각 앱 `src/test`(화면 시험은 `apps/internal-admin/frontend/src`). (M)=master-api, (A)=internal-admin, (P)=payment-api, (F)=frontend. 같은 이름 파일이 두 앱에 있으면 표시.
-- 번호(BIZ-CRIT-APPROVAL-001 S5 반영, 2026-11-29): 최대 사용 BR-BIZ-400(373~400 = BIZ-CRIT-APPROVAL-001 §14). **348~372는 SITE-CHANNEL-POL-001 예약**(대장 미반영 — 다른 작업이 쓰지 않음). ADMIN-BIZ-UI-FB-001 B3 반영(2026-11-29): BR-BIZ-401·402·406·408~413(§15). **401~426은 ADMIN-BIZ-UI-FB-001 B3·B4 명세 예약 — 403~405·407·414~426은 B4가 옮긴다. 다음 사용 ID: BR-BIZ-427.**
+- 번호(BIZ-CRIT-APPROVAL-001 S5 반영, 2026-11-29): 최대 사용 BR-BIZ-400(373~400 = BIZ-CRIT-APPROVAL-001 §14). **348~372는 SITE-CHANNEL-POL-001 예약**(대장 미반영 — 다른 작업이 쓰지 않음). ADMIN-BIZ-UI-FB-001 B3 반영(2026-11-29): BR-BIZ-401·402·406·408~413(§15). **401~426은 ADMIN-BIZ-UI-FB-001 B3·B4 명세 몫 — B4 반영(2026-11-29): BR-BIZ-403~405·407·414~426(§16). 다음 사용 ID: BR-BIZ-427.**
 - 결제 허용 판정(§9)은 PAYMENT가 판정하지만 입력 조건이 D-MD/D-MS 결정이라 여기에 둔다. PAY 대장과 중복 정리는 진단 (b)-7 참고.
 
 ## 0. 용어 (사업자)
@@ -17,8 +17,10 @@
 - **사업체 구분**: 개인사업자인지 법인사업자인지. _Avoid_: 사업자 유형, 업태. — D-BIZ-002
 - **업태·종목**: 사업자등록증의 업종 표시(각 여러 개). _Avoid_: 사업체 구분, 업종분류(계약 접수 리스크 표시 항목). — D-FLOW-003 ⑥
 - **대표자 유형**: 대표자가 단독·공동·각자 중 어느 방식인지. _Avoid_: 대표자 구분. — D-GOV-008 ⑧ (조합 규칙은 BR-BIZ-309)
-- **등록 담당자**: 사업자 측에서 PayCore와 연락하는 사람. 그중 한 명이 **기본 등록 담당자**다. _Avoid_: 담당자(단독), 기본 담당자, 연락처. — D-GOV-008 ④
-- **계약 담당자**: 계약 접수 건을 맡은 PayCore 내부 관리자. _Avoid_: 담당자(단독), 등록 담당자. — D-FLOW-003 ⑤, D-FLOW-004 ③
+- **사업자 담당자**: 사업자 측에서 PayCore와 연락하는 사람. 사업자마다 1명이다(옛 용어 '등록 담당자'·'기본 등록 담당자' — 뜻이 바뀌었다, BR-BIZ-403·414). _Avoid_: 등록 담당자(옛 뜻), 기본 등록 담당자, 담당자(단독), 연락처. — D-GOV-028 ②(D-GOV-008 ④ 대체)
+- **등록 담당자**: 그 사업자를 등록(처음 저장)한 PayCore 내부 운영자. 자동으로 정해지고 바뀌지 않는다(BR-BIZ-404·417). _Avoid_: 사업자 측 담당자(옛 뜻), 작성자, 담당자(단독). — D-GOV-028 ②
+- **영업 담당자**: 그 사업자를 맡은 PayCore 내부 운영자 1명(활성 운영자 중 선택). 새 등록 완료부터 필수다(BR-BIZ-405·407). _Avoid_: 계약 담당자, 담당자(단독), 등록 담당자. — D-GOV-028 ②, D-GOV-029 ②
+- **계약 담당자**: 계약 접수 건을 맡은 PayCore 내부 관리자. _Avoid_: 담당자(단독), 등록 담당자, 영업 담당자. — D-FLOW-003 ⑤, D-FLOW-004 ③
 - **등록 상태**: 기본정보 입력이 어디까지 끝났는지의 축 — 임시저장 / 등록 완료 / 사용중지. 생명주기와 별개다. _Avoid_: 상태(단독), 활성/비활성. — D-BIZ-001
 - **임시저장**: 필수 기본정보를 다 채우기 전 저장해 둔 등록 상태(최소 입력 BR-BIZ-009, 가맹점 등록 관문 BR-BIZ-022). _Avoid_: 초안, 미등록. — D-BIZ-001·002
 - **등록 완료**: 필수 기본정보를 갖춘 등록 상태. 진위확인·AML/KYB·계약 승인이 아니다. _Avoid_: 승인, 검증 완료, 계약 완료. — D-BIZ-001
@@ -53,7 +55,7 @@
 | BR-BIZ-007 | 사업자 생명주기(ACTIVE/TERMINATED, 종료 비가역)와 등록 상태(DRAFT/REGISTERED/INACTIVE)는 별도 축이다 | 확정 | 사용자 | D-BIZ-001, D-MD-006 | BUSINESS-PROFILE-001 §4.4 | BusinessProfileChangeSpec(M)::생성 시 두 상태 축·version 0 |
 | BR-BIZ-008 | REGISTERED는 내부 기본정보 등록 완료일 뿐 진위확인·AML/KYB·계약 승인이 아니다 | 확정 | 사용자 | D-BIZ-001, POL §4 | BUSINESS-PROFILE-001 §3.3 TBD-02 | 없음(화면 문구 시험만 — 업무 단언 아님) |
 | BR-BIZ-009 | DRAFT 최초 생성의 최소 입력은 사업체 구분(개인/법인)·사업자등록번호·상호이고, 그 밖 항목은 선택이되 입력된 값의 형식은 검사한다 | 확정 | 사용자 | D-BIZ-002, POL §4·§5 | BUSINESS-PROFILE-001 §4.3 | BusinessProfileRulesSpec(M)::TC-04 DRAFT 최소 3항목, 빠지면 REQUIRED |
-| BR-BIZ-010 | REGISTERED는 POL §5 필수 항목(구분·상호·번호·개업일·업태·종목 각 1개 이상·사업장 주소·사업체 연락처·현재 대표자 1명 이상·등록 담당자 1명 이상)을 모두 충족해야 하며, REGISTERED 수정도 필수값을 지우면 거절한다 | 확정 | 기준 | POL §5·POL-003, DEV §4 | BUSINESS-PROFILE-001 §4.3·§4.4 | BusinessProfileRulesSpec(M)::TC-05·TC-09·TC-11 필수 누락; BusinessProfileApiSpec(M)::REGISTERED 수정에서 대표 담당자 제거 400 |
+| BR-BIZ-010 | REGISTERED는 POL §5 필수 항목(구분·상호·번호·개업일·업태·종목 각 1개 이상·사업장 주소·사업체 연락처·현재 대표자 1명 이상·사업자 담당자 1명(BR-BIZ-403·414 — 옛 '등록 담당자 1명 이상' 대체), 새 등록 완료는 영업 담당자(BR-BIZ-407))을 모두 충족해야 하며, REGISTERED 수정도 필수값을 지우면 거절한다 | 확정 | 기준 | POL §5·POL-003, DEV §4 | BUSINESS-PROFILE-001 §4.3·§4.4 | BusinessProfileRulesSpec(M)::TC-05·TC-09·TC-11 필수 누락; BusinessProfileApiSpec(M)::REGISTERED 수정에서 대표 담당자 제거 400 |
 | BR-BIZ-011 | 법인 사업자는 REGISTERED에 법인등록번호(13자리 숫자)가 필수다 | 확정 | 기준 | POL §5, §9-1 | BUSINESS-PROFILE-001 §4.2·§4.3 | BusinessProfileRulesSpec(M)::TC-03 법인 REGISTERED 법인등록번호 필요 |
 | BR-BIZ-012 | 1차 사업자 대상은 국내 개인·법인사업자이며 등록국가는 KR만 허용한다 | 확정 | 기준 | POL §1-6, §5, TBD-10 | BUSINESS-PROFILE-001 §3.3 | BusinessProfileRulesSpec(M)::country KR only |
 | BR-BIZ-013 | 진위확인 결과는 등록 상태와 별도 속성이며, 연동 전에는 NOT_CHECKED만 가능하고 외부기관 통신 실패를 검증 성공으로 보지 않는다 | 확정 | 기준 | POL POL-002·POL-005, TBD-06 | BUSINESS-PROFILE-001 §3.3 | BusinessProfileChangeSpec(M)::TC-21 NOT_CHECKED only; BusinessSchemaSpec(M)::NOT_CHECKED 외 3819 |
@@ -89,7 +91,7 @@
 | BR-BIZ-039 | 번호 검색 요청 본문 크기 상한(16 KiB)을 넘으면 해석 없이 거절하고 감사하지 않는다 | Demo값 | 사용자 | D-MOPS-003(Q-MOPS-08) | MERCHANT-OPS-001 §5.2 | MerchantLookupHttpSpec(A)::16 KiB 초과 413, 감사 없음 |
 | BR-BIZ-040 | 가맹점·사업자 상세 열람은 매번 감사하고(MERCHANT_VIEWED·BUSINESS_VIEWED, 감사 실패 시 결과 미반환), 목록·변경 이력 조회는 원문 번호가 보여도 감사하지 않는다 **[부분 대체: 사업자 목록은 BR-BIZ-402·408(D-GOV-028 ①·D-GOV-029 ③ — ADMIN-BIZ-UI-FB-001 B3). 상세 감사·가맹점 목록·변경 이력 '감사 없음'은 유지]** | 확정 | 사용자 | D-MOPS-002, D-BIZ-006 ②, D-PII-001 ② | MERCHANT-OPS-001 §5.1, BUSINESS-PROFILE-001 §7.4 | MerchantLookupServiceSpec(A)::FOUND·NOT_FOUND MERCHANT_VIEWED, 감사 실패 시 미반환; BusinessQueryServiceSpec(A)::BUSINESS_VIEWED 반환 전, 이력 감사 없음(사업자 목록 감사는 BR-BIZ-402) |
 | BR-BIZ-041 | 사업자 목록·상세·이력 조회는 OPERATOR·APPROVER, 사업자 등록·수정·등록 완료는 OPERATOR만 할 수 있다 | 확정 | 사용자 | D-BIZ-006 ①, D-ADMIN-UI-004 ④ | BUSINESS-PROFILE-001 §7 | BusinessProfileServiceSpec(A)::VIEW={OPERATOR,APPROVER}, CREATE=UPDATE=COMPLETE={OPERATOR}; BusinessHttpSpec(A)::APPROVER 조회 200·명령 403 |
-| BR-BIZ-042 | 사업자 상세는 조회 역할에 대표자·담당자 이름·전화·이메일·주소·법인등록번호를 원문 표시하고, 상세 열람마다 감사 + 속도 제한을 적용한다 | 확정 | 사용자 | D-BIZ-006 ② | BUSINESS-PROFILE-001 §9 | BusinessReaderSpec(M)::상세 원문 개인정보; BusinessHttpSpec(A)::31번째 상세 429 RATE_LIMITED 감사 |
+| BR-BIZ-042 | 사업자 상세는 조회 역할에 대표자·담당자(= 사업자 담당자 — BR-BIZ-403) 이름·전화·이메일·주소·법인등록번호를 원문 표시하고, 상세 열람마다 감사 + 속도 제한을 적용한다 | 확정 | 사용자 | D-BIZ-006 ② | BUSINESS-PROFILE-001 §9 | BusinessReaderSpec(M)::상세 원문 개인정보; BusinessHttpSpec(A)::31번째 상세 429 RATE_LIMITED 감사 |
 | BR-BIZ-043 | 사업자 개인정보는 로그·감사·변경 이력에 항상 마스킹 값만 남긴다 | 확정 | 사용자 | D-BIZ-006 ② | BUSINESS-PROFILE-001 §9 | BusinessProfileChangeSpec(M)::이력 값 마스킹; BusinessProfileServiceSpec(A)::canary 로그 0건 |
 | BR-BIZ-044 | 사업자 등록에서 번호가 이미 있으면 조회 권한자에게 기존 사업자의 상호·사업자등록번호·상세 링크를 보여 주고(내부 키 화면 미표시), 그 시도는 감사하고 공유 버킷을 쓴다 | 확정 | 사용자 | D-BIZ-003, D-BIZ-007 | BUSINESS-PROFILE-001 §6.7·§7.3 | BusinessHttpSpec(A)::D-BIZ-003 중복 200 REJECTED existing, 감사 대상 기존 businessId; BusinessProfileServiceSpec(A)::버킷 소비 유지 |
 | BR-BIZ-045 | 사업자 등록 중복 시 "이미 등록된 번호"만 표시하고 기존 businessId는 ADMIN 응답·화면·감사에 내보내지 않는다 | 대체됨→BR-BIZ-044 | 사용자 | D-MOPS-006 ③ → D-BIZ-003 | MERCHANT-OPS-002 §4.4(옛) | — |
@@ -299,7 +301,7 @@ FLOW-1(접수 건 읽기 전용 섹션·V19/V20)은 병합 완료(FLOW1-gate2 PA
 | BR-BIZ-304 | 저장(또는 전이) 한 번에 공통 '사유 및 비고' 칸 하나를 두며, 그 저장에 사유 필수 항목이 하나라도 있으면 필수, 없으면 선택이다 | 확정 | 사용자 | D-FLOW-006 | MERCHANT-FLOW-001 §4A.3a | BusinessesScreen.bizNorm002.test.tsx(F)::칸 이름 '사유 및 비고'(중요정보 변경 — 필수)·'사유 및 비고(선택)'(일반정보만), '변경 사유' 이름 없음 (BIZ-NORM-002 — 칸 이름만, 필수 규칙 시험은 기존 BusinessProfileFormScreen.test·iaB5 — 리뷰 APPROVED·FULL NORM2-gate1 PASS(bdf4e42)) |
 | BR-BIZ-305 | 공통 '사유 및 비고' 칸 전체에 항상 카드번호 패턴 검사를 적용한다(기존 사업자 중요정보 사유 포함, 새 저장부터) | 확정 | 사용자 | D-FLOW-007 ①, Q-PII-6 | MERCHANT-FLOW-001 §4A.3a, BUSINESS-PROFILE-001 §4.2 `BusinessChangeReason`, PII-MASKING-POLICY §4.4 | BusinessProfileRulesSpec(M)::공통 벡터 양성 10 CARD_NUMBER_PATTERN·음성 6 통과, 문자 규칙 먼저; BusinessProfileRequestParserSpec(M)::update·complete 사유 CARD_NUMBER_PATTERN; BusinessProfileApiSpec(M)::400 값 없음·admin_request·이력 0행·version 불변; BusinessProfileServiceSpec(A)::MASTER 미호출 400·정본 containsCardNumber와 벡터 일치; MasterBusinessGatewaySpec(A)::MASTER 400 code 수용; businessProfile.test.ts(F)::reasonError 공통 벡터·안내 문구 (SEC-BIZ-001 — 리뷰 APPROVED·FULL SEC-gate1 PASS·Demo 확인(439fa1a). 사업자 중요정보 사유에 적용 — 새 섹션 칸은 FLOW-2) |
 | BR-BIZ-306 | KYC·리스크 표시·담보는 섹션별로 따로 저장한다(섹션 저장 1회 = MASTER 명령·TX 1개) | 확정 | 사용자 | D-FLOW-007 ② | MERCHANT-FLOW-001 §4A.3a | 없음 |
-| BR-BIZ-307 | 기존 대표자·담당자 개인정보 표시는 현행(원문) 유지한다 | 확정 | 사용자 | D-FLOW-003 ⑩ | MERCHANT-FLOW-001 §4A.13 | BusinessReaderSpec(M)::상세 원문 개인정보(현행) |
+| BR-BIZ-307 | 기존 대표자·담당자(= 사업자 담당자 — BR-BIZ-403) 개인정보 표시는 현행(원문) 유지한다 | 확정 | 사용자 | D-FLOW-003 ⑩ | MERCHANT-FLOW-001 §4A.13 | BusinessReaderSpec(M)::상세 원문 개인정보(현행) |
 | BR-BIZ-308 | 대표자 생년월일·국적·지분·실소유자 등 AML/KYB 자료는 최초 등록 화면에서 받지 않는다 | 대체됨→BR-BIZ-294 | 기준 | POL POL-003 → D-FLOW-001 ④ | — | — |
 
 ## 13. 사업자 계약·새 가맹점 등록 자격(MERCHANT-FLOW-001 FLOW-2·3, GOV-MER-ELIG-001)
@@ -381,7 +383,7 @@ BIZ-CRIT-APPROVAL-001 §9.1(확정 행 — 사용자 결정 원문)·§9.2(제�
 
 ## 15. 사업자 목록 대표자 원문·목록 조회 감사(ADMIN-BIZ-UI-FB-001 B3)
 
-ADMIN-BIZ-UI-FB-001 B3·B4 명세 rev 0.3a §8.1(확정 행 — 사용자 결정 원문)·§8.2(제안 행 — Coordinator 해석·구현 관례, D-GOV-005 ④ 일괄 확인 대상) 중 **B3 범위 행**을 옮겼다. 규칙·상태·출처·근거 열은 명세 표 원문 그대로다. **BR-BIZ-403~405·407·414~426(담당자 구조 — B4)은 B4-S4에서 옮긴다(번호 예약).** BR-BIZ-040은 사업자 목록 범위에서 BR-BIZ-402·408로 부분 대체(§2 행 표기).
+ADMIN-BIZ-UI-FB-001 B3·B4 명세 rev 0.3a §8.1(확정 행 — 사용자 결정 원문)·§8.2(제안 행 — Coordinator 해석·구현 관례, D-GOV-005 ④ 일괄 확인 대상) 중 **B3 범위 행**을 옮겼다. 규칙·상태·출처·근거 열은 명세 표 원문 그대로다. B4 범위 행(BR-BIZ-403~405·407·414~426 — 담당자 구조)은 §16. BR-BIZ-040은 사업자 목록 범위에서 BR-BIZ-402·408로 부분 대체(§2 행 표기).
 
 | ID | 규칙 | 상태 | 출처 | 근거 | 적용 명세 | 검증 |
 |---|---|---|---|---|---|---|
@@ -394,6 +396,32 @@ ADMIN-BIZ-UI-FB-001 B3·B4 명세 rev 0.3a §8.1(확정 행 — 사용자 결정
 | BR-BIZ-411 | 목록 감사 행 또는 반환 키 기록에 실패하면(같은 TX) 목록을 돌려주지 않는다(503) | 제안 | 적용 | [해석] BR-BIZ-040 상세 선례 | ADMIN-BIZ-UI-FB-001 B3 §3.4·§3.5a | BusinessListAuditHttpSpec(A)::T3-08 감사 행 실패·키 행 실패(권한 회수 1142) → 503, 두 표 0행; BusinessQueryServiceSpec(A)::T3-05 감사 실패 미반환 |
 | BR-BIZ-412 | MASTER 목록 응답은 대표자 원문을 ADMIN에 주고 역할별 마스킹은 ADMIN이 하며, 원문은 로그·toString·지표·오류에 남기지 않는다 | 제안 | 적용 | [해석] §3.1·§3.8 | ADMIN-BIZ-UI-FB-001 B3 §3.1·§3.3·§3.8 | BusinessProfileShapeGoldenSpec(M)::T3-02 v3; BusinessDirectoryLogTextSpec(M)::T3-03 toString 마스킹; BusinessShapeGoldenSpec(A)::T3-11 옛 키 해석 불가; BusinessListAuditHttpSpec(A)::T3-09 로그·오류 본문 0건; BusinessProfileApiSpec(M)::BIZ-2-8 로그·이력·Outbox 0건 |
 | BR-BIZ-413 | 목록 원문 반환 수를 지표로 남기고, 목록 전용 한도·경보는 LIVE Gate에서 정한다 | 제안 | 적용 | [구현 관례] §3.7 | ADMIN-BIZ-UI-FB-001 B3 §3.7 | BusinessListProjectionSpec(A)::rawNameCount RAW 역할 = 비null 원문 수, 그 밖 역할 0; BusinessListAuditHttpSpec(A)::T3-14 카운터 = 비null 원문 수, label 없음; BusinessQueryServiceSpec(A)::T3-14 RAW 카운트·403·감사 실패 시 증가 없음 |
+
+
+## 16. 사업자 담당자·등록 담당자·영업 담당자(ADMIN-BIZ-UI-FB-001 B4)
+
+ADMIN-BIZ-UI-FB-001 B3·B4 명세 rev 0.3a §8.1(확정 행 — 사용자 결정 원문)·§8.2(제안 행 — Coordinator 해석·구현 관례, D-GOV-005 ④ 일괄 확인 대상) 중 **B4 범위 행**을 옮겼다. 규칙·상태·출처·근거 열은 명세 표 원문 그대로다.
+용어 반전(§0): '등록 담당자'는 사업자 측 연락 담당자 → 내부 운영자로 뜻이 바뀌었다(사업자 측 = '사업자 담당자'). BR-BIZ-010 필수 항목 표기를 함께 바꿨다. 검증 열의 (M) 시험은 B4-S1·S2(MASTER), (A)·(F) 시험은 B4-S3·S4.
+
+| ID | 규칙 | 상태 | 출처 | 근거 | 적용 명세 | 검증 |
+|---|---|---|---|---|---|---|
+| BR-BIZ-403 | 사업자 측 연락 담당자는 '사업자 담당자' 1명이다(기존 용어 '등록 담당자' 변경) | 확정 | 사용자 | D-GOV-028 ②(D-GOV-008 ④ 대체) | ADMIN-BIZ-UI-FB-001 B4 §4.1·§4.2 | BusinessProfileRulesSpec(M)::T4-01 2명 TOO_MANY; BusinessProfileServiceSpec(A)::사업자 담당자 1명(2명 TOO_MANY·본문 구조 거절); BusinessShapeGoldenSpec(A)::T4-06 상세 contacts 2개 해석 불가; BusinessesScreen.bizNorm002.test.tsx(F)::사업자 담당자 칸·옛 문구 0건 |
+| BR-BIZ-404 | 사업자마다 내부 '등록 담당자'(등록한 운영자, 자동) 1명을 둔다 | 확정 | 사용자 | D-GOV-028 ② | ADMIN-BIZ-UI-FB-001 B4 §4.3 | BusinessSalesManagerServiceSpec(M)::상세 Reader registeredBy = 생성 행위자; BusinessProfileApiSpec(M)::상세 키 registeredBy; BusinessInternalManagersSpec(A)::T4-07 registrant 변환 표; BusinessSalesManagerHttpSpec(A)::T4-07 실제 계정 표시명; BusinessesScreen.salesManager.test.tsx(F)::등록 담당자 표시 |
+| BR-BIZ-405 | 사업자마다 내부 '영업 담당자'(활성 운영자 중 선택) 1명을 두며, 계약 접수별 '계약 담당자'와 별개다 | 확정 | 사용자 | D-GOV-028 ② | ADMIN-BIZ-UI-FB-001 B4 §4.5 | BusinessSalesManagerSpec(M)::T4-08 배정·해제; BusinessSalesManagerServiceSpec(A)::T4-11 후보·자격; BusinessSalesManagerHttpSpec(A)::T4-11 계약 담당자 대응표와 별개; BusinessesScreen.salesManager.test.tsx(F)::지정·변경·계약 담당자와 다른 안내 |
+| BR-BIZ-407 | 영업 담당자는 새 등록 완료부터 필수다 — 이 규칙 적용 뒤 등록 완료(REGISTERED 전이)하는 사업자는 필수이고, 이미 REGISTERED인 사업자는 미지정을 허용한다 | 확정 | 사용자 | D-GOV-029 ② | ADMIN-BIZ-UI-FB-001 B4 §4.6 | BusinessSalesManagerServiceSpec(M)::T4-17 등록 완료·REGISTERED 생성 REQUIRED, 기존 REGISTERED 미지정 유지; BusinessSalesManagerHttpSpec(A)::생성·등록 완료 본문 salesManager·저장 거절 REQUIRED 전달; BusinessProfileFormScreen.salesManager.test.tsx(F)::등록 완료 시 필수 † ·선택 없음 미전송 |
+| BR-BIZ-414 | '사업자 담당자 1명'은 등록 완료 사업자에서 정확히 1명, 임시저장에서 0~1명이며 1명이면 기본 담당자다 | 제안 | 적용 | [해석] BR-BIZ-403 + BR-BIZ-010 | ADMIN-BIZ-UI-FB-001 B4 §4.2 | BusinessProfileRulesSpec(M)::T4-01 1명 비기본 PRIMARY_REQUIRED·REGISTERED 0명 REQUIRED·DRAFT 0명 허용; BusinessProfileServiceSpec(A)::같은 규칙(복제); BusinessProfileFormScreen.salesManager.test.tsx(F)::본문 primary true |
+| BR-BIZ-415 | 사업자 담당자 변경은 일반정보 변경이다 | 제안 | 적용 | [해석] BR-BIZ-016 범위 유지 | ADMIN-BIZ-UI-FB-001 B4 §4.2 | BusinessSalesManagerSpec(M)::T4-02 담당자 교체 = 일반정보; BusinessProfileFormScreen.salesManager.test.tsx(F)::REGISTERED 수정에서 담당자 교체 = 저장(사유·승인 없음) |
+| BR-BIZ-416 | 기존 사업자 담당자가 여럿이면 기본(없으면 첫 순서)만 남기고 나머지 현재 행은 종료·보존하며(이미 기본·순서 1이면 그 행 유지), 그 사업자와 새 규칙을 어기는 승인 대기 제안이 있는 사업자의 version을 올리고 마스킹 이력을 남긴다 | 제안 | 적용 | [해석] §4.4 (가) — 사용자 보고 대상 | ADMIN-BIZ-UI-FB-001 B4 §4.4 | BusinessContactMigrationSpec(M)::T4-03·T4-04·T4-05·T4-05b V28 이전·복구·대기 제안 version + 1; BusinessContactConsolidationExecutionSpec(M)::T4-05·T4-05b 실행 BUSINESS_VERSION_CONFLICT; BusinessShapeGoldenSpec(A)::이관 이력 행(seq 45) 모양 |
+| BR-BIZ-417 | '등록 담당자'는 사업자를 처음 저장(사업자 등록)한 행위자이며 바뀌지 않는다. 표시는 운영자 표시명·'Demo seed'·'시스템(이관)'·'확인 불가'이고 그 필드는 계정 키를 화면에 보내지 않는다 | 제안 | 적용 | [해석] D-GOV-008 ② + [구현 관례] §4.3 | ADMIN-BIZ-UI-FB-001 B4 §4.3 | BusinessInternalManagersSpec(A)::T4-07 ADMIN·UNKNOWN(없음·조회 실패)·DEMO_SEED·SYSTEM·옛 형식, registeredBy 제거·계정 키 0건; BusinessHttpSpec(A)::상세 registrant UNKNOWN·adm_ 0건; BusinessesScreen.salesManager.test.tsx(F)::T4-07 DOM adm_·admin: 0건 |
+| BR-BIZ-418 | '활성 운영자'는 ADMIN 계정 ACTIVE이고 OPERATOR 역할을 가진 계정이다 | 제안 | 적용 | [해석] BR-BIZ-285 선례 | ADMIN-BIZ-UI-FB-001 B4 §4.1·§4.5 | BusinessSalesManagerServiceSpec(A)::T4-11 계정 없음·정지·APPROVER → NOT_ALLOWED; BusinessSalesManagerHttpSpec(A)::T4-12 정지 계정 NOT_ALLOWED·후보 제외 |
+| BR-BIZ-419 | 영업 담당자 지정·변경·해제는 OPERATOR 1인 + 사유 선택 + 이력이고, 사업자 version을 바꾸지 않으며 사용중지·종료 사업자는 거절한다 | 제안 | 적용 | [해석] §4.5 | ADMIN-BIZ-UI-FB-001 B4 §4.5 | BusinessSalesManagerServiceSpec(M)::T4-08·T4-09·T4-16 거절 표·version 불변·이력 1행·rollback; BusinessSalesManagerServiceSpec(A)::APPROVER 403 + FORBIDDEN 감사, 시도·결과 감사; BusinessesScreen.salesManager.test.tsx(F)::사용중지 사업자 버튼 없음 |
+| BR-BIZ-420 | 영업 담당자 지정은 사업자 중요정보 승인 대기 중에도 허용한다 | 제안 | 적용 | [해석] §4.5 — BR-BIZ-389 대상 아님 | ADMIN-BIZ-UI-FB-001 B4 §4.5 | BusinessSalesManagerServiceSpec(M)::T4-10 대기 제안 있는 사업자 배정 → 제안 실행 성공(version 불변) |
+| BR-BIZ-421 | 영업 담당자 선택은 세션 불투명 참조(계약 담당자와 별도 대응표)이고 명령 때 활성 운영자를 다시 확인하며, 배정된 운영자가 비활성·역할 상실이어도 자동 해제하지 않고 표시만 하며 그 사업자의 업무를 막지 않는다 | 제안 | 적용 | [구현 관례] D-GOV-024 ② | ADMIN-BIZ-UI-FB-001 B4 §4.5·§4.6 | BusinessSalesManagerHttpSpec(A)::T4-11 smg_ 참조·계약 담당자 목록 재발급 뒤에도 유효·옛 목록 무효, T4-12 정지 뒤 같은 참조 NOT_ALLOWED; BusinessInternalManagersSpec(A)::T4-12 active=false·operator=false 표시; BusinessesScreen.salesManager.test.tsx(F)::재지정 필요 표시 |
+| BR-BIZ-422 | 'REGISTERED 전이'에는 등록 완료와 등록 완료 상태로의 사업자 등록(생성)이 모두 포함되고, 판정은 배포 뒤 MASTER 전이 TX에서 한다 | 제안 | 적용 | [해석] BR-BIZ-407 §4.6 | ADMIN-BIZ-UI-FB-001 B4 §4.6 | BusinessSalesManagerServiceSpec(M)::T4-17 생성(REGISTERED)·등록 완료 판정 ①~④; BusinessCommandFingerprintGoldenSpec(M)::T4-19 지문 호환; BusinessSalesManagerHttpSpec(A)::담당자 없으면 key 없음(지문 불변) |
+| BR-BIZ-423 | 새 규칙으로 영업 담당자가 필수가 된 사업자는 담당자를 해제할 수 없고(교체만), 경과 규정 사업자는 해제할 수 있다 | 제안 | 적용 | [해석] BR-BIZ-010 취지 §4.6 | ADMIN-BIZ-UI-FB-001 B4 §4.6 | BusinessSalesManagerServiceSpec(M)::T4-17 required=1 해제 거절·교체 성공; BusinessesScreen.salesManager.test.tsx(F)::필수 사업자 해제 버튼 없음·경과 규정 해제 |
+| BR-BIZ-424 | 사용중지 재활성화는 등록 완료가 아니므로 BR-BIZ-407로 새로 필수가 되지 않는다(재활성화 정책 TBD-08 때 다시 확인) | 제안 | 적용 | [해석] BR-BIZ-015 §4.6 | ADMIN-BIZ-UI-FB-001 B4 §4.6 | (검증 대상 전이 없음 — 재활성화 경로가 아직 없다, TBD-08) |
+| BR-BIZ-425 | 영업 담당자 변경 이력은 화면에 계정 키 대신 운영자 표시명으로 보인다 | 제안 | 적용 | [구현 관례] §4.8 | ADMIN-BIZ-UI-FB-001 B4 §4.8 | BusinessShapeGoldenSpec(A)::T4-18 전용 변형만(임의 문자열·다른 system:* 거부); BusinessInternalManagersSpec(A)::T4-18 투영 뒤 adm_·admin: 0건·조회 실패 name null·다른 행 actorRef 현행; BusinessesScreen.salesManager.test.tsx(F)::이력 '영업 담당자: 없음 → 이름' |
+| BR-BIZ-426 | Demo seed가 만드는 등록 완료 사업자의 영업 담당자는 `system:demo-seed`('Demo seed' 표시)이고, 이 값은 Demo seed 경로만 쓸 수 있으며 관리 채널은 거부한다 | 제안 | 적용 | [구현 관례] Coordinator 결정(가역 — Demo fixture, D-GOV-023 ① 선례) §4.11 | ADMIN-BIZ-UI-FB-001 B4 §4.11 | BusinessDemoSeedSpec(M)::T4-20 seed 배정·required=1; BusinessSalesManagerRequestParserSpec(M)::T4-20 system:demo-seed 400 FORMAT; BusinessShapeGoldenSpec(A)::managerRef system:demo-seed만 통과; BusinessInternalManagersSpec(A)::DEMO_SEED 투영; BusinessesScreen.salesManager.test.tsx(F)::'Demo seed' 표시 |
 
 ## 진단
 

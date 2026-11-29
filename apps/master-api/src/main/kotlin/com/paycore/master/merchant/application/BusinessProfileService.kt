@@ -11,6 +11,7 @@ import com.paycore.master.merchant.application.required.BusinessChangeEvidenceRe
 import com.paycore.master.merchant.application.required.BusinessChangeEvidenceStore
 import com.paycore.master.merchant.application.required.BusinessContractMerchantHistoryLookup
 import com.paycore.master.merchant.application.required.BusinessRepository
+import com.paycore.master.merchant.application.required.BusinessSalesManagerStore
 import com.paycore.master.merchant.application.required.MasterChangeLog
 import com.paycore.master.merchant.application.required.MasterClock
 import com.paycore.master.merchant.application.required.MasterIdGenerator
@@ -41,6 +42,8 @@ import org.springframework.transaction.PlatformTransactionManager
  * - 잠금 순서: admin_request → business → (하위 행 — 같은 business 범위). 가맹점 등록(business → merchant)과 같은 앞 순서라 교착 없음.
  * - 이력 detail은 마스킹 값만(§9 — 사유는 원문, C-13). Outbox payload = {businessId, registrationStatus, version} + 실행기가 붙이는 occurredAt(N-1) — 개인정보·번호·상호 없음,
  *   권리 Snapshot 발행 없음(사업자 등록 상태는 권리 입력이 아니다 — TC-19).
+ * - ADMIN-BIZ-UI-FB-001 B4(§4.6 — D-GOV-029 ②): REGISTERED 생성·등록 완료는 영업 담당자를 판정한다(Domain — 등록 완료는 사업자 잠금 뒤 읽은 배정 상태로). 새 배정은 같은 TX에서
+ *   사업자 저장 뒤 [BusinessSalesManagerStore.apply](생성은 business 행 flush 뒤 — FK) + 별도 이력 행 `BusinessSalesManagerAssigned`(같은 request_record_id, Outbox 없음 — §4.8).
  */
 @Service
 class BusinessProfileService(
@@ -56,12 +59,14 @@ class BusinessProfileService(
     fingerprints: RequestFingerprintDigester,
     private val histories: BusinessContractMerchantHistoryLookup,
     private val evidences: BusinessChangeEvidenceStore,
+    private val salesManagers: BusinessSalesManagerStore,
 ) : BusinessProfileCommandUseCase {
 
     private val executor = AdminCommandExecutor(transactionManager, requests, changeLog, outbox, ids, clock, metrics, publisher, fingerprints)
 
     override fun create(command: CreateBusinessCommand): AdminCommandResult =
         executor.execute(AdminOperation.CREATE_BUSINESS, command.request, BusinessCommandFingerprintFields.of(command)) { work ->
+            BusinessSalesManagerRefs.requireWritable(command.salesManager, command.request.actor) // B4 §4.11 관문(결함 — 저장 없음)
             work.lockedNow() // 잡을 직렬화 잠금이 없다(동시 생성은 번호 UNIQUE 충돌 → 새 TX 재판정)
             businesses.findIdByRegistrationNumber(command.registrationNumber)?.let {
                 throw MasterRuleViolation(MasterRejection.BUSINESS_REGISTRATION_NUMBER_DUPLICATE, it.value)
@@ -72,13 +77,14 @@ class BusinessProfileService(
                     id, command.businessType, command.registrationNumber, command.displayName, command.profile, work.now, command.request.actor,
                 )
                 BusinessRegistrationStatus.REGISTERED -> Business.createRegistered(
-                    id, command.businessType, command.registrationNumber, command.displayName, command.profile, work.now, command.request.actor,
+                    id, command.businessType, command.registrationNumber, command.displayName, command.profile, work.now, command.request.actor, command.salesManager,
                 )
                 BusinessRegistrationStatus.INACTIVE -> error("a business is never created INACTIVE")
             }
             work.beginWrites()
             businesses.insert(edit.business, edit.profile)
             record(work, CREATED, edit, reason = null, created = true)
+            recordSalesManager(work, edit)
             id.value
         }
 
@@ -99,18 +105,31 @@ class BusinessProfileService(
 
     override fun completeRegistration(command: CompleteBusinessRegistrationCommand): AdminCommandResult =
         executor.execute(AdminOperation.COMPLETE_BUSINESS_REGISTRATION, command.request, BusinessCommandFingerprintFields.of(command)) { work ->
+            BusinessSalesManagerRefs.requireWritable(command.salesManager, command.request.actor) // B4 §4.11 관문(결함 — 저장 없음)
             val stored = businesses.lockWithProfile(command.businessId) ?: throw MasterRuleViolation(MasterRejection.BUSINESS_NOT_FOUND)
             work.lockedNow()
             val history = histories.of(command.businessId)
+            val salesManagerState = salesManagers.state(command.businessId)
             val edit = stored.business.completeRegistration(
-                stored.profile, command.businessType, command.displayName, command.profile, command.reason, command.version, history, work.now, command.request.actor,
+                stored.profile, command.businessType, command.displayName, command.profile, command.reason, command.version, history, command.salesManager, salesManagerState,
+                work.now, command.request.actor,
             )
             work.beginWrites()
             businesses.update(edit.business, stored.profile, edit.profile)
             val historyId = record(work, COMPLETED, edit, command.reason, created = false, evidence = command.evidenceRef)
             command.evidenceRef?.let { recordEvidence(work, historyId, command.businessId, it) }
+            recordSalesManager(work, edit)
             command.businessId.value
         }
+
+    /** B4 §4.6·§4.8: REGISTERED 전이와 같은 TX의 새 영업 담당자 배정(없으면 아무것도 쓰지 않는다 — 기존 배정 유지 포함) + 별도 이력 행(이력 전용 — Outbox 없음). */
+    private fun recordSalesManager(work: AdminCommandExecutor.Work, edit: BusinessProfileEdit) {
+        val change = edit.salesManager ?: return
+        salesManagers.apply(change)
+        work.recordHistory(
+            AGG_BUSINESS, edit.business.id.value, BusinessHistoryEntries.SALES_MANAGER_ASSIGNED, BusinessHistoryEntries.salesManagerDetail(change, edit.business.version, null),
+        )
+    }
 
     /** R3-m2: 1인 경로 선택 근거 원문(같은 TX, 이력 행 뒤 — rollback이면 함께 없음). 행위자 = 저장한 OPERATOR, 시각 = 판정 시각. */
     private fun recordEvidence(work: AdminCommandExecutor.Work, historyId: Long, businessId: BusinessId, evidence: EvidenceRef) {

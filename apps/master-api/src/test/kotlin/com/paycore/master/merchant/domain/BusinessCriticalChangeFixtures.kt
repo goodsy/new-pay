@@ -61,6 +61,7 @@ object BusinessCriticalChangeFixtures {
         Business.reconstitute(
             business.id, business.registrationNumber, business.displayName, business.businessType, status, business.verificationStatus, lifecycle,
             business.createdAt, business.createdBy, business.updatedAt, business.updatedBy, business.version,
+            business.salesManagerRequired && status != BusinessRegistrationStatus.DRAFT,
         )
 
     // 변경 종류(§1.1 열) — 업무 의미가 이름에 드러난다.

@@ -149,6 +149,8 @@ class MerchantOperationsApiSpec(
                 "POST /internal/v1/admin/businesses/commands/create",
                 "POST /internal/v1/admin/businesses/commands/update",
                 "POST /internal/v1/admin/businesses/commands/complete-registration",
+                // 기대값 변경(ADMIN-BIZ-UI-FB-001 B4 §4.5 — 목록 증가): 영업 담당자 배정 명령.
+                "POST /internal/v1/admin/businesses/commands/assign-sales-manager",
                 // 기대값 변경(MERCHANT-FLOW-001 FLOW-2b §4B.7 — 쓰기 경로 목록 증가): 계약 접수 건 명령 3개(1인 OPERATOR, Outbox·권리 효과 없음 — 개통·한도·정지 경로는 여전히 없다).
                 "POST /internal/v1/admin/businesses/contract-intakes/commands/open",
                 "POST /internal/v1/admin/businesses/contract-intakes/commands/move",

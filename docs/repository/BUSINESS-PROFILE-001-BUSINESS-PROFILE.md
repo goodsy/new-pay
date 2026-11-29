@@ -35,7 +35,7 @@
 | 가맹점 등록 | **새** 가맹점 등록은 `REGISTERED` 사업자만(MASTER 새 거절 `BUSINESS_NOT_REGISTERED`, BIZ-4 전환부터). 기존 가맹점·계약·MID·Snapshot 무영향(D-BIZ-001) |
 | DRAFT 최소 | 사업체 구분 + 사업자등록번호(10자리) + 상호(D-BIZ-002 — 새 경로 즉시, 전체 강제는 BIZ-4 전환). 만료·삭제는 TBD-05(구현 없음). 번호 오입력 DRAFT도 그대로 두고 등록 화면에 "저장 후 번호 변경 불가" 안내(D-BIZ-005) |
 | 중복 | DB UNIQUE가 권위. 중복이면 조회 권한자에게 **기존 사업자 상호·마스킹 번호·상세 링크**(D-BIZ-003 — D-MOPS-006 ③ 변경). 모든 시도 감사·공유 등록번호 버킷 **→ 대체: D-BIZ-007·D-PII-001 ①, 현행은 번호를 원문(하이픈 표시)으로 안내 — 감사·버킷 유지(BR-BIZ-044)** |
-| 하위 정보 | 등록정보 1:1(`business_registration`), 대표자·업태/종목·주소·등록 담당자는 **유효기간 행**(종료 = `effective_to` 기록, 물리 삭제 없음 — 교체 이력 보존) |
+| 하위 정보 | 등록정보 1:1(`business_registration`), 대표자·업태/종목·주소·등록 담당자는 **유효기간 행**(종료 = `effective_to` 기록, 물리 삭제 없음 — 교체 이력 보존) **[변경: ADMIN-BIZ-UI-FB-001 B4 — D-GOV-028 ②·D-GOV-029 ②]** 사업자 측 담당자 이름은 '사업자 담당자'(1명 — BR-BIZ-403·414), '등록 담당자'는 등록한 내부 운영자(`business.created_by`), 내부 '영업 담당자'는 새 기간 행 표 `business_sales_manager`(MASTER V29 — 사업자 version 불변). 이 문서의 옛 '등록 담당자'(사업자 측)는 '사업자 담당자'로 읽는다. |
 | 수정 | 낙관적 잠금(`business.version`), **중요정보 변경 시 사유 필수**(상호·대표자·개업일·법인등록번호·구분 — 기존 값이 있던 항목의 변경·삭제, REGISTERED 사업자는 현재 대표자 집합의 모든 변경), 변경 전후(마스킹) 이력 = MASTER `master_change_history`. 사업자등록번호는 생성 후 변경 불가(TBD-04·D-BIZ-005). 등록 완료는 상태 전이 자체가 변경(같은 내용도 성공 — M-1) |
 | 권한 | 조회(목록·검색·상세·이력·번호 조회) = **OPERATOR·APPROVER**, 등록·수정·등록 완료 = **OPERATOR**(1인 — **D-BIZ-006 ①**, D-MOPS-004·006 ①). 비활성화(P1) 없음 |
 | 개인정보 | 사업자등록번호는 목록·상세·감사·로그·이력 **모두 마스킹**(`123*******`). **→ 대체: D-BIZ-007·D-PII-001 ①②, 현행은 관리자 화면(목록·상세·번호 조회 결과·중복 안내·가맹점 등록 마법사)과 그 조회 응답은 원문(하이픈 표시), 감사 detail·이력 저장값·로그·지표만 마스킹, 목록 조회는 감사 없음(BR-BIZ-030·032, PII-MASKING-POLICY §3 #1)** 대표자·담당자 이름·이메일·전화·주소·법인등록번호는 **상세·수정 화면에서 조회 역할에 원문**(**D-BIZ-006 ②** — 상세 열람마다 감사 `BUSINESS_VIEWED` + 조회 창), 목록·이력·감사·로그는 마스킹 또는 없음(§9) **[변경: D-GOV-028 ①·D-GOV-029 ①③ — ADMIN-BIZ-UI-FB-001 B3] 사업자 목록 대표자는 OPERATOR·APPROVER 원문(그 밖 역할 마스킹), 목록 조회 1회마다 감사 `BUSINESS_LIST_VIEWED` + 반환 키 행(BR-BIZ-401·402·406·408~413)** |
@@ -163,7 +163,7 @@ F-001 목록/검색, F-002 신규등록/임시저장, F-003 등록 완료, F-004
 - `BusinessRepresentative(name: PersonName, type: RepresentativeType)` — SOLE(단독)·JOINT(공동)·EACH(각자).
 - `BusinessCategory(type: BusinessCategoryType, name: CategoryName)` — BUSINESS_TYPE(업태)·BUSINESS_ITEM(종목).
 - `BusinessAddress(type: BusinessAddressType, postalCode: PostalCode, baseAddress: AddressLine, detailAddress: AddressLine?)` — REGISTERED(사업장)·ACTUAL(실사업장). 상세주소 선택(C-31).
-- `BusinessContact(name: PersonName, email: EmailAddress, phoneNumber: PhoneNumber, primary: Boolean)` — 역할 = 등록 담당자(사업자 측 담당자, 내부 PayCore 담당자 아님 — POL-003).
+- `BusinessContact(name: PersonName, email: EmailAddress, phoneNumber: PhoneNumber, primary: Boolean)` — 역할 = 등록 담당자(사업자 측 담당자, 내부 PayCore 담당자 아님 — POL-003). **[변경: ADMIN-BIZ-UI-FB-001 B4 — D-GOV-028 ②·D-GOV-029 ②]** 이름 = '사업자 담당자', 사업자마다 1명(1명이면 primary — 배열 키 호환 유지). 내부 담당자 = `Business.salesManagerRequired`·`BusinessSalesManagerAssignment`(ADMIN-BIZ-UI-FB-001 명세 §4.5·§4.9).
 - 목록 순서 = 입력 순서(`display_order` 1부터). Domain은 순서를 값으로 갖는다(같은 내용·다른 순서 = 다른 profile — C-10의 비교 기준).
 - **하위 행 동일성(M-4, C-10)**: 하위 행의 정체 = **(내용 전체 + `display_order`)**. 수정 diff는 이 키로 짝을 짓는다 — 같은 키 = 행 유지(행 ID·`effective_from` 불변), 그 밖 = 옛 행 종료 + 새 행 추가. 따라서 **순서만 바뀐 경우도 종료 + 추가**다(이력 `ended`/`added`에 남는다 — 순서 변경도 기록 대상). 담당자의 `primary`는 내용에 포함(기본 담당자 변경 = 종료 + 추가).
 
@@ -187,7 +187,7 @@ F-001 목록/검색, F-002 신규등록/임시저장, F-003 등록 완료, F-004
 | `openingDate` | ISO `yyyy-MM-dd` 실재 날짜(달력 날짜 — 시간대 없음). 미래·과거 범위 규칙은 두지 않는다(정책 근거 없음) | C-21 |
 | `BusinessChangeReason`(화면 '사유 및 비고') | 1~200 code point, 같은 문자 규칙(줄바꿈 불가). **문자 규칙 뒤 카드번호 패턴이면 `CARD_NUMBER_PATTERN`**(rev 0.2.10 — 십진 숫자 13~19자리·숫자 사이 공백/하이픈 1개·Luhn 없음, 정본 ADMIN `OperatorCancelInputRules.containsCardNumber` 복제, 공통 벡터 시험). ADMIN 복제 규칙·화면 `reasonError`도 같은 판정(MASTER 호출 전 400). 새 저장부터 — 기존 이력 행 소급 없음 | C-13, D-FLOW-007 ①(BR-BIZ-305) |
 
-목록 상한(기술 상한 — 업무 정책 아님, 서명 채널 본문 16 KiB 안에 최대 입력이 들어가게 C-19): 대표자 ≤ 5, 업태 ≤ 10, 종목 ≤ 10, 주소 ≤ 2(유형별 1), 등록 담당자 ≤ 5. 최대 크기 본문 ≤ 16 KiB를 시험으로 고정(BIZ-2-3).
+목록 상한(기술 상한 — 업무 정책 아님, 서명 채널 본문 16 KiB 안에 최대 입력이 들어가게 C-19): 대표자 ≤ 5, 업태 ≤ 10, 종목 ≤ 10, 주소 ≤ 2(유형별 1), 등록 담당자 ≤ 5. 최대 크기 본문 ≤ 16 KiB를 시험으로 고정(BIZ-2-3). **[변경: ADMIN-BIZ-UI-FB-001 B4 — D-GOV-028 ②·D-GOV-029 ②]** 사업자 담당자 ≤ **1**(업무 규칙 — MASTER Domain·parser, ADMIN 복제 규칙·본문 해석, 상세 응답 모양). 저장된 옛 제안 원문·이력 행 모양은 5·20 유지(열람용).
 
 ### 4.3 행 단위·Aggregate 단위 규칙과 필수값
 
@@ -203,7 +203,7 @@ F-001 목록/검색, F-002 신규등록/임시저장, F-003 등록 완료, F-004
 
 **DRAFT 필수(D-BIZ-002)**: `businessType`, `registrationNumber`, `displayName`. 그 밖 모두 선택.
 
-**REGISTERED 필수(지침서 §4, 정책 §5)**: `businessType`, `registrationNumber`, `displayName`, `openingDate`, REGISTERED 주소 1, `registration.phoneNumber`, CORPORATION이면 `corporateRegistrationNumber`, 현재 대표자 ≥ 1, 업태 ≥ 1·종목 ≥ 1, 등록 담당자 ≥ 1 **그리고 primary 정확히 1**(지침서 F-006 "기본 등록 담당자 1명"). 선택: 사업체 이메일·영문 상호·실사업장 주소·상세주소(C-31). 사업자등록증은 이번 범위 밖.
+**REGISTERED 필수(지침서 §4, 정책 §5)**: `businessType`, `registrationNumber`, `displayName`, `openingDate`, REGISTERED 주소 1, `registration.phoneNumber`, CORPORATION이면 `corporateRegistrationNumber`, 현재 대표자 ≥ 1, 업태 ≥ 1·종목 ≥ 1, 등록 담당자 ≥ 1 **그리고 primary 정확히 1**(지침서 F-006 "기본 등록 담당자 1명"). **[변경: ADMIN-BIZ-UI-FB-001 B4 — D-GOV-028 ②·D-GOV-029 ②]** → 사업자 담당자 정확히 1명(기본 담당자), 새 등록 완료(DRAFT → REGISTERED·REGISTERED 생성)는 영업 담당자 필수(MASTER 전이 TX 판정 — 거절 `BUSINESS_SALES_MANAGER_REQUIRED`·`…_CHANGED`, BR-BIZ-407·422). 선택: 사업체 이메일·영문 상호·실사업장 주소·상세주소(C-31). 사업자등록증은 이번 범위 밖.
 
 판정 함수 `BusinessProfileRules.validate(type, number?, name?, profile, target: DRAFT|REGISTERED): List<BusinessFieldError>`(순수 함수 — 모든 위반을 모아 돌려준다). 같은 함수를 ① MASTER 본문 해석 직후(TX 전, 400 + 필드 오류 — 저장 안 함)와 ② Aggregate 생성·전이 메서드 안(TX 안 — 위반이면 결함 예외)에서 쓴다(C-16).
 
@@ -242,7 +242,7 @@ F-001 목록/검색, F-002 신규등록/임시저장, F-003 등록 완료, F-004
 | 대표자 | 기존 행 종료(제거·이름/유형 변경 = 종료 + 추가) | 중요 | 중요 |
 | 대표자 | 기존 행 유지 + 추가만(≥ 1명에서) | 일반 | **중요(M-2)** |
 | 대표자 | 순서만 변경(종료 + 추가 — M-4) | 중요(종료 포함) | 중요 |
-| 업태·종목·주소·사업체 연락처·영문 상호·등록 담당자 | 추가·종료·값 변경·순서 변경 | 일반 | 일반 |
+| 업태·종목·주소·사업체 연락처·영문 상호·등록 담당자 **[변경: ADMIN-BIZ-UI-FB-001 B4 — D-GOV-028 ②, BR-BIZ-415: 사업자 담당자 교체 = 일반]** | 추가·종료·값 변경·순서 변경 | 일반 | 일반 |
 
   - 요약: **REGISTERED 사업자는 현재 대표자 집합의 모든 변경(추가·종료·유형 변경·순서 변경)이 중요**(M-2). DRAFT는 기존 행 종료가 있으면 중요, 0명에서 첫 입력은 면제. 대표자 변경은 언제나 이력에 전후(`ended`·`added`, 마스킹)가 남는다.
 - 중요 변경이 있으면 `reason` 필수 — 없으면 저장된 거절 `BUSINESS_CHANGE_REASON_REQUIRED`(TX 안 판정 — 이전 값이 필요). 일반 변경만이면 사유 선택(있으면 기록).
@@ -437,6 +437,7 @@ CALL ${flyway:database}_privilege.set_runtime_table_privileges('business_contact
 ```
 - 현재 행만, `display_order` 순. 개인정보·법인등록번호 **원문**(**D-BIZ-006 ②** — 상세·수정 화면, 감사는 ADMIN `BUSINESS_VIEWED` + 조회 창). 사업자등록번호는 마스킹만(D-BIZ-006 ② "어디서나 마스킹" — 평문 열람은 Q-MOPS-04 UNMASK 대기 그대로). **→ 대체: D-BIZ-007·D-PII-001 ①③, 현행은 상세 응답 `registrationNumber` 원문 10자리(BRN-UNMASK-001, `BusinessProfileJson.kt`) — 위 JSON의 `registrationNumberMasked` 키도 이 표시로 읽는다, Q-MOPS-04는 닫힘(ANSWERED)**
 - `version`은 수정 요청의 기대값.
+- **[변경: ADMIN-BIZ-UI-FB-001 B4 — D-GOV-028 ②·D-GOV-029 ②]** 골든 v3 갱신: `business.registeredBy`(등록 담당자 원 참조 = `created_by`), 최상위 `salesManager`(`{managerRef, assignmentSeq, since}` | null — `managerRef` = `admin:adm_<ULID>` 또는 Demo seed 전용 `system:demo-seed`), `latestAssignmentSeq`(종료 포함 최신 순번), `salesManagerRequired`. `contacts` 최대 1. ADMIN은 원 참조를 지우고 `registrant`·`salesManager` 표시 값(`{kind, name, active, operator}`)으로 바꿔 화면에 준다(계정 키 없음 — BR-BIZ-417).
 
 ### 6.5 이력
 - `{"items":[{"seq","changeType","actorRef","occurredAt","reason","changes":[…]}],"nextAfter":seq|null}` — `master_change_history` `aggregate_type='Business' AND aggregate_id=?`, `id > seq` 오름차순, 쪽 20. 값은 저장된 마스킹 값 그대로(§9). `actorRef`는 `admin:adm_…`(기존 가맹점 이력과 같은 표시 규칙 — ADMIN이 표시명으로 바꾼다면 기존 이력 화면 규칙을 따른다).
@@ -475,9 +476,11 @@ CALL ${flyway:database}_privilege.set_runtime_table_privileges('business_contact
 | `POST /api/businesses` | `BUSINESS_CREATE`(OPERATOR) | 등록 창 + 등록번호 버킷 | `BUSINESS_CREATE`(REQUESTED + 결과) |
 | `PUT /api/businesses/{businessId}` | `BUSINESS_UPDATE`(OPERATOR) | 등록 창 | `BUSINESS_UPDATE`(REQUESTED + 결과) |
 | `POST /api/businesses/{businessId}/registration` | `BUSINESS_COMPLETE`(OPERATOR) | 등록 창 | `BUSINESS_REGISTRATION_COMPLETE`(REQUESTED + 결과) |
+| `GET /api/sales-managers?purpose=REGISTRATION\|ASSIGN` **[변경: ADMIN-BIZ-UI-FB-001 B4 — D-GOV-028 ②·D-GOV-029 ②]** | `SALES_MANAGER`(OPERATOR) | 없음 | 없음(표시명만 — 쓰임새별 세션 불투명 참조 `smg_…`: 등록용(생성·등록 완료 본문)·배정용(배정 명령) 대응표가 따로이고 계약 담당자 대응표와도 별개, 리뷰 MINOR-2) |
+| `POST /api/businesses/{businessId}/sales-manager` **[변경: ADMIN-BIZ-UI-FB-001 B4 — D-GOV-028 ②·D-GOV-029 ②]** | `SALES_MANAGER`(OPERATOR) | 배정 명령 전용 창(자기 계수기 — 등록 창과 공유하지 않음, 한도 값만 `registrations-per-minute`와 같은 Demo 값) | `BUSINESS_SALES_MANAGER_ASSIGN`(REQUESTED + 결과, detail `sub;replayed;rejection;expected=<n>;manager=ASSIGN|RELEASE;reason=PRESENT|ABSENT`) — MASTER `POST /internal/v1/admin/businesses/commands/assign-sales-manager` |
 - **권한 상수 분리(m-6)**: `BusinessPermissions`(admin.merchantops application — `AdminAction` enum은 바꾸지 않음, 기존 merchantops Use Case 상수 방식)에 `VIEW = {OPERATOR, APPROVER}`·`CREATE = {OPERATOR}`·`UPDATE = {OPERATOR}`·`COMPLETE = {OPERATOR}` 네 상수를 두고 각 Use Case 메서드가 자기 상수만 쓴다(한 상수 공유 금지 — 이후 역할 변경이 한 동작에만 미치게). 판정 = 계정 현재 행 ACTIVE + 역할 집합 교집합(기존 `MerchantLookupService`·`MerchantRegistrationService` 방식). 세션 없음·비활성 → 403 감사 없음(앞단 — MERCHANT-OPS-001 §5.2), 역할 부족 → 403 + 감사 `FORBIDDEN`(감사 대상 action만). 시험은 상수별 역할 행렬(BIZ-3-2).
 - **사업자 조회 창(m-2)**: 새 설정 `paycore.admin.merchant-ops.business-reads-per-minute`(새 required Port `BusinessReadLimits.businessReadsPerMinute` — 구현 `BusinessOpsSettings`, E-17, 필수·기본값 없음, 1..상한 검사 — 기존 설정 관례) — actor별 분 단위 고정 창(`ActorMinuteWindows`, 인스턴스 메모리). **목록·상세·이력·번호 조회(④단계)가 한 창을 공유**하고 가맹점 조회 창 `lookupPerMinute`·라벨 창과 별개. **Demo 값 30/분(운영값 아님 — LIVE Gate, L-14)**. 초과 → 429 `RATE_LIMITED`(MASTER 미호출). 상세는 초과 시 `BUSINESS_VIEWED` 감사 `RATE_LIMITED` 1행(개인정보 열람 시도 기록 — D-BIZ-006 ②), 목록·이력은 지표만.
-- ADMIN 요청 본문: create = MASTER create 필드 + `submissionId`(32 hex — 기존), update·registration = 경로 businessId + `submissionId`·`version`·`reason` + 내용. 화면 → ADMIN 입력도 "모든 key 필수·선택 null"(같은 규칙).
+- ADMIN 요청 본문: create = MASTER create 필드 + `submissionId`(32 hex — 기존), update·registration = 경로 businessId + `submissionId`·`version`·`reason` + 내용. **[변경: ADMIN-BIZ-UI-FB-001 B4 — D-GOV-028 ②·D-GOV-029 ②]** REGISTERED create·registration은 선택 key `salesManagerRef`(이 세션 등록용 영업 담당자 참조 — 풀기 실패·비활성·OPERATOR 아님은 400 `salesManager NOT_ALLOWED`, MASTER 미호출) → MASTER 본문 `salesManager: admin:adm_…`(없으면 key 없음 — 지문 불변). 배정 본문 = `{submissionId, managerRef | null, expectedCurrent, reason}`. 화면 → ADMIN 입력도 "모든 key 필수·선택 null"(같은 규칙).
 
 ### 7.2 Use Case
 - `BusinessQueryService`(목록·상세·이력 — provided `BusinessQueryUseCase`): 순서 = 권한(`VIEW`) → 사업자 조회 창(§7.1 m-2) → (상세만) MASTER 조회 → 감사 `BUSINESS_VIEWED` → 반환. 목록·이력은 창 → MASTER → 반환.
@@ -488,7 +491,7 @@ CALL ${flyway:database}_privilege.set_runtime_table_privileges('business_contact
 - Gateway: 새 required Port `MasterBusinessGateway` → `HttpMasterBusinessGateway`(adapter.integration — 기존 `MasterCallSigner`·`MasterOpsSettings`·redirect NEVER 재사용, 응답 상한: 조회 32 KiB·명령 8 KiB). `MasterCommand`(문자열 전용)를 확장하지 않는다(C-17).
 
 ### 7.3 응답(화면)
-- 목록·번호 조회·상세·이력 = MASTER 문서 그대로(모양 검사 통과분), 화면은 `businessId`를 **그리지 않는다**.
+- 목록·번호 조회·상세·이력 = MASTER 문서 그대로(모양 검사 통과분), 화면은 `businessId`를 **그리지 않는다**. **[변경: ADMIN-BIZ-UI-FB-001 B4 — D-GOV-028 ②·D-GOV-029 ②]** 상세·이력은 내부 담당자 투영(상세 `registrant`·`salesManager`, 이력 `salesManager` 항목 before/after → `{kind, name, active}`)만 바꾼다. 다른 이력 항목·`actorRef`는 그대로(후속 후보).
 - 명령: 200 `{"outcome":"SUCCEEDED","reference":"biz_…","replayed"}` / `{"outcome":"REJECTED","rejection","replayed","existing"?}` — `existing`은 **중복 거절 + 행위자가 조회 역할 보유**일 때만(D-BIZ-003; create는 OPERATOR라 항상 보유 — 판정은 코드로 남긴다). 400 `INVALID_INPUT`(+`fieldErrors`), 403, 409 `IDEMPOTENCY_KEY_REUSED`(기존 code — `KEY_REUSED`는 감사 결과 code, E-19), 429 `RATE_LIMITED`, 503 `MASTER_BUSY`·`MASTER_OUTCOME_UNKNOWN`·`MASTER_RETRY_SAME_KEY`·`AUDIT_UNAVAILABLE`(기존 code). 오류 본문에 입력 값 없음.
 - 거절 문구는 화면 표(§8.5).
 
@@ -520,6 +523,7 @@ CALL ${flyway:database}_privilege.set_runtime_table_privileges('business_contact
 
 ### 8.3 사업자 등록 탭 / 수정(`BusinessProfileFormScreen.tsx` — 기존 `BusinessRegistrationScreen.tsx` 교체)
 **→ 대체: D-ADMIN-UI-006(탭 → 목록의 '＋ 사업자 등록' 하위 화면), D-ADMIN-UI-011 ①②, 현행은 등록 = 1단계 '등록 여부 확인'(번호만 — 이미 있으면 기존 사업자 안내·이동, 없을 때만 입력 폼) → 2단계 입력, 수정 = 사업자 상세의 항상 편집 폼(MERCHANT-IA-001 §4.2·§4.2a)**
+**[변경: ADMIN-BIZ-UI-FB-001 B4 — D-GOV-028 ②·D-GOV-029 ②]** 섹션 6 이름 '사업자 담당자'(1명 — 기본 담당자 선택·추가 없음), 새 등록 완료(등록·임시저장 이어서 입력)에는 '영업 담당자' 고르기(등록 완료 시 필수 †). 상세에는 '등록·영업 담당자' 묶음(지정·변경·경과 규정만 해제 — OPERATOR).
 섹션(지침서 §3): 1 사업자 기본(구분 라디오, 번호 + "중복 확인", 상호, 법인등록번호(법인만 표시), 개업일, 국가 KR(읽기 전용), 영문 상호) · 2 사업 내용(업태·종목 각 추가/삭제 행) · 3 주소(사업장, "실사업장이 다름" 체크 시 별도 주소) · 4 대표자(1명 이상, 유형 단독/공동/각자, 행 추가) · 5 사업체 연락(전화 필수 표시, 이메일 선택) · 6 등록 담당자(이름·이메일·전화, 기본 담당자 선택) · 7 증빙 — **표시하지 않음**(P1) · 8 버튼: 임시저장 / 등록 완료 / 취소.
 - 하이픈 자동: 사업자등록번호 `000-00-00000`(기존 컴포넌트), 전화 표시용 하이픈(보낼 때 숫자만), 법인등록번호 `000000-0000000` 표시(보낼 때 숫자만).
 - **번호 변경 불가 사전 안내(D-BIZ-005)**: 등록(생성) 모드의 사업자등록번호 칸 아래 고정 문구 "사업자등록번호는 저장 후 변경할 수 없습니다. 저장 전에 번호를 확인하세요." — 임시저장·등록 완료 버튼 근처에도 같은 뜻 한 줄. 확인 대화상자는 두지 않는다(문구만 — 사용자 결정 범위).
@@ -541,6 +545,7 @@ CALL ${flyway:database}_privilege.set_runtime_table_privileges('business_contact
 - **사용중지 사업자 상세(M-3)**: OPERATOR도 편집 폼을 열지 않고 읽기 표시 + "사용중지된 사업자는 수정할 수 없습니다." 안내(`BusinessesScreen` editable 판정). 예외: 이 사업자에 결과 확인이 필요한 편집(보내는 중·결과 불명)이 있으면 폼을 유지한다 — 같은 submissionId 재전송으로 결과를 확인해야 하기 때문(결과 불명 잠금 규칙 그대로). 이때 안내는 "사용중지된 사업자는 수정할 수 없습니다. 결과 확인 뒤 읽기 표시로 바뀝니다."이고, 결과가 확정되면 폼이 닫히고 읽기 표시 + 기본 안내로 바뀐다. 조회 역할은 원래 폼이 없어 안내도 없다. 저장 중 사용중지되면 서버 거절 `BUSINESS_INACTIVE`는 효과 없음 확정 업무 거절로 표시(잠금 아님 — ADMIN `Decided` REJECTED, 감사 `REJECTED`).
 - **사유 칸 이름(M-7, D-FLOW-006)**: '변경 사유'·'변경 사유(선택)' → **'사유 및 비고'·'사유 및 비고(선택)'**. 필수 규칙·검사(BR-BIZ-304·305)는 그대로. (§8.3의 "변경 사유" 표기는 이 이름으로 읽는다.)
 - **용어(D-GOV-008, BIZ.md §0)** — 표시 문구만, 저장 코드값·API 필드·감사 action code 불변: ① 등록 상태 INACTIVE '비활성(사용중지)' → '사용중지' ② 목록 조건 '등록일' → '최초 저장일'(시작·끝 칸 이름 포함 — 호출 인자 `createdFrom/To` 그대로), 상세 메타 '등록' → '최초 저장일', 이력 종류 `BusinessCreated` '생성' → '사업자 등록(저장)', 가맹점 이력·감사 `BUSINESS_CREATE` '사업자 생성' → '사업자 등록(저장)' ③ 등록 1단계 폼·버튼 '사업자등록번호 확인'·'확인' → '등록 여부 확인'(결과 '등록 여부 확인 결과'), 목록·가맹점 목록 감사 안내 '…번호 검색은' → '…번호 조회는', 감사 `MERCHANT_BRN_SEARCHED` '사업자등록번호 검색' → '사업자등록번호 조회(가맹점 목록)' ④ 폼 칸 '담당자 n 이름/이메일/전화/삭제' → '등록 담당자 n …', 라디오 '기본 담당자' → '기본 등록 담당자', '담당자 추가' → '등록 담당자 추가', 읽기 줄 '담당자 n (기본)' → '등록 담당자 n (기본 등록 담당자)', 개수 상한 문구(TOO_MANY) '…·담당자 5' → '…·등록 담당자 5'. 그 밖: 1단계 안내문 '먼저 사업자등록번호로 이미 등록된 사업자인지 확인합니다. 확인은 감사 기록에 남습니다.…' → '먼저 등록 여부 확인으로 이 사업자등록번호가 PayCore에 이미 있는지 봅니다. 등록 여부 확인은 감사 기록에 남습니다.…', 속도 제한 문구(BRN_RATE_LIMITED) '가맹점 번호 검색·사업자 생성 합산' → '가맹점 번호 조회·사업자 등록 합산', (COMMAND_RATE_LIMITED) '생성은 사업자등록번호 10회/분도 함께' → '사업자 등록은 사업자등록번호 10회/분도 함께'(한도 값 불변), 가맹점 등록 ① 사업자 선택의 사용중지 사업자 줄 '비활성(사용중지) 사업자 — 가맹점 등록 불가' → '사용중지 사업자 — 가맹점 등록 불가'(Coordinator 판단 — 사업자 상태 표시이므로 D-GOV-008 ① 적용). 섹션 제목 '담당자'는 D-ADMIN-UI-010 ⑥ 확정이라 유지. (§8.2·§8.3의 옛 표기 '등록일'·'중복 확인'·'기본 담당자'는 이 이름으로 읽는다.)
+- **[변경: ADMIN-BIZ-UI-FB-001 B4 — D-GOV-028 ②·D-GOV-029 ②]** ④를 대체: 사업자 측 담당자 칸 '사업자 담당자 이름/이메일/전화'(번호·라디오·추가·삭제 없음), 읽기 줄·섹션 '사업자 담당자', 이력 항목 이름 `contacts` '사업자 담당자'·`salesManager` '영업 담당자', 이력 종류 `BusinessSalesManagerAssigned` '영업 담당자 지정'·`BusinessContactsConsolidated` '사업자 담당자 정리(이관)'(가맹점 이력도 같은 뜻의 라벨), 승인 화면 항목 이름 '사업자 담당자', TOO_MANY 문구 '…·사업자 담당자 1'. 옛 문구 '등록 담당자 n'·'기본 등록 담당자'는 화면에 없다(T4-13). '등록 담당자'는 이제 등록한 내부 운영자 표시다.
 
 ## 9. 개인정보·식별번호 노출 규칙(D-BIZ-006 ② — 세부 마스킹 형식은 C-2)
 

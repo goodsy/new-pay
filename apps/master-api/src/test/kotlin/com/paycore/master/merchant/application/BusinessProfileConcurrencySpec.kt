@@ -87,6 +87,7 @@ class BusinessProfileConcurrencySpec(
                             CreateBusinessCommand(
                                 request(), if (i % 2 == 0) BusinessRegistrationStatus.REGISTERED else BusinessRegistrationStatus.DRAFT, BusinessType.INDIVIDUAL, number,
                                 DisplayName("동시 상호 $i"), if (i % 2 == 0) BusinessFixtures.individualProfile() else BusinessProfile.EMPTY,
+                                com.paycore.master.merchant.domain.BusinessSalesManagerFixtures.DEMO_OPERATOR_REF.takeIf { i % 2 == 0 },
                             ),
                         )
                     }
@@ -98,7 +99,8 @@ class BusinessProfileConcurrencySpec(
                         count(
                             "SELECT COUNT(*) FROM business_registration r JOIN business b ON b.business_id = r.business_id WHERE b.registration_number = ?", number.value,
                         ) shouldBe 1
-                        count("SELECT COUNT(*) FROM master_change_history WHERE aggregate_id = ?", winner) shouldBe 1
+                        // 기대값 변경(ADMIN-BIZ-UI-FB-001 B4 §4.8): REGISTERED 승자는 영업 담당자 배정 이력 행이 따로 있다 — 생성 이력만 센다(의도 불변: 생성 1회).
+                        count("SELECT COUNT(*) FROM master_change_history WHERE aggregate_id = ? AND change_type = 'BusinessCreated'", winner) shouldBe 1
                     }
                 }
             }
@@ -109,7 +111,7 @@ class BusinessProfileConcurrencySpec(
         Then("one succeeds and the other is BUSINESS_VERSION_CONFLICT (no overwrite); exactly one history row — the loser really waited on the business row lock") {
             repeat(3) { round ->
                 val id = succeeded(service.create(CreateBusinessCommand(request(), BusinessRegistrationStatus.REGISTERED, BusinessType.INDIVIDUAL,
-                    BusinessFixtures.registrationNumber(), DisplayName("원래 상호"), BusinessFixtures.individualProfile())))
+                    BusinessFixtures.registrationNumber(), DisplayName("원래 상호"), BusinessFixtures.individualProfile(), com.paycore.master.merchant.domain.BusinessSalesManagerFixtures.DEMO_OPERATOR_REF)))
                 val locked = CountDownLatch(1)
                 val release = CountDownLatch(1)
                 faults.after(MasterFaultPoint.BUSINESS_LOCK_WITH_PROFILE) {
@@ -155,7 +157,7 @@ class BusinessProfileConcurrencySpec(
             // DRAFT 사업자에서 REGISTERED 사업자로 바꾸고, 수정은 같은 잠금 경로의 일반정보 변경(담당자 이메일 — 사유 불필요)으로 둔다. 단언(OK, OK — 교착 없음)은 그대로.
             repeat(3) { round ->
                 val id = succeeded(service.create(CreateBusinessCommand(request(), BusinessRegistrationStatus.REGISTERED, BusinessType.INDIVIDUAL,
-                    BusinessFixtures.registrationNumber(), DisplayName("가맹점 있는 사업자"), BusinessFixtures.individualProfile())))
+                    BusinessFixtures.registrationNumber(), DisplayName("가맹점 있는 사업자"), BusinessFixtures.individualProfile(), com.paycore.master.merchant.domain.BusinessSalesManagerFixtures.DEMO_OPERATOR_REF)))
                 OnboardingFixture.contracted(BusinessId(id)) // FLOW-3 입력 보강: 유효 사업자 계약(접수 명령은 사업자 version을 올리지 않는다 — 수정 기대 version 0 그대로)
                 val results = concurrently(2) { i ->
                     if (i == 0) {

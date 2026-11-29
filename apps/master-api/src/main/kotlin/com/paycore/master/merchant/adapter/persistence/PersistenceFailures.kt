@@ -137,6 +137,10 @@ internal object PersistenceFailures {
         "business_contract_event.uk_bce_terminate" to StoreConstraint.BUSINESS_CONTRACT_ROW,
         // MERCHANT-FLOW-001 FLOW-3(V24): 가맹점당 근거 1행 — 가맹점 ID는 서버 생성이라 PK 중복은 결함(BUSINESS_CONTRACT_ROW 분류, businessKey = false).
         "merchant_registration_basis.PRIMARY" to StoreConstraint.BUSINESS_CONTRACT_ROW,
+        // ADMIN-BIZ-UI-FB-001 B4(V29): 사업자 담당자 현재 1명·영업 담당자 현재 1행·순번 PK — 사업자 행 잠금 직렬화·Domain이 먼저 막으므로 위반은 결함(businessKey = false, 재판정 없음).
+        "business_contact.uk_bcon_current_business" to StoreConstraint.BUSINESS_PROFILE_ROW,
+        "business_sales_manager.PRIMARY" to StoreConstraint.BUSINESS_SALES_MANAGER_ROW,
+        "business_sales_manager.uk_bsm_current" to StoreConstraint.BUSINESS_SALES_MANAGER_ROW,
         "business.PRIMARY" to StoreConstraint.IDENTIFIER,
         "merchant.PRIMARY" to StoreConstraint.IDENTIFIER,
         "merchant_site.PRIMARY" to StoreConstraint.IDENTIFIER,

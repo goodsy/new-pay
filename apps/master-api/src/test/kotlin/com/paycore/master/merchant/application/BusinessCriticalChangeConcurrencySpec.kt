@@ -63,7 +63,7 @@ class BusinessCriticalChangeConcurrencySpec(
     val corp = BusinessFixtures.corporationProfile()
     fun text(sql: String, vararg args: Any?): String? = runtime(container).use { it.scalar(sql, *args)?.toString() }
     fun created(): String = succeeded(
-        businesses.create(CreateBusinessCommand(request(), BusinessRegistrationStatus.REGISTERED, BusinessType.CORPORATION, BusinessFixtures.registrationNumber(), DisplayName("법인 상호"), corp)),
+        businesses.create(CreateBusinessCommand(request(), BusinessRegistrationStatus.REGISTERED, BusinessType.CORPORATION, BusinessFixtures.registrationNumber(), DisplayName("법인 상호"), corp, com.paycore.master.merchant.domain.BusinessSalesManagerFixtures.DEMO_OPERATOR_REF)),
     )
     fun label(r: Result<AdminCommandResult?>): String = r.fold(
         onSuccess = {

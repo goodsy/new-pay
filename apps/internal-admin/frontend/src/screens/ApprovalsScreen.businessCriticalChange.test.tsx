@@ -156,6 +156,9 @@ describe('ApprovalsScreen — 사업자 중요정보 변경(BIZ-CRIT-APPROVAL-00
     expect(original).toHaveTextContent('업태: 도소매')
     expect(original).toHaveTextContent('주소: 04524 서울특별시 중구 세종대로 110')
     expect(original).toHaveTextContent('사업체 전화: 02-1234-5679')
+    // ADMIN-BIZ-UI-FB-001 B4(T4-13 — D-GOV-028 ② 용어 변경): 제안 원문의 사업자 측 담당자 줄 이름 '사업자 담당자'(옛 '등록 담당자' 없음).
+    expect(original).toHaveTextContent('사업자 담당자: ')
+    expect(original.textContent).not.toContain('등록 담당자')
     await user.click(within(panel).getByRole('button', { name: '변경 후 원문 보기' }))
     expect(await within(panel).findByRole('alert')).toHaveTextContent('끝난 요청이라 변경 후 원문을 볼 수 없습니다')
   })

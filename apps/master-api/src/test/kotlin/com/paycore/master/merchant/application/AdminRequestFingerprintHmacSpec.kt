@@ -53,7 +53,7 @@ class AdminRequestFingerprintHmacSpec(
         text("SELECT request_fingerprint FROM admin_request WHERE operation = ? AND idempotency_key = ?", operation.code, k.value)!!
 
     fun create(k: AdminIdempotencyKey = key(), name: String = "지문 상호", profile: com.paycore.master.merchant.domain.BusinessProfile = individualProfile()) =
-        CreateBusinessCommand(request(k), BusinessRegistrationStatus.REGISTERED, BusinessType.INDIVIDUAL, BusinessFixtures.registrationNumber(), DisplayName(name), profile)
+        CreateBusinessCommand(request(k), BusinessRegistrationStatus.REGISTERED, BusinessType.INDIVIDUAL, BusinessFixtures.registrationNumber(), DisplayName(name), profile, com.paycore.master.merchant.domain.BusinessSalesManagerFixtures.DEMO_OPERATOR_REF)
 
     /** HMAC 전 코드가 저장했을 행을 만든다: 같은 키·같은 내용으로 성공시킨 뒤 지문만 그 요청의 legacy `m1:` 값으로 되돌린다(root — 시험 준비 전용). */
     fun asLegacyRow(operation: AdminOperation, k: AdminIdempotencyKey, fields: List<String?>) {

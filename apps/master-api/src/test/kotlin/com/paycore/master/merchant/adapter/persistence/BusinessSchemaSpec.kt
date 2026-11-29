@@ -108,7 +108,8 @@ class BusinessSchemaSpec(private val container: MySQLContainer) : BehaviorSpec({
                 "ck_bcon_email", "ck_bcon_ended", "ck_bcon_order", "ck_bcon_period", "ck_bcon_phone", "ck_bcon_primary", "ck_bcon_role",
                 "ck_breg_corporate_number", "ck_breg_country", "ck_breg_email", "ck_breg_english_name", "ck_breg_phone",
                 "ck_brep_ended", "ck_brep_order", "ck_brep_period", "ck_brep_type",
-                "ck_business_id", "ck_business_lifecycle", "ck_business_reg_status", "ck_business_registration_number", "ck_business_type",
+                // 기대값 변경(ADMIN-BIZ-UI-FB-001 B4 V29 — 목록 증가): ck_business_sales_manager_required(DRAFT 0만).
+                "ck_business_id", "ck_business_lifecycle", "ck_business_reg_status", "ck_business_registration_number", "ck_business_sales_manager_required", "ck_business_type",
                 "ck_business_type_required", "ck_business_updated", "ck_business_verification", "ck_business_version",
             )
         }
@@ -186,7 +187,11 @@ class BusinessSchemaSpec(private val container: MySQLContainer) : BehaviorSpec({
                 mapOf(
                     "first primary" to contact(c, businessId, 1, 1),
                     "second current primary" to contact(c, businessId, 2, 1),
-                    "an ended primary and a non-primary row do not count" to listOf(contact(c, businessId, 3, 1, to = later), contact(c, businessId, 4, 0)).firstOrNull { it != null },
+                    "an ended primary does not count" to contact(c, businessId, 3, 1, to = later),
+                    // 기대값 변경(ADMIN-BIZ-UI-FB-001 B4 V29 — D-GOV-028 ② 사업자 담당자 1명, 정책 반영): 두 번째 현재 행은 기본이 아니어도 uk_bcon_current_business 1062.
+                    // 리뷰 NIT-3: V29 뒤에는 현재 행 순서 UNIQUE(uk_bcon_current_order)·현재 기본 UNIQUE(uk_bcon_current_primary)가 uk_bcon_current_business(현재 1행)에 포섭된다 —
+                    // 아래 "same current order"·위 "second current primary"의 1062는 세 키 중 어느 것이 먼저 걸려도 같다(과거 종료 행 때문에 옛 키는 지우지 않는다).
+                    "a second current non-primary row (one business contact)" to contact(c, businessId, 4, 0),
                     "same current order" to contact(c, businessId, 1, 0),
                     "representative order 1" to representative(c, businessId, 1),
                     "representative same current order" to representative(c, businessId, 1),
@@ -200,7 +205,8 @@ class BusinessSchemaSpec(private val container: MySQLContainer) : BehaviorSpec({
                     "item with the same name and order" to category(c, registrationId, "BUSINESS_ITEM", "도소매", 1),
                 )
             } shouldBe mapOf(
-                "first primary" to null, "second current primary" to 1062, "an ended primary and a non-primary row do not count" to null, "same current order" to 1062,
+                "first primary" to null, "second current primary" to 1062, "an ended primary does not count" to null,
+                "a second current non-primary row (one business contact)" to 1062, "same current order" to 1062,
                 "representative order 1" to null, "representative same current order" to 1062, "ended representative keeps its order free" to null,
                 "registered address" to null, "second current registered address" to 1062, "actual address" to null,
                 "business type 1" to null, "same type same order" to 1062, "same type same name" to 1062, "item with the same name and order" to null,

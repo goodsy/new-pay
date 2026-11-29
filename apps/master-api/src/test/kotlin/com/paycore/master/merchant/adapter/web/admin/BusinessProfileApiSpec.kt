@@ -137,6 +137,8 @@ class BusinessProfileApiSpec(
         "GET" to BusinessBodies.history("biz_01JC0000000000000000000001"), "POST" to BusinessBodies.CREATE, "POST" to BusinessBodies.UPDATE, "POST" to BusinessBodies.COMPLETE,
         // 기대값 변경(MERCHANT-FLOW-001 FLOW-1 — 목록 증가): '계약 진행' 섹션 조회도 같은 서명 채널·401·403 규칙 대상.
         "GET" to BusinessBodies.contractIntakes("biz_01JC0000000000000000000001"),
+        // 기대값 변경(ADMIN-BIZ-UI-FB-001 B4 §4.5 — 목록 증가): 영업 담당자 배정 명령도 같은 서명 채널·401·403 규칙 대상.
+        "POST" to BusinessBodies.ASSIGN_SALES_MANAGER,
     )
 
     Given("BIZ-2-1 the signed admin channel in front of the business endpoints") {
@@ -160,6 +162,8 @@ class BusinessProfileApiSpec(
                 "POST /internal/v1/admin/businesses/commands/create",
                 "POST /internal/v1/admin/businesses/commands/update",
                 "POST /internal/v1/admin/businesses/commands/complete-registration",
+                // 기대값 변경(ADMIN-BIZ-UI-FB-001 B4 §4.5 — 목록 증가, 완화 아님): 영업 담당자 지정·변경·해제 명령 1개(1인 OPERATOR, 이력 전용).
+                "POST /internal/v1/admin/businesses/commands/assign-sales-manager",
                 // 기대값 변경(MERCHANT-FLOW-001 FLOW-2b §4B.7 — 목록 증가): 계약 접수 건 명령 3개(1인 OPERATOR, 이력 전용 — 완화 아님).
                 "POST /internal/v1/admin/businesses/contract-intakes/commands/open",
                 "POST /internal/v1/admin/businesses/contract-intakes/commands/move",
@@ -365,7 +369,8 @@ class BusinessProfileApiSpec(
                     addresses = listOf(
                         BusinessBodies.address("REGISTERED", "12345", text(200, 1), text(200, 2)), BusinessBodies.address("ACTUAL", "54321", text(200, 3), text(200, 4)),
                     ),
-                    contacts = List(5) { BusinessBodies.contact(text(50, it), email, "012345678901", primary = it == 0) },
+                    // 기대값 변경(ADMIN-BIZ-UI-FB-001 B4 — D-GOV-028 ②): 사업자 담당자 상한 5 → 1.
+                    contacts = List(1) { BusinessBodies.contact(text(50, it), email, "012345678901", primary = it == 0) },
                 ),
             )
             body.toByteArray(Charsets.UTF_8).size shouldBeLessThanOrEqual 16 * 1024
@@ -615,11 +620,17 @@ class BusinessProfileApiSpec(
             post(BusinessBodies.LOOKUPS, """{"registrationNumber":"123-45-67890"}""").body() shouldBe """{"error":"REQUEST_MALFORMED"}"""
 
             val d = get(BusinessBodies.detail(id)).tree()
-            d.keys() shouldBe listOf("business", "registration", "representatives", "categories", "addresses", "contacts")
+            // 기대값 변경(ADMIN-BIZ-UI-FB-001 B4 §4.7 — 추가형, 골든 v3 갱신): 등록 담당자 원 참조 registeredBy, 영업 담당자·최신 배정 순번·필수 표시.
+            d.keys() shouldBe listOf(
+                "business", "registration", "representatives", "categories", "addresses", "contacts", "salesManager", "latestAssignmentSeq", "salesManagerRequired",
+            )
             d.get("business").keys() shouldBe listOf(
                 "businessId", "businessName", "registrationNumber", "businessType", "registrationStatus", "verificationStatus", "lifecycle", "version", "createdAt",
-                "updatedAt", "merchantCount",
+                "updatedAt", "merchantCount", "registeredBy",
             )
+            d.get("salesManager").keys() shouldBe listOf("managerRef", "assignmentSeq", "since")
+            d.get("salesManager").get("managerRef").asString() shouldBe BusinessBodies.DEMO_SALES_MANAGER
+            listOf(d.get("latestAssignmentSeq").asInt(), d.get("salesManagerRequired").asBoolean()) shouldBe listOf(1, true)
             d.get("registration").keys() shouldBe listOf("corporateRegistrationNumber", "openingDate", "countryCode", "englishName", "phoneNumber", "email")
             d.get("registration").get("corporateRegistrationNumber").asString() shouldBe "1101110000001"
             d.get("registration").get("openingDate").asString() shouldBe "2026-01-01"

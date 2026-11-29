@@ -36,6 +36,7 @@ class BusinessProfileShapeGoldenSpec : BehaviorSpec({
     val id = "biz_01JC0000000000000000000001"
     val name = "DEMO 사업자 (운영값 아님)"
     val operator = "admin:adm_01JC00000000000000000000V1"
+    val salesManager = "admin:adm_01JC00000000000000000000S1"
     val summary = BusinessSummary(id, name, "0000000000", "REGISTERED")
 
     Given("§6.8 fixed Demo views serialized by the MASTER response generator") {
@@ -48,9 +49,22 @@ class BusinessProfileShapeGoldenSpec : BehaviorSpec({
             v2.get("list").get("items").get(0).has("representativeNameMasked") shouldBe true
             mapper.writeValueAsString(golden) shouldNotContain "representativeNameMasked"
             golden.get("list").get("items").get(0).get("representativeName").asString() shouldBe "DEMO 대표"
-            // v2 → v3은 목록 대표자 키 하나만 바뀐다(다른 모양 동일).
-            golden.propertyNames().toList().filter { it != "list" }.forEach { key -> withClue(key) { golden.get(key) shouldBe v2.get(key) } }
+            // v2 → v3: B3은 목록 대표자 키 하나, B4(ADMIN-BIZ-UI-FB-001 §4.7·§4.8 — 같은 v3에 묶음, 명세 §3.3)는 상세 추가 키와 이력 추가 항목만 바꾼다(그 밖 모양 동일).
+            golden.propertyNames().toList().filter { it !in setOf("list", "detail", "history") }.forEach { key -> withClue(key) { golden.get(key) shouldBe v2.get(key) } }
         }
+        Then("ADMIN-BIZ-UI-FB-001 B4 (§4.7·§4.8): v3 detail = v2 detail + registeredBy·salesManager·latestAssignmentSeq·salesManagerRequired (additive), history = v2 items + salesManager / migration items") {
+            val v2 = mapper.readTree(BusinessProfileShapeGoldenSpec::class.java.getResource("/contracts/business-profile-response-shapes-v2.golden.json")!!.readText(Charsets.UTF_8))
+            golden.get("detail").propertyNames().toList() shouldBe v2.get("detail").propertyNames().toList() + listOf("salesManager", "latestAssignmentSeq", "salesManagerRequired")
+            golden.get("detail").get("business").propertyNames().toList() shouldBe v2.get("detail").get("business").propertyNames().toList() + "registeredBy"
+            v2.get("detail").propertyNames().forEach { key ->
+                if (key != "business") withClue(key) { golden.get("detail").get(key) shouldBe v2.get("detail").get(key) }
+            }
+            golden.get("detail").get("salesManager").propertyNames().toList() shouldBe listOf("managerRef", "assignmentSeq", "since")
+            val items = golden.get("history").get("items")
+            (0 until v2.get("history").get("items").size()).forEach { i -> items.get(i) shouldBe v2.get("history").get("items").get(i) }
+            (0 until items.size()).map { items.get(it).get("changeType").asString() }.takeLast(2) shouldBe listOf("BusinessSalesManagerAssigned", "BusinessContactsConsolidated")
+        }
+
         Then("NIT-1 the golden holds exactly the ten §6.8 shapes (no extra or missing top-level key)") {
             golden.propertyNames().toList() shouldBe listOf(
                 "list", "lookupFound", "lookupNotFound", "detail", "history", "commandSucceeded", "commandReplayed", "duplicateRejected", "otherRejected", "validationFailed",
@@ -86,12 +100,15 @@ class BusinessProfileShapeGoldenSpec : BehaviorSpec({
                     BusinessDetailView(
                         BusinessDetailView.BusinessBlock(
                             id, name, "0000000000", "INDIVIDUAL", "REGISTERED", "NOT_CHECKED", "ACTIVE", 0, at("2026-11-17T01:00:00Z"), at("2026-11-17T01:00:00Z"), 1,
+                            operator,
                         ),
                         BusinessDetailView.RegistrationBlock(null, LocalDate.parse("2026-01-01"), "KR", null, "0200000000", null),
                         listOf(BusinessDetailView.Representative("DEMO 대표", "SOLE")),
                         listOf(BusinessDetailView.Category("BUSINESS_TYPE", "DEMO 업태"), BusinessDetailView.Category("BUSINESS_ITEM", "DEMO 종목")),
                         listOf(BusinessDetailView.Address("REGISTERED", "00000", "DEMO 주소 (운영값 아님)", null)),
                         listOf(BusinessDetailView.Contact("DEMO 담당", "demo@paycore.test", "01000000000", true)),
+                        // 기대값 변경(ADMIN-BIZ-UI-FB-001 B4 §4.7 — 추가형): 현재 영업 담당자·최신 배정 순번·필수 표시.
+                        BusinessDetailView.SalesManager(salesManager, 1, at("2026-11-17T01:00:00Z")), 1, true,
                     ),
                 ),
                 "detail",
@@ -128,6 +145,26 @@ class BusinessProfileShapeGoldenSpec : BehaviorSpec({
                                 43, "BusinessProfileUpdated", operator, at("2026-11-17T03:00:00Z"), "DEMO 등록 정보 수정",
                                 listOf(linkedMapOf("field" to "registration.phoneNumber", "before" to "****0000", "after" to "****0001")),
                                 evidence = "PRESENT",
+                            ),
+                            // 기대값 변경(ADMIN-BIZ-UI-FB-001 B4 §4.8 — 추가형): 영업 담당자 배정 이력(계정 참조 원문 — ADMIN이 표시명으로 투영)·V28 담당자 정리 이력(system:migration, 마스킹 값).
+                            BusinessHistoryEntry(
+                                44, "BusinessSalesManagerAssigned", operator, at("2026-11-17T04:00:00Z"), "DEMO 영업 담당 지정",
+                                listOf(linkedMapOf("field" to "salesManager", "before" to null, "after" to salesManager)),
+                            ),
+                            BusinessHistoryEntry(
+                                45, "BusinessContactsConsolidated", "system:migration", at("2026-11-17T05:00:00Z"), null,
+                                listOf(
+                                    linkedMapOf(
+                                        "field" to "contacts",
+                                        "ended" to listOf(
+                                            linkedMapOf("name" to "D******", "email" to "d***@p***.test", "phoneNumber" to "****0000", "primary" to false, "order" to 1L),
+                                            linkedMapOf("name" to "D******", "email" to "d***@p***.test", "phoneNumber" to "****0001", "primary" to true, "order" to 2L),
+                                        ),
+                                        "added" to listOf(
+                                            linkedMapOf("name" to "D******", "email" to "d***@p***.test", "phoneNumber" to "****0001", "primary" to true, "order" to 1L),
+                                        ),
+                                    ),
+                                ),
                             ),
                         ),
                         null,

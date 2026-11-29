@@ -63,6 +63,9 @@ enum class AdminOperation(val code: String) {
     // BIZ-CRIT-APPROVAL-001 §3.3·§5.1(S2): 사업자 중요정보 변경 제안(OPERATOR 1인 기록 — 사업자 불변)·근거 경로 실행(2인 — 근거 operation CHECK는 V26).
     PROPOSE_BUSINESS_CRITICAL_CHANGE("ProposeBusinessCriticalChange"),
     APPLY_BUSINESS_CRITICAL_CHANGE("ApplyBusinessCriticalChange"),
+
+    // ADMIN-BIZ-UI-FB-001 B4(§4.5): 영업 담당자 지정·변경·해제(OPERATOR 1인 + 사유 선택 + 이력 — Outbox 없음, 사업자 version 불변). admin_request operation에는 CHECK가 없다(V1).
+    ASSIGN_BUSINESS_SALES_MANAGER("AssignBusinessSalesManager"),
     ;
 
     companion object {

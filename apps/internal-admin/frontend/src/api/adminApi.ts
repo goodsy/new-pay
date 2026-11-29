@@ -650,7 +650,17 @@ export interface BusinessDetail {
   representatives: { name: string; representativeType: string }[]
   categories: { categoryType: string; name: string }[]
   addresses: { addressType: string; postalCode: string; baseAddress: string; detailAddress: string | null }[]
+  /** 사업자 담당자(ADMIN-BIZ-UI-FB-001 B4 — D-GOV-028 ②: 사업자 측 연락 담당자 1명, 옛 용어 '등록 담당자'). 서버 모양 최대 1. */
   contacts: { name: string; email: string; phoneNumber: string; primary: boolean }[]
+  /**
+   * ADMIN-BIZ-UI-FB-001 B4(§4.3·§4.7): 내부 담당자 — ADMIN이 계정 참조를 지우고 표시명으로 바꾼 값(계정 키 없음). [registrant] = 등록 담당자(사업자를 처음 저장한 행위자, 자동 — 바뀌지 않음),
+   * [salesManager] = 영업 담당자(없으면 null), [latestAssignmentSeq] = 종료 포함 최신 배정 순번(배정 명령의 expectedCurrent), [salesManagerRequired] = 새 등록 완료부터 필수(해제 불가).
+   * 옛 문서·시험 Fixture는 키가 없을 수 있어 선택 필드다.
+   */
+  registrant?: InternalManagerView
+  salesManager?: (InternalManagerView & { since: string | null }) | null
+  latestAssignmentSeq?: number
+  salesManagerRequired?: boolean
   /**
    * MERCHANT-FLOW-001 FLOW-1 '계약 진행' 섹션(ADMIN이 상세 열람 안에서 MASTER 섹션을 함께 읽어 붙인다 — 감사는 상세 열람 1행). 서버는 늘 보낸다. 없으면(옛 문서) 불러오지 못함으로 그린다.
    */
@@ -664,6 +674,43 @@ export interface BusinessDetail {
   criticalChangeMode?: 'SINGLE' | 'APPROVAL' | null
   subjectCorrection?: 'ALLOWED_SINGLE' | 'ALLOWED_WITH_APPROVAL' | 'BLOCKED' | null
   pendingCriticalChange?: PendingCriticalChange | null
+}
+
+/**
+ * 내부 담당자 표시(ADMIN-BIZ-UI-FB-001 B4 — ADMIN 투영): kind = ADMIN(계정 있음 — [active] 계정 활성, [operator] 현재 OPERATOR 역할) · UNKNOWN(계정 없음·조회 실패 — '확인 불가') ·
+ * DEMO_SEED('Demo seed') · SYSTEM(그 밖 시스템 — 등록 담당자만, 예 이관). ADMIN 아닌 kind는 name·active·operator가 null.
+ */
+export interface InternalManagerView {
+  kind: 'ADMIN' | 'UNKNOWN' | 'DEMO_SEED' | 'SYSTEM'
+  name: string | null
+  active: boolean | null
+  operator: boolean | null
+}
+
+/** 영업 담당자 후보(§4.5 — 활성 OPERATOR 표시명 + 이 세션 불투명 참조 `smg_…` + 본인 표시, 계약 담당자 후보와 다른 대응표). 계정 키·로그인 이름 없음. */
+export interface SalesManagerCandidate {
+  ref: string
+  displayName: string
+  self: boolean
+}
+
+/** 영업 담당자 참조 쓰임새(리뷰 MINOR-2 — 서버 대응표가 쓰임새마다 따로라 한 화면의 두 고르기 칸이 서로의 참조를 무효화하지 않는다). */
+export type SalesManagerPurpose = 'REGISTRATION' | 'ASSIGN'
+
+export interface SalesManagerList {
+  items: SalesManagerCandidate[]
+  truncated: boolean
+}
+
+/**
+ * 영업 담당자 지정·변경·해제(§4.5 — 모든 key 필수). [managerRef] = [AdminApi.listSalesManagers]가 이 세션에 발급한 참조(null = 해제), [expectedCurrent] = 상세 `latestAssignmentSeq`,
+ * [reason] = '사유 및 비고'(선택). 결과 불명(503)은 같은 submissionId로 다시 보낸다.
+ */
+export interface SalesManagerAssignInput {
+  submissionId: string
+  managerRef: string | null
+  expectedCurrent: number
+  reason: string | null
 }
 
 /** 사업자 상세의 미해결 중요정보 변경 승인 표시(BIZ-CRIT-APPROVAL-001 §5.2 — 상태·요청 시각만). */
@@ -877,6 +924,8 @@ export interface BusinessCreateInput extends BusinessProfileContent {
   submissionId: string
   registrationStatus: 'DRAFT' | 'REGISTERED'
   registrationNumber: string
+  /** ADMIN-BIZ-UI-FB-001 B4(§4.6): REGISTERED 생성의 영업 담당자 참조(새 등록 완료부터 필수 — 서버 판정). 넣을 때만 키를 보낸다(DRAFT에는 보내지 않는다). */
+  salesManagerRef?: string
 }
 
 /** 수정·등록 완료(같은 본문 — 대상 businessId는 경로). [version] = 상세 `business.version`(낙관적 잠금 기대값). */
@@ -886,6 +935,8 @@ export interface BusinessChangeInput extends BusinessProfileContent {
   reason: string | null
   /** BIZ-CRIT-APPROVAL-001 BR-BIZ-391: 1인 경로 선택 근거 참조 — 넣을 때만 키를 보낸다(원문은 MASTER 근거 표에만, 이력에는 있음·없음만). */
   evidenceRef?: string
+  /** ADMIN-BIZ-UI-FB-001 B4(§4.6): 등록 완료의 영업 담당자 참조 — 넣을 때만(수정 본문에는 보내지 않는다). */
+  salesManagerRef?: string
 }
 
 /** 사업자 중요정보 변경 승인 요청(§5.2 — 수정 본문 + version + 사유 + 근거 참조(필수) + submissionId). 201 = 승인 ID. */
@@ -1254,6 +1305,13 @@ export interface AdminApi {
   updateContractIntakeItems(businessId: string, intakeSeq: number, input: ContractIntakeItemsInput): Promise<RegistrationOutcome>
   /** FLOW-2d(D-GOV-024): 계약 담당자 후보 — 부를 때마다 새 참조(옛 참조 무효). OPERATOR만(403). [target]을 주면 그 접수 건의 저장된 담당자에 `current`. */
   listContractManagers(target?: { businessId: string; intakeSeq: number }): Promise<ContractManagerList>
+  /**
+   * ADMIN-BIZ-UI-FB-001 B4(§4.5·리뷰 MINOR-2): 영업 담당자 후보 — 부를 때마다 그 쓰임새([purpose])의 새 참조(그 쓰임새의 옛 참조만 무효 — 다른 쓰임새·계약 담당자 참조와 별개).
+   * REGISTRATION = 사업자 등록·등록 완료 본문, ASSIGN = 지정·변경 명령. OPERATOR만(403).
+   */
+  listSalesManagers(purpose: SalesManagerPurpose): Promise<SalesManagerList>
+  /** 영업 담당자 지정·변경·해제(OPERATOR — 서버 판정, 거절 BUSINESS_SALES_MANAGER_CHANGED·UNCHANGED·REQUIRED 등, 결과 불명은 같은 submissionId 재전송). */
+  assignSalesManager(businessId: string, input: SalesManagerAssignInput): Promise<RegistrationOutcome>
   moveContractIntake(businessId: string, intakeSeq: number, input: ContractIntakeMoveInput): Promise<RegistrationOutcome>
   completeContractIntake(businessId: string, intakeSeq: number, input: ContractIntakeCompleteInput): Promise<RegistrationOutcome>
   /** MERCHANT-FLOW-001 FLOW-2c(§4B.11 3): 사업자 계약 정지·정지 해제·해지(OPERATOR — 즉시 효력, 새 가맹점 등록 자격만 바뀜). */
@@ -1377,6 +1435,8 @@ export function createAdminApi(deps?: ApiDeps): AdminApi {
       call(`/api/businesses/${segment(businessId)}/contract-intakes/${intakeSeq}/items`, 'POST', input),
     listContractManagers: (target) =>
       call(target ? `/api/contract-managers?businessId=${encodeURIComponent(target.businessId)}&intakeSeq=${target.intakeSeq}` : '/api/contract-managers', 'GET'),
+    listSalesManagers: (purpose) => call(`/api/sales-managers?purpose=${purpose}`, 'GET'),
+    assignSalesManager: (businessId, input) => call(`/api/businesses/${segment(businessId)}/sales-manager`, 'POST', input),
     moveContractIntake: (businessId, intakeSeq, input) =>
       call(`/api/businesses/${segment(businessId)}/contract-intakes/${segment(String(intakeSeq))}/transitions`, 'POST', input),
     completeContractIntake: (businessId, intakeSeq, input) =>

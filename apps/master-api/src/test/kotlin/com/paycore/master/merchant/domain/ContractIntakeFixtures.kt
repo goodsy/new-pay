@@ -29,7 +29,7 @@ object ContractIntakeFixtures {
     /** 종료 사업자(종료 명령이 아직 없어 저장 행 복원 — MerchantRegistrationGateSpec과 같은 방식). */
     fun terminatedBusiness(): Business = Business.reconstitute(
         MasterFixture.businessId(), MasterFixture.registrationNumber(), DisplayName("종료 사업자"), BusinessType.INDIVIDUAL, BusinessRegistrationStatus.REGISTERED,
-        BusinessVerificationStatus.NOT_CHECKED, Lifecycle.TERMINATED, t0, operator, t0, operator, 0,
+        BusinessVerificationStatus.NOT_CHECKED, Lifecycle.TERMINATED, t0, operator, t0, operator, 0, false,
     )
 
     /** 계약서 수령 근거 참조(시험 값). */

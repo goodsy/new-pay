@@ -34,7 +34,9 @@ object BusinessCommandFixture {
         type: BusinessType = BusinessType.INDIVIDUAL,
         profile: BusinessProfile = if (status == BusinessRegistrationStatus.DRAFT) BusinessProfile.EMPTY else BusinessFixtures.individualProfile(),
     ): Created {
-        val id = succeeded(businesses.create(CreateBusinessCommand(request(), status, type, number, DisplayName(name), profile)))
+        // ADMIN-BIZ-UI-FB-001 B4(§4.6): REGISTERED 생성은 영업 담당자(시험 운영자 참조)를 넘긴다 — DRAFT는 없음.
+        val manager = com.paycore.master.merchant.domain.BusinessSalesManagerFixtures.DEMO_OPERATOR_REF.takeIf { status == BusinessRegistrationStatus.REGISTERED }
+        val id = succeeded(businesses.create(CreateBusinessCommand(request(), status, type, number, DisplayName(name), profile, manager)))
         return Created(BusinessId(id), number, DisplayName(name))
     }
 

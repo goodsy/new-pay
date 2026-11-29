@@ -106,6 +106,15 @@ class BusinessDemoSeedSpec(
             d.contacts.single().primary shouldBe true
         }
 
+        Then("ADMIN-BIZ-UI-FB-001 B4 T4-20 (§4.11 — BR-BIZ-426): the seeded REGISTERED business requires a sales manager and its current one is system:demo-seed; registeredBy is the seed actor") {
+            val d = query.detail(BusinessId(businessId)).shouldNotBeNull()
+            listOf(d.salesManagerRequired, d.salesManager?.managerRef, d.salesManager?.assignmentSeq, d.latestAssignmentSeq, d.business.registeredBy) shouldBe
+                listOf(true, "system:demo-seed", 1, 1, "system:demo-seed")
+            count(
+                "SELECT COUNT(*) FROM master_change_history WHERE aggregate_id = ? AND change_type = 'BusinessSalesManagerAssigned' AND actor_ref = 'system:demo-seed'", businessId,
+            ) shouldBe 1L
+        }
+
         Then("FLOW-3 (fresh Demo — no migrated contract): the seed completes a business contract before registering; the intake's contract manager is exactly system:demo-seed and the section reads") {
             val section = query.contractIntakes(BusinessId(businessId)).shouldNotBeNull()
             section.businessContract.shouldNotBeNull().let { listOf(it.contractSeq, it.status, it.migrated) } shouldBe listOf(1, "ACTIVE", false)

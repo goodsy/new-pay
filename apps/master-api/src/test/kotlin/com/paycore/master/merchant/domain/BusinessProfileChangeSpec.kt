@@ -201,7 +201,7 @@ class BusinessProfileChangeSpec : BehaviorSpec({
         Then("a terminated business cannot be updated (BUSINESS_NOT_ACTIVE)") {
             val closed = Business.reconstitute(
                 MasterFixture.businessId(), BusinessFixtures.registrationNumber(), name, INDIVIDUAL, DRAFT, BusinessVerificationStatus.NOT_CHECKED,
-                Lifecycle.TERMINATED, t0, operator, t0, operator, 0,
+                Lifecycle.TERMINATED, t0, operator, t0, operator, 0, false,
             )
             shouldThrow<MasterRuleViolation> { closed.updateProfile(BusinessProfile.EMPTY, INDIVIDUAL, DisplayName("x"), BusinessProfile.EMPTY, null, 0, NO_HISTORY, t0, operator) }
                 .rejection shouldBe MasterRejection.BUSINESS_NOT_ACTIVE
@@ -230,7 +230,7 @@ class BusinessProfileChangeSpec : BehaviorSpec({
         Then("M-3 control: a TERMINATED + INACTIVE row is still BUSINESS_NOT_ACTIVE first (lifecycle before registration status)") {
             val closed = Business.reconstitute(
                 MasterFixture.businessId(), BusinessFixtures.registrationNumber(), name, INDIVIDUAL, BusinessRegistrationStatus.INACTIVE, BusinessVerificationStatus.NOT_CHECKED,
-                Lifecycle.TERMINATED, t0, operator, t0, operator, 0,
+                Lifecycle.TERMINATED, t0, operator, t0, operator, 0, false,
             )
             shouldThrow<MasterRuleViolation> { closed.updateProfile(individualProfile(), INDIVIDUAL, DisplayName("x"), individualProfile(), null, 0, NO_HISTORY, t0, operator) }
                 .rejection shouldBe MasterRejection.BUSINESS_NOT_ACTIVE

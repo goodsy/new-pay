@@ -85,7 +85,8 @@ describe('BIZ-NORM-002 M-3 — 사용중지 사업자는 수정할 수 없다(BR
     await screen.findByRole('region', { name: '사업자 정보 편집' })
     await paste('사업체 이메일(선택)', 'biz.demo@example.test')
     await user.click(screen.getByRole('button', { name: '저장' }))
-    expect(await screen.findByRole('alert')).toHaveTextContent('사용중지된 사업자는 수정할 수 없습니다')
+    // 기대값 변경(ADMIN-BIZ-UI-FB-001 B4 리뷰 NIT-1 — 같은 code가 영업 담당자 배정에도 쓰여 문구만 일반화, 의미 불변): 수정 거절 문구.
+    expect(await screen.findByRole('alert')).toHaveTextContent('사용중지된 사업자는 정보 수정·담당자 변경을 할 수 없습니다')
     expect(updateBusiness).toHaveBeenCalledTimes(1)
     expect(screen.queryByRole('button', { name: '같은 내용 다시 보내기' })).toBeNull()
     expect(hasUnresolvedRequest(memory)).toBe(false)
@@ -145,7 +146,7 @@ describe('BIZ-NORM-002 용어 화면 문구(D-GOV-008, BIZ.md §0)', () => {
     expect(REGISTRATION_STATUS_LABELS).toEqual({ DRAFT: '임시저장', REGISTERED: '등록 완료', INACTIVE: '사용중지' })
     expect(REJECTION_MESSAGES.BUSINESS_NOT_ACTIVE).toBe('종료된 사업자입니다')
     expect(REJECTION_MESSAGES.BUSINESS_NOT_DRAFT).toBe('등록 완료할 수 없는 상태입니다(이미 등록 완료됐거나 사용중지된 사업자)')
-    expect(REJECTION_MESSAGES.BUSINESS_INACTIVE).toBe('사용중지된 사업자는 수정할 수 없습니다')
+    expect(REJECTION_MESSAGES.BUSINESS_INACTIVE).toBe('사용중지된 사업자는 정보 수정·담당자 변경을 할 수 없습니다')
     expect(REJECTION_MESSAGES.BUSINESS_CHANGE_REASON_REQUIRED).toBe("중요정보를 바꾸려면 '사유 및 비고'에 사유를 적어야 합니다")
   })
 
@@ -186,25 +187,28 @@ describe('BIZ-NORM-002 용어 화면 문구(D-GOV-008, BIZ.md §0)', () => {
     expect(screen.getByText(/먼저 등록 여부 확인으로/)).toBeInTheDocument()
   })
 
-  it("④ 등록 담당자: 폼 칸 '등록 담당자 n …'·라디오 '기본 등록 담당자'·추가 버튼; 읽기 표시 줄 '등록 담당자 n (기본 등록 담당자)'; 섹션 제목 '담당자' 유지(D-ADMIN-UI-010 ⑥)", async () => {
+  // 기대값 변경(ADMIN-BIZ-UI-FB-001 B4 — 사용자 결정 D-GOV-028 ②가 D-GOV-008 ④를 대체, 완화 아님): 사업자 측 연락 담당자는 '사업자 담당자' 1명(기본 담당자 선택·추가 없음),
+  // '등록 담당자'는 이제 사업자를 등록한 내부 운영자(자동)다 — 옛 문구 '등록 담당자 n'·'기본 등록 담당자'는 화면에 없다(T4-13).
+  it("④ 사업자 담당자: 폼 칸 '사업자 담당자 이름·이메일·전화'(1명 — 라디오·추가 없음), 섹션 '사업자 담당자'; 옛 문구 '등록 담당자 n'·'기본 등록 담당자' 0건", async () => {
     renderList(REG)
     await openDetail()
     const form = await screen.findByRole('region', { name: '사업자 정보 편집' })
-    expect(within(form).getByRole('region', { name: '담당자' })).toBeInTheDocument()
-    expect(within(form).getByLabelText('등록 담당자 1 이름')).toHaveValue(REG.contacts[0]!.name)
-    expect(within(form).getByLabelText('등록 담당자 1 이메일')).toBeInTheDocument()
-    expect(within(form).getByLabelText('등록 담당자 1 전화')).toBeInTheDocument()
-    expect(within(form).getByRole('radio', { name: '등록 담당자 1 기본 등록 담당자' })).toBeChecked()
-    expect(within(form).getByText('기본 등록 담당자')).toBeInTheDocument()
-    expect(within(form).getByRole('button', { name: '등록 담당자 추가' })).toBeInTheDocument()
-    expect(within(form).queryByText('기본 담당자')).toBeNull()
+    expect(within(form).getByRole('region', { name: '사업자 담당자' })).toBeInTheDocument()
+    expect(within(form).getByLabelText('사업자 담당자 이름')).toHaveValue(REG.contacts[0]!.name)
+    expect(within(form).getByLabelText('사업자 담당자 이메일')).toBeInTheDocument()
+    expect(within(form).getByLabelText('사업자 담당자 전화')).toBeInTheDocument()
+    expect(within(form).queryAllByRole('radio', { name: /기본/ })).toHaveLength(0)
+    expect(within(form).queryByRole('button', { name: /담당자 추가/ })).toBeNull()
+    expect(document.body.textContent).not.toMatch(/등록 담당자 [0-9]|기본 등록 담당자|등록 담당자 5/)
   })
 
-  it('④ 읽기 표시(조회 역할) 줄 이름', async () => {
+  it('④ 읽기 표시(조회 역할) 줄 이름: 사업자 담당자 + 별도 묶음의 등록·영업 담당자', async () => {
     renderList(REG, false)
     const section = await openDetail()
     await within(section).findByText('사업자등록번호')
-    expect(within(section).getByText('등록 담당자 1 (기본 등록 담당자)')).toBeInTheDocument()
-    expect(within(section).getByRole('heading', { name: '담당자' })).toBeInTheDocument()
+    expect(within(section).getByRole('heading', { name: '사업자 담당자' })).toBeInTheDocument()
+    expect(within(section).getAllByText('사업자 담당자').length).toBeGreaterThan(0)
+    expect(within(section).getByRole('heading', { name: '등록·영업 담당자' })).toBeInTheDocument()
+    expect(section.textContent).not.toMatch(/등록 담당자 [0-9]|기본 등록 담당자/)
   })
 })

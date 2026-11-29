@@ -8,6 +8,8 @@ import com.paycore.admin.merchantops.application.required.MasterBusinessGateway
 import com.paycore.admin.merchantops.application.required.MasterCallResult
 import com.paycore.admin.merchantops.application.required.MasterContractIntakeCommand
 import com.paycore.admin.merchantops.application.required.MasterContractIntakeGateway
+import com.paycore.admin.merchantops.application.required.MasterSalesManagerCommand
+import com.paycore.admin.merchantops.application.required.MasterSalesManagerGateway
 import org.slf4j.LoggerFactory
 import org.springframework.http.HttpMethod
 import org.springframework.http.MediaType
@@ -38,7 +40,7 @@ import java.util.concurrent.Semaphore
  * 목록 검색은 null 필드를 **보내지 않는다**(MASTER parser는 생략만 허용 — BIZ-2 인계 ④). 로그는 연산·결과 분류만(본문·서명·키·번호·이름 없음).
  */
 class HttpMasterBusinessGateway(private val settings: MasterOpsSettings, private val signer: MasterCallSigner, private val clock: () -> Instant) :
-    MasterBusinessGateway, MasterContractIntakeGateway {
+    MasterBusinessGateway, MasterContractIntakeGateway, MasterSalesManagerGateway {
 
     private val json: JsonMapper = JsonMapper.builder().enable(StreamReadFeature.STRICT_DUPLICATE_DETECTION).build()
     private val permits = Semaphore(settings.permits)
@@ -157,6 +159,41 @@ class HttpMasterBusinessGateway(private val settings: MasterOpsSettings, private
             "$BASE/${command.operation.masterBase}/commands/${command.operation.masterPath}", body,
             ::contractIntakeDecided, ::contractIntakeInvalid,
         )
+    }
+
+    /**
+     * ADMIN-BIZ-UI-FB-001 B4 영업 담당자 배정(§4.5 — `POST …/businesses/commands/assign-sales-manager`). 사업자 명령과 같은 permit·서명·상한·상태 매핑. 200은 성공(`biz_`)·배정 거절 code
+     * ([MasterResponseShape.SALES_MANAGER_REJECTIONS])만, 400은 path `manager`·`reason`([MasterResponseShape.SALES_MANAGER_VALIDATION_FAILED] — `manager`는 화면 path `salesManager`로)만,
+     * 그 밖은 Unknown(fail-closed — timeout·연결 끊김 포함: 효과 유무를 모른다, 같은 키 재전송으로 확인).
+     */
+    override fun assignSalesManager(command: MasterSalesManagerCommand): MasterBusinessCommandResult {
+        val body = linkedMapOf<String, Any?>(
+            "idempotencyKey" to command.idempotencyKey, "actor" to command.actor, "correlationId" to command.correlationId, "businessId" to command.businessId,
+            "manager" to command.manager, "expectedCurrent" to command.expectedCurrent, "reason" to command.reason,
+        )
+        return post("business-sales-manager-assign", "$BASE/commands/assign-sales-manager", body, ::salesManagerDecided, ::salesManagerInvalid)
+    }
+
+    @Suppress("UNCHECKED_CAST")
+    private fun salesManagerDecided(body: ByteArray?): MasterBusinessCommandResult {
+        val node = tree(body)?.takeIf { it.isObject } ?: return MasterBusinessCommandResult.Unknown(UNREADABLE)
+        val shape = when (node.get("outcome")?.takeIf { it.isString }?.asString()) {
+            "SUCCEEDED" -> MasterResponseShape.BUSINESS_COMMAND_SUCCEEDED
+            "REJECTED" -> MasterResponseShape.SALES_MANAGER_REJECTED
+            else -> return MasterBusinessCommandResult.Unknown(UNREADABLE)
+        }
+        val read = runCatching { shape.read(node) as Map<String, Any?> }.getOrNull() ?: return MasterBusinessCommandResult.Unknown(UNREADABLE)
+        return decidedOf(read)
+    }
+
+    @Suppress("UNCHECKED_CAST")
+    private fun salesManagerInvalid(body: ByteArray?): MasterBusinessCommandResult {
+        val node = tree(body)?.takeIf { it.isObject } ?: return MasterBusinessCommandResult.Unknown("HTTP_400")
+        if (node.get("error")?.takeIf { it.isString }?.asString() != "BUSINESS_VALIDATION_FAILED") return MasterBusinessCommandResult.Unknown("HTTP_400")
+        val read = runCatching { MasterResponseShape.SALES_MANAGER_VALIDATION_FAILED.read(node) as Map<String, Any?> }.getOrNull()
+            ?: return MasterBusinessCommandResult.Unknown(UNREADABLE)
+        val errors = (read["fieldErrors"] as List<Map<String, Any?>>).map { e -> if (e["path"] == "manager") e + ("path" to MasterResponseShape.SALES_MANAGER_FIELD) else e }
+        return invalidOf(errors)
     }
 
     private fun post(

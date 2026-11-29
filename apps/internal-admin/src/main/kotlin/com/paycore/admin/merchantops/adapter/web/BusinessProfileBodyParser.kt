@@ -8,6 +8,7 @@ import com.paycore.admin.merchantops.application.provided.BusinessProfileOperati
 import com.paycore.admin.merchantops.application.provided.BusinessProfileRequest
 import com.paycore.admin.merchantops.application.provided.BusinessRegistrationInput
 import com.paycore.admin.merchantops.application.provided.BusinessRepresentativeInput
+import com.paycore.admin.merchantops.application.provided.SalesManagerChoice
 import tools.jackson.core.StreamReadFeature
 import tools.jackson.databind.DeserializationFeature
 import tools.jackson.databind.JsonNode
@@ -15,7 +16,8 @@ import tools.jackson.databind.json.JsonMapper
 
 /**
  * 화면 사업자 명령 본문 엄격 해석(BUSINESS-PROFILE-001 §7.1 — MASTER `BusinessProfileRequestParser` 1단계(구조)와 같은 규칙): JSON 객체 하나, **모든 key 필수**(선택 값은 `null`),
- * 모르는 key·중복 key·뒤따르는 토큰·자료형 강제 변환 거부, 목록 전체 상한(대표자 5·업태+종목 20·주소 2·담당자 5 — C-19), create `registrationStatus` ∈ DRAFT·REGISTERED,
+ * 모르는 key·중복 key·뒤따르는 토큰·자료형 강제 변환 거부, 목록 전체 상한(대표자 5·업태+종목 20·주소 2·사업자 담당자 1 — C-19, ADMIN-BIZ-UI-FB-001 B4 D-GOV-028 ②),
+ * create `registrationStatus` ∈ DRAFT·REGISTERED,
  * update·등록 완료 `version` = JSON 정수 ≥ 0. 사업자등록번호·상태는 update·등록 완료 본문에 없다(보내면 모르는 key — TBD-04). 대상 businessId는 경로 값이다.
  * 값 규칙(형식·Aggregate — §4.2·§4.3)은 Use Case(`BusinessProfileInputRules`)가 본다(역할이 형식보다 먼저 — 감사 순서). 실패하면 null(본문 원문·값은 넘기지 않는다).
  */
@@ -30,6 +32,12 @@ object BusinessProfileBodyParser {
     private val CREATE = setOf("submissionId", "registrationStatus", "registrationNumber") + PROFILE
     private val CHANGE = setOf("submissionId", "version", "reason") + PROFILE
     private const val EVIDENCE = "evidenceRef"
+
+    /**
+     * ADMIN-BIZ-UI-FB-001 B4(§4.6): REGISTERED 생성·등록 완료의 **선택 key** `salesManagerRef`(영업 담당자 불투명 참조 — 문자열 또는 null = 지정 없음). DRAFT 생성·수정에 오면 구조 위반.
+     * 참조는 호출자가 준 해석기(이 세션 대응표)로만 푼다 — 풀리지 않으면 [SalesManagerChoice.Unresolved](Use Case가 NOT_ALLOWED).
+     */
+    private const val SALES_MANAGER_REF = "salesManagerRef"
     private val REGISTRATION = setOf("corporateRegistrationNumber", "openingDate", "countryCode", "englishName", "phoneNumber", "email")
     private val REPRESENTATIVE = setOf("name", "representativeType")
     private val CATEGORY = setOf("categoryType", "name")
@@ -41,24 +49,34 @@ object BusinessProfileBodyParser {
     private const val MAX_REPRESENTATIVES = 5
     private const val MAX_CATEGORIES = 20
     private const val MAX_ADDRESSES = 2
-    private const val MAX_CONTACTS = 5
+    private const val MAX_CONTACTS = 1
 
-    fun parse(operation: BusinessProfileOperation, businessId: String?, body: ByteArray): BusinessProfileRequest? = try {
+    /**
+     * [resolveSalesManager]: 영업 담당자 불투명 참조 → 계정 키(이 세션 대응표 — 풀 수 없으면 null). 기본값은 늘 null(참조를 받지 않는 호출자 — 승인 요청 본문 등).
+     */
+    fun parse(operation: BusinessProfileOperation, businessId: String?, body: ByteArray, resolveSalesManager: (String) -> String? = { null }): BusinessProfileRequest? = try {
         val root: JsonNode? = mapper.readTree(body)
         if (root == null || !root.isObject) {
             null
         } else if (operation == BusinessProfileOperation.CREATE) {
-            exact(root, CREATE)
+            val present = root.propertyNames().toSet()
+            if (present != CREATE && present != CREATE + SALES_MANAGER_REF) throw Malformed()
             val status = text(root, "registrationStatus").also { if (it !in CREATE_STATUSES) throw Malformed() }
-            BusinessProfileRequest.Create(text(root, "submissionId"), status, text(root, "registrationNumber"), content(root))
+            // DRAFT 생성 본문의 담당자 key는 구조 위반(MASTER parser와 같다 — 임시저장은 영업 담당자를 보내지 않는다).
+            if (status != REGISTERED && root.has(SALES_MANAGER_REF)) throw Malformed()
+            BusinessProfileRequest.Create(text(root, "submissionId"), status, text(root, "registrationNumber"), content(root), salesManager(root, resolveSalesManager))
         } else {
             // BIZ-CRIT-APPROVAL-001 BR-BIZ-391: 선택 key `evidenceRef`(없거나 null = 근거 없음 — 기존 본문 그대로). 중요정보 변경 승인 요청도 같은 모양(근거 필수는 Use Case 값 규칙).
-            exactWithOptional(root, CHANGE, EVIDENCE)
+            // ADMIN-BIZ-UI-FB-001 B4: 등록 완료만 선택 key `salesManagerRef`를 더 받는다.
+            val optional = if (operation == BusinessProfileOperation.COMPLETE_REGISTRATION) setOf(EVIDENCE, SALES_MANAGER_REF) else setOf(EVIDENCE)
+            val present = root.propertyNames().toSet()
+            if (!present.containsAll(CHANGE) || !(present - CHANGE).all { it in optional }) throw Malformed()
             val version = root.get("version")
             if (!version.isIntegralNumber || !version.canConvertToLong() || version.asLong() < 0) throw Malformed()
             BusinessProfileRequest.Change(
                 operation, requireNotNull(businessId), text(root, "submissionId"), version.asLong(), optText(root, "reason"), content(root),
                 if (root.has(EVIDENCE)) optText(root, EVIDENCE) else null,
+                salesManager(root, resolveSalesManager),
             )
         }
     } catch (_: Malformed) {
@@ -94,11 +112,14 @@ object BusinessProfileBodyParser {
     /** 구조 위반 신호(제어 흐름 전용 — 스택 추적 없음). */
     private class Malformed : RuntimeException(null, null, false, false)
 
-    /** key 집합이 [names] 전부 + ([optional]이 있으면) 그것까지만. */
-    private fun exactWithOptional(node: JsonNode, names: Set<String>, optional: String) {
-        val present = node.propertyNames().toSet()
-        if (present != names && present != names + optional) throw Malformed()
+    /** 선택 key `salesManagerRef`: 없음·null = 지정 없음(null), 문자열 = 이 세션 대응표로 푼 결과(못 풀면 Unresolved). */
+    private fun salesManager(root: JsonNode, resolve: (String) -> String?): SalesManagerChoice? {
+        if (!root.has(SALES_MANAGER_REF)) return null
+        val ref = optText(root, SALES_MANAGER_REF) ?: return null
+        return resolve(ref)?.let { SalesManagerChoice.Account(it) } ?: SalesManagerChoice.Unresolved
     }
+
+    private const val REGISTERED = "REGISTERED"
 
     private fun exact(node: JsonNode?, names: Set<String>): JsonNode {
         if (node == null || !node.isObject || node.propertyNames().toSet() != names) throw Malformed()

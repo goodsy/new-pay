@@ -38,7 +38,10 @@ class MasterSchemaSpec(private val container: MySQLContainer) : BehaviorSpec({
         "business_contract", "business_contract_event", "business_contract_version", "business_contract_version_close", "business_contract_version_service",
         "business_registration",
         // 기대값 변경(MERCHANT-FLOW-001 FLOW-1 V19 — 목록 증가, 완화 아님): 계약 접수 건·전이 이력 표 — DELETE 1142 검사 대상에도 들어간다.
-        "business_representative", "card_route_activation", "card_route_activation_event", "contract", "contract_intake", "contract_intake_transition", "contract_revision",
+        "business_representative",
+        // 기대값 변경(ADMIN-BIZ-UI-FB-001 B4 V29 — 목록 증가, 완화 아님): 영업 담당자 기간 행 표 — DELETE 1142 검사 대상에도 들어간다.
+        "business_sales_manager",
+        "card_route_activation", "card_route_activation_event", "contract", "contract_intake", "contract_intake_transition", "contract_revision",
         "contract_revision_approval", "contract_revision_scope_site", "contract_service_agreement", "currency_enablement", "currency_unit",
         "default_designation", "entitlement_snapshot_ack", "entitlement_snapshot_issue", "master_change_history", "merchant", "merchant_account",
         // 기대값 변경(MERCHANT-CODE-001 MC-1 V13): 새 업무 표 `merchant_code_assignment`(append-only 코드 배정 이력) — DELETE 1142 검사 대상에도 들어간다(표 목록 증가, 완화 아님).

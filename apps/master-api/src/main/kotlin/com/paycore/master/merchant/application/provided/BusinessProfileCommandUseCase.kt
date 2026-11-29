@@ -8,6 +8,7 @@ import com.paycore.master.merchant.domain.BusinessRegistrationStatus
 import com.paycore.master.merchant.domain.BusinessType
 import com.paycore.master.merchant.domain.DisplayName
 import com.paycore.master.merchant.domain.EvidenceRef
+import com.paycore.master.merchant.domain.SalesManagerRef
 
 /**
  * 사업자 기본정보 명령(BUSINESS-PROFILE-001 §6.7 — BIZ-1 Application, web은 BIZ-2). 각 명령은 MASTER 로컬 TX 하나(`admin_request` 멱등·업무 변경·`master_change_history`·Outbox).
@@ -25,7 +26,10 @@ interface BusinessProfileCommandUseCase {
     fun completeRegistration(command: CompleteBusinessRegistrationCommand): AdminCommandResult
 }
 
-/** [registrationStatus] = 생성 목표(DRAFT|REGISTERED). [profile]은 요청 순서 그대로(지문은 이 순서 — 저장은 정규 순서). */
+/**
+ * [registrationStatus] = 생성 목표(DRAFT|REGISTERED). [profile]은 요청 순서 그대로(지문은 이 순서 — 저장은 정규 순서).
+ * ADMIN-BIZ-UI-FB-001 B4(§4.6 — BR-BIZ-407·422): [salesManager] = REGISTERED 생성의 영업 담당자(필수 — 없으면 저장된 `BUSINESS_SALES_MANAGER_REQUIRED`). DRAFT 생성에는 없다.
+ */
 data class CreateBusinessCommand(
     val request: AdminRequest,
     val registrationStatus: BusinessRegistrationStatus,
@@ -33,11 +37,13 @@ data class CreateBusinessCommand(
     val registrationNumber: BusinessRegistrationNumber,
     val displayName: DisplayName,
     val profile: BusinessProfile,
+    val salesManager: SalesManagerRef? = null,
 ) {
     init {
         require(registrationStatus == BusinessRegistrationStatus.DRAFT || registrationStatus == BusinessRegistrationStatus.REGISTERED) {
             "a business is created as DRAFT or REGISTERED"
         }
+        require(salesManager == null || registrationStatus == BusinessRegistrationStatus.REGISTERED) { "a DRAFT creation carries no sales manager" }
     }
 }
 
@@ -69,6 +75,11 @@ data class CompleteBusinessRegistrationCommand(
     val profile: BusinessProfile,
     /** BIZ-CRIT-APPROVAL-001 BR-BIZ-391(R3-m2): 1인 경로 선택 근거 참조. 원문은 `business_change_evidence`에만, 이력 detail은 `evidence=PRESENT|ABSENT`. */
     val evidenceRef: EvidenceRef? = null,
+    /**
+     * ADMIN-BIZ-UI-FB-001 B4(§4.6): 영업 담당자. 없고 현재 배정도 없으면 저장된 `BUSINESS_SALES_MANAGER_REQUIRED`, 있고 현재 배정이 없으면 같은 TX에 배정, 현재 배정과 다르면
+     * `BUSINESS_SALES_MANAGER_CHANGED`(교체는 배정 명령으로 — MINOR-A).
+     */
+    val salesManager: SalesManagerRef? = null,
 ) {
     init {
         require(version >= 0) { "version must not be negative" }

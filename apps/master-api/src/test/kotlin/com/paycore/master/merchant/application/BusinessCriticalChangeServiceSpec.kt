@@ -89,7 +89,12 @@ class BusinessCriticalChangeServiceSpec(
     fun corpNumber(p: BusinessProfile) = p.copy(registration = p.registration.copy(corporateRegistrationNumber = CorporateRegistrationNumber("1101110000002")))
 
     fun created(status: BusinessRegistrationStatus = BusinessRegistrationStatus.REGISTERED, name: String = "법인 상호"): String = succeeded(
-        businesses.create(CreateBusinessCommand(request(), status, BusinessType.CORPORATION, BusinessFixtures.registrationNumber(), DisplayName(name), corp)),
+        businesses.create(
+            CreateBusinessCommand(
+                request(), status, BusinessType.CORPORATION, BusinessFixtures.registrationNumber(), DisplayName(name), corp,
+                com.paycore.master.merchant.domain.BusinessSalesManagerFixtures.DEMO_OPERATOR_REF.takeIf { status == BusinessRegistrationStatus.REGISTERED },
+            ),
+        ),
     )
 
     fun version(id: String) = count("SELECT version FROM business WHERE business_id = ?", id)

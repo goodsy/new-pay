@@ -39,7 +39,8 @@ internal object BusinessProfileInputRules {
     const val MAX_REPRESENTATIVES = 5
     const val MAX_CATEGORIES_PER_TYPE = 10
     const val MAX_ADDRESSES = 2
-    const val MAX_CONTACTS = 5
+    /** ADMIN-BIZ-UI-FB-001 B4(§4.2 — D-GOV-028 ②, BR-BIZ-403·414): 사업자 담당자 1명(MASTER `BusinessProfileRules.MAX_CONTACTS`와 같다 — 옛 기술 상한 5 대체). */
+    const val MAX_CONTACTS = 1
 
     /** 목록 전체 상한(구조 — adapter가 넘으면 구조 위반으로 거절, MASTER `BusinessProfileRequestParser.MAX_CATEGORIES`와 같다). */
     const val MAX_CATEGORIES = 2 * MAX_CATEGORIES_PER_TYPE
@@ -73,8 +74,15 @@ internal object BusinessProfileInputRules {
             is BusinessProfileRequest.Change -> if (request.operation == BusinessProfileOperation.COMPLETE_REGISTRATION) REGISTERED else DRAFT
         }
         aggregateErrors(request.content, target, ::add)
+        // ADMIN-BIZ-UI-FB-001 B4(§4.6 — BR-BIZ-407·422): '새 등록 완료부터 영업 담당자 필수'는 MASTER 전이 TX가 판정한다(저장 거절 BUSINESS_SALES_MANAGER_REQUIRED — 등록 완료는
+        // 이미 배정된 담당자가 있을 수 있다). ADMIN은 복제하지 않는다 [구현 관례]: 화면이 필수 표기·선택 없음 차단으로 먼저 안내한다.
         return sorted(errors)
     }
+
+    /** '사유 및 비고' 값 규칙(영업 담당자 배정 명령도 같은 규칙 — MASTER `BusinessChangeReason.errorOf`). */
+    fun reasonError(raw: String): String? = reason(raw)
+
+    const val SALES_MANAGER = "salesManager"
 
     /**
      * BIZ-CRIT-APPROVAL-001(BR-BIZ-232 형식 — MASTER 제안·1인 근거 파서와 같은 규칙): 빈 값 REQUIRED, `[A-Za-z0-9._:#/-]{1,128}` 밖이면 FORMAT, 카드번호 모양이면 CARD_NUMBER_PATTERN.
@@ -164,6 +172,8 @@ internal object BusinessProfileInputRules {
         if (contacts.size > MAX_CONTACTS) add("contacts", "TOO_MANY")
         val primaries = contacts.count { it.primary }
         if (primaries > 1) add("contacts", "PRIMARY_MULTIPLE")
+        // B4 §4.2(BR-BIZ-414 — MASTER 복제): 담당자 1명이면 그 사람이 기본 담당자다(상태 무관).
+        if (contacts.size == 1 && primaries == 0) add("contacts", "PRIMARY_REQUIRED")
 
         if (target == REGISTERED) {
             if (r.openingDate == null) add("registration.openingDate", "REQUIRED")

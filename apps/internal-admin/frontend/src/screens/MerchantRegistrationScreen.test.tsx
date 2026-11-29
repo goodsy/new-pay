@@ -6,7 +6,7 @@ import { kstDate, type BusinessRef, type MerchantRef } from '../lib/registration
 import { domOccurrences } from '../test/domScan'
 import { App } from '../App'
 import type { BusinessSearchInput, MerchantDetail, Me, RegistrationOutcome } from '../api/adminApi'
-import { apiError, callsContaining, fakeApi, leakedCalls, storageIsEmpty } from '../test/fakeApi'
+import { apiError, callsContaining, DEMO_SALES_MANAGER_REF, fakeApi, leakedCalls, storageIsEmpty } from '../test/fakeApi'
 import { ERROR_MESSAGES } from '../errors/messages'
 import { createScreenMemory } from '../lib/screenMemory'
 import { draftMinimalDetail, individualRegisteredDetail } from '../test/businessFixtures'
@@ -1008,8 +1008,10 @@ describe('App wiring (MERCHANT-OPS-002 §5.1 + BUSINESS-PROFILE-001 §8.1 — �
     await fillDraftBusiness(number, name)
     for (const [label, value] of [
       ['개업일', '2026-01-01'], ['업태', '도소매'], ['종목', '전자상거래'], ['사업장 우편번호', '04524'], ['사업장 기본주소', '서울특별시 중구 세종대로 110'],
-      ['대표자 1 이름', '홍길동'], ['사업체 전화', '0212345678'], ['등록 담당자 1 이름', '김담당'], ['등록 담당자 1 이메일', 'contact.demo@example.test'], ['등록 담당자 1 전화', '01012345678'],
+      ['대표자 1 이름', '홍길동'], ['사업체 전화', '0212345678'], ['사업자 담당자 이름', '김담당'], ['사업자 담당자 이메일', 'contact.demo@example.test'], ['사업자 담당자 전화', '01012345678'],
     ] as const) await typeIn(page(), label, value)
+    // ADMIN-BIZ-UI-FB-001 B4(D-GOV-029 ②): 새 등록 완료는 영업 담당자 필수 — 시험 대역 Demo 후보(불투명 참조)를 고른다.
+    await user.selectOptions(await screen.findByRole('combobox', { name: '영업 담당자' }), DEMO_SALES_MANAGER_REF)
     await user.click(screen.getByRole('button', { name: '등록 완료' }))
   }
   const detailRegion = () => screen.findByRole('region', { name: '사업자 상세' })

@@ -226,7 +226,11 @@ class DemoMerchantSeedService(
             val business = BusinessId(
                 step(DemoSeedStep.REGISTER_BUSINESS) {
                     businesses.create(
-                        CreateBusinessCommand(it, BusinessRegistrationStatus.REGISTERED, v.businessType, v.registrationNumber, v.businessName, v.businessProfile),
+                        // ADMIN-BIZ-UI-FB-001 B4 §4.11(BR-BIZ-426 — Coordinator 결정, 계약 담당자 선례): 영업 담당자 = Demo seed 표시(seed에는 고를 ADMIN 운영자가 없다).
+                        // 같은 TX에 배정 + 필수 표시. 이미 seed된 DB는 단계 기록 선확인으로 이 호출을 건너뛴다(기존 사업자 = 경과 규정).
+                        CreateBusinessCommand(
+                            it, BusinessRegistrationStatus.REGISTERED, v.businessType, v.registrationNumber, v.businessName, v.businessProfile, BusinessSalesManagerRefs.DEMO_SEED,
+                        ),
                     )
                 },
             )

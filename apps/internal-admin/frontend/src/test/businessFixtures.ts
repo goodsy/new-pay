@@ -1,4 +1,4 @@
-import type { BusinessCommandOutcome, BusinessDetail, BusinessHistoryEntry, BusinessListItem, BusinessLookupItem } from '../api/adminApi'
+import type { BusinessCommandOutcome, BusinessDetail, BusinessHistoryEntry, BusinessListItem, BusinessLookupItem, InternalManagerView } from '../api/adminApi'
 
 /**
  * 사업자 화면 시험용 Named Fixture(BUSINESS-PROFILE-001 §14 Test Fixture Policy — `src/test`에만, 명시 Demo 값·운영값 아님).
@@ -134,3 +134,19 @@ export function corporationRegisteredWithoutHistory(n = 5): BusinessDetail {
 
 /** 대기 중 요청 시각(Demo 값). */
 export const PENDING_AT = '2026-11-28T01:00:00.000Z'
+
+/**
+ * ADMIN-BIZ-UI-FB-001 B4(§4.3·§4.7): ADMIN이 투영한 내부 담당자(계정 키 없음)를 명시한 Named Fixture(명시 Demo 값 — 운영값 아님).
+ * [salesManager] 없음 = 미지정(null), [latest] = 종료 포함 최신 배정 순번(배정 명령의 기대값), [required] = 새 등록 완료 사업자(해제 불가).
+ */
+export const adminManager = (name: string, active = true, operator = true): InternalManagerView => ({ kind: 'ADMIN', name, active, operator })
+export const DEMO_SEED_MANAGER: InternalManagerView = { kind: 'DEMO_SEED', name: null, active: null, operator: null }
+export const UNKNOWN_MANAGER: InternalManagerView = { kind: 'UNKNOWN', name: null, active: null, operator: null }
+export const ASSIGNED_AT = '2026-11-29T01:00:00.000Z'
+export function withInternalManagers(
+  detail: BusinessDetail,
+  { registrant = adminManager('등록 이'), salesManager = null, latest = salesManager ? 1 : 0, required = false }:
+    { registrant?: InternalManagerView; salesManager?: InternalManagerView | null; latest?: number; required?: boolean } = {},
+): BusinessDetail {
+  return { ...detail, registrant, salesManager: salesManager && { ...salesManager, since: ASSIGNED_AT }, latestAssignmentSeq: latest, salesManagerRequired: required }
+}
