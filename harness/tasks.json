@@ -1137,8 +1137,8 @@
     {
       "id": "ADMIN-BIZ-UI-FB-001",
       "title": "사업자 조회·상세·승인 화면 Demo 검토 의견 반영(2026-11-29 사용자 13건)",
-      "status": "IN_PROGRESS",
-      "phase": "IMPLEMENT",
+      "status": "DONE",
+      "phase": "DONE",
       "owner": "Coordinator",
       "dependsOn": [
         "BIZ-CRIT-APPROVAL-001"
@@ -1159,18 +1159,12 @@
       ],
       "maxRepairAttempts": 3,
       "lastGate": {
-        "type": "SCOPED",
-        "batch": "B4",
+        "kind": "FULL",
         "verdict": "PASS",
-        "at": "2026-11-29T14:06:30Z",
-        "evidence": "build/harness-evidence/ADMIN-BIZ-UI-FB-001-2026-11-29T140124Z.json",
-        "codeFingerprint": "sha256:908f27820ea59db63ee9dfccca272093cd44e483a8bd7d61fb7e2a0575eb12bf",
-        "tests": {
-          "master-api": 1304,
-          "internal-admin": 1421,
-          "vitest": 983,
-          "failures": 0
-        }
+        "revision": "444ac7b",
+        "evidence": "build/harness-evidence/ADMIN-BIZ-UI-FB-001-2026-11-29T165302Z.json",
+        "at": "2026-11-29T17:00:04Z",
+        "note": "1차 FULL(full-1130a, b3471f3) BusinessProfileApiSpec bulkhead 시험 1건 503(단독 3회 통과·부하 시 간헐) → 실패 메시지에 응답 본문 보강(444ac7b, 기대값 불변) 후 재실행 PASS. 간헐 원인 미확인 — 재발 시 본문으로 분류"
       },
       "openItems": [
         "B1 화면만(Coordinator 결정, 가역): 조회 조건 너비 fw 단계, 필수 표기(항상 필수 * / '등록 완료 시 필수'), 업태·종목 1칸(저장 구조 유지·기존 다건은 첫 값 + 안내), 상단 등록 상태 + 계약 상태, 상단 '목록으로' 항상·스크롤 복원·저장 뒤 목록 갱신(URL 규칙 D-ADMIN-UI-004 ③ 유지), 항목 수정 시 그 항목 오류 지움, 승인 목록 kind 코드 줄 삭제, 승인 화면 EXECUTED '승인 완료'(감사 화면 '실행됨' 유지), 승인 상세 항목·전·후 표 + 중요 강조(값 마스킹 BR-BIZ-043 유지), 본인 요청·본인 대상 요청 승인 버튼 숨김",
@@ -1182,9 +1176,10 @@
         "[B2 2026-11-29] 리뷰 APPROVED(m-1 목록 경보에 businessId, m-2 재접수 시험, n-1 경보 분리, n-2 명세 표시 반영 뒤 재확인), SCOPED PASS. Coordinator 결정(가역): 해지·만료 계약 뒤 새 접수가 열려도 목록은 계약 상태, 상세 머리 배지는 계약이 없을 때만 최신 접수 상태, 손상 계약 1건이면 목록 쪽 503(fail-closed). 배포: MASTER·ADMIN 같은 배포 단위. 후속: LIVE gate에서 목록 7문장 EXPLAIN, 새 경보 BUSINESS_DIRECTORY_LOAD_INVARIANT 경보 규칙 반영",
         "[명세 2026-11-29] B3·B4 명세 rev 0.1→0.3a, 리뷰 4회(CHANGES_REQUESTED 3 → APPROVED). Coordinator 결정: Demo seed 영업 담당자 system:demo-seed 허용(seed 경로만, BR-BIZ-426 제안). 다음 B3-S1~S3 → B4-S1~",
         "[B3 2026-11-29] 구현·리뷰 APPROVED(MINOR 3·NIT 4 반영 후 재확인 APPROVED), SCOPED PASS. Coordinator 정정: 감사 detail 구분자 ';'(명세 §15). 후속: NIT-4 ADMIN DEFAULT_LIMIT=20과 MASTER 기본값 결합 시험, NIT-6 OneShot wipe 자식 표 순서, 목록 전용 한도·경보·인스턴스 공유 창은 LIVE Gate. 배포: MASTER·ADMIN 같은 단위, ADMIN V19·V20",
-        "[B4 2026-11-29] S1 Demo DB 조사: 사업자 6(REGISTERED 4·INACTIVE 1·DRAFT 1), created_by system:demo-seed 1·admin 5, 현재 담당자 1명 4·0명 2·다건 0, 미실행 대기 제안 1(담당자 1·primary) → V28 Demo 무변경 예상, BusinessProfileUpdated Outbox 소비자 0(grep). MASTER 리뷰 APPROVED(m-1~3·NIT 반영, 구현 편차 7건 수용 §16), ADMIN·UI 리뷰 APPROVED(MINOR-1 승인 화면 모양 분리, MINOR-2 목적별 세션 참조 표, MINOR-3 재조회), SCOPED PASS. 후속: 이력 actorRef 계정 키 노출, BR-BIZ-424 재활성화 경로 생기면 시험, precheck PROCESS 권한 LIVE Gate, 같은 세션 REGISTRATION 폼 2개 동시 사용 시 상호 무효"
+        "[B4 2026-11-29] S1 Demo DB 조사: 사업자 6(REGISTERED 4·INACTIVE 1·DRAFT 1), created_by system:demo-seed 1·admin 5, 현재 담당자 1명 4·0명 2·다건 0, 미실행 대기 제안 1(담당자 1·primary) → V28 Demo 무변경 예상, BusinessProfileUpdated Outbox 소비자 0(grep). MASTER 리뷰 APPROVED(m-1~3·NIT 반영, 구현 편차 7건 수용 §16), ADMIN·UI 리뷰 APPROVED(MINOR-1 승인 화면 모양 분리, MINOR-2 목적별 세션 참조 표, MINOR-3 재조회), SCOPED PASS. 후속: 이력 actorRef 계정 키 노출, BR-BIZ-424 재활성화 경로 생기면 시험, precheck PROCESS 권한 LIVE Gate, 같은 세션 REGISTRATION 폼 2개 동시 사용 시 상호 무효",
+        "간헐 실패 추적: BusinessProfileApiSpec 'independent bulkheads' FULL 부하 시 503 1회(2026-11-30) — 재발 시 본문(ADMIN_READ_BUSY/TEMPORARILY_UNAVAILABLE)으로 원인 분류"
       ],
-      "nextResumeAction": "B4 Demo 전면 정지 배포(V28~V30) → 사용자 화면 확인 → 공유 FULL → DONE",
+      "nextResumeAction": "DONE. 사용자 화면 검토(B1~B4) 피드백은 새 작업으로",
       "detail": null
     },
     {
