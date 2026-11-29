@@ -53,7 +53,8 @@ class MerchantCodeE2eScriptTest(unittest.TestCase):
 
     def test_step_list_is_fixed_and_includes_the_mc2_code_search(self):
         self.assertEqual(e2e.STEPS, (
-            "login", "register business", "register merchant with code", "resend same submissionId", "merchant list (businessId)", "merchant detail",
+            # 기대값 변경(ADMIN-BIZ-UI-FB-001 B4·D-GOV-029 ②: 새 등록은 영업 담당자 필수 — 후보 조회 단계 추가)
+            "login", "sales manager candidates", "register business", "register merchant with code", "resend same submissionId", "merchant list (businessId)", "merchant detail",
             "code search (merchantCode)", "code search with another criterion", "duplicate code new submissionId", "reserved word", "bad format uppercase",
             "seed merchant list",
             # 목록 확장(MERCHANT-CODE-001 MC-1b — §7 Demo 계정 둘): 승인자 로그인·요청·승인·변경 뒤 상세·은퇴 코드 검색·재사용 거절·두 번째 변경·계약 승인 뒤 가맹점.
@@ -222,6 +223,7 @@ class MerchantCodeE2eScriptTest(unittest.TestCase):
     def test_an_exception_after_login_is_incomplete_and_the_steps_so_far_are_written(self):
         account = e2e.Account("demo-operator", "OPERATOR", "pw", RFC_SECRET_B32)
         login_replies = [(204, b"", []), (200, b"{}", []), (200, b'{"roles":["OPERATOR"]}', []), (204, b"", [])]
+        candidates = (200, b'{"items":[{"ref":"smg_x","displayName":"Demo","self":true}],"truncated":false}', [])
         business = (200, b'{"outcome":"SUCCEEDED","reference":"biz_01M7BZW05BT001BT7PYAGRXNEA","replayed":false}', [])
 
         class Breaking(FakeOpener):
@@ -232,16 +234,16 @@ class MerchantCodeE2eScriptTest(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as tmp:
             out = os.path.join(tmp, "result.json")
-            run = e2e.Run(e2e.Session("http://127.0.0.1:8090", 5, opener=Breaking(login_replies + [business])))
+            run = e2e.Run(e2e.Session("http://127.0.0.1:8090", 5, opener=Breaking(login_replies + [candidates, business])))
             code = e2e.execute(run, account, out, "http://127.0.0.1:8090", "2026-11-14T00:00:00.000+00:00")
             with open(out, encoding="utf-8") as f:
                 import json
                 result = json.load(f)
         self.assertEqual(code, 1)
         self.assertEqual(result["verdict"], "INCOMPLETE")
-        self.assertEqual([s["step"] for s in result["steps"]], ["login", "register business"])
+        self.assertEqual([s["step"] for s in result["steps"]], ["login", "sales manager candidates", "register business"])  # 기대값 변경(D-GOV-029 ② 후보 조회 단계)
         self.assertEqual(result["businessId"], "biz_01M7BZW05BT001BT7PYAGRXNEA")
-        self.assertEqual(result["failures"][-1], "interrupted after 2 steps: ConnectionResetError")
+        self.assertEqual(result["failures"][-1], "interrupted after 3 steps: ConnectionResetError")  # 기대값 변경(단계 1개 추가)
         self.assertNotIn("pw", [s.get("body") for s in result["steps"]])
 
 

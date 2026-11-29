@@ -47,6 +47,7 @@ import uuid
 
 STEPS = (
     "login",
+    "sales manager candidates",
     "register business",
     "register merchant with code",
     "resend same submissionId",
@@ -207,9 +208,13 @@ class Session:
         return status, payload
 
 
-def business_body(submission_id, number, name):
-    """REGISTERED 개인 사업자 생성 본문(BUSINESS-PROFILE-001 §6.6 — 모든 key, 선택 값 null). Demo 값(운영값 아님)."""
+def business_body(submission_id, number, name, sales_manager_ref=None):
+    """REGISTERED 개인 사업자 생성 본문(BUSINESS-PROFILE-001 §6.6 — 모든 key, 선택 값 null). Demo 값(운영값 아님).
+
+    ADMIN-BIZ-UI-FB-001 B4·D-GOV-029 ②: 새 등록 완료는 영업 담당자 필수 — `salesManagerRef`(후보 목록의 불투명 참조).
+    """
     return {
+        "salesManagerRef": sales_manager_ref,
         "submissionId": submission_id,
         "registrationStatus": "REGISTERED",
         "registrationNumber": number,
@@ -426,7 +431,13 @@ def scenario(run, facts):
     facts["code"] = code
     # BUSINESS-PROFILE-001 BIZ-4 C-27: 옛 `/api/merchant-registrations/businesses` 제거 — 새 사업자 생성 `POST /api/businesses`(REGISTERED, D-BIZ-001 — 새 가맹점 등록 조건).
     # 본문 = 모든 key 필수·선택 값 null, countryCode "KR"(명세 §6.6·§7.1). 값은 Demo 값(운영값 아님 — D-DEMO-001).
-    _, biz = run.step("register business", "/api/businesses", "POST", business_body(sid(), brn(), "MC E2E 사업자 " + suffix))
+    # D-GOV-029 ②: 새 REGISTERED 생성은 영업 담당자 필수 — 로그인한 운영자 자신(self)을 고른다.
+    _, candidates = run.step("sales manager candidates", "/api/sales-managers?purpose=REGISTRATION")
+    items = candidates.get("items") if isinstance(candidates, dict) else None
+    mine = [i for i in items or [] if isinstance(i, dict) and i.get("self") is True]
+    run.check(len(mine) == 1, "sales manager candidates has no single self entry")
+    manager_ref = mine[0].get("ref") if mine else None
+    _, biz = run.step("register business", "/api/businesses", "POST", business_body(sid(), brn(), "MC E2E 사업자 " + suffix, manager_ref))
     run.check(isinstance(biz, dict) and biz.get("outcome") == "SUCCEEDED", "business not SUCCEEDED")
     business_id = facts["businessId"] = biz.get("reference") if isinstance(biz, dict) else None
 
