@@ -6986,6 +6986,22 @@
       "humanAnswer": "보류 — Coordinator가 문서 정리 분석안을 내면 검토 후 결정",
       "humanEvidence": "AskUserQuestion 답 (2026-11-30, 사업자 관리 지침서 대조)",
       "appliedSpec": null
+    },
+    {
+      "id": "Q-GUIDE-14",
+      "status": "PROPOSED",
+      "question": "번호 조회(사업자 목록 번호 조회·가맹점 번호 검색·가맹점 등록 ①)에도 체크섬을 적용할지 — 적용하면 이미 저장된 무효 번호 사업자(Demo 4건)는 번호로 찾거나 가맹점 등록 ①에서 고를 수 없고(상세 경로는 가능), 같은 무효 번호로 새 등록 시도는 중복 안내 대신 형식 오류",
+      "recommended": "모든 번호 조회에 적용(D-GOV-030 ⑩ 문언 그대로, Demo 4건은 상호 검색)",
+      "alternative": "등록 1단계 '등록 여부 확인'만 체크섬, 찾기 경로는 형식만",
+      "impact": "키 동일성(번호로 기존 사업자 찾기), oracle 입력 규칙 수",
+      "dependentTasks": [
+        "BIZ-GUIDE-ALIGN-001"
+      ],
+      "askedAt": null,
+      "origin": "docs/repository/BIZ-GUIDE-ALIGN-001-BUSINESS-GUIDE-ALIGNMENT.md §3.3·§10 (rev 0.2a)",
+      "humanAnswer": null,
+      "humanEvidence": null,
+      "appliedSpec": null
     }
   ]
 }

@@ -1185,13 +1185,13 @@
     {
       "id": "BIZ-GUIDE-ALIGN-001",
       "title": "사업자 관리 지침서 대조 반영 — 번호 정규화·체크섬·목록 정렬/검색·마스킹 엑셀·등록 화면 보완 (D-GOV-030)",
-      "status": "TODO",
-      "phase": "SPEC",
-      "owner": null,
+      "status": "IN_PROGRESS",
+      "phase": "IMPLEMENT",
+      "owner": "coordinator",
       "dependsOn": [
         "ADMIN-BIZ-UI-FB-001"
       ],
-      "spec": "docs/repository/BIZ-GUIDE-ALIGN-001-*.md (작성 예정)",
+      "spec": "docs/repository/BIZ-GUIDE-ALIGN-001-BUSINESS-GUIDE-ALIGNMENT.md (rev 0.2a, 리뷰 r2 APPROVED)",
       "allowedWritePaths": [
         "apps/internal-admin/**",
         "apps/master-api/**",
@@ -1208,11 +1208,11 @@
       "maxRepairAttempts": 3,
       "lastGate": null,
       "openItems": [
-        "엑셀 세부(건수 상한·열·파일 형식) 작업 시작 시 질문 ≤3",
-        "Q-GUIDE-8 문서 체계 분석안 제출 후 사용자 결정",
-        "체크섬 도입 시 Demo 시드·테스트 번호 교체 범위 조사"
+        "Q-GUIDE-14(조회 체크섬) 아침 질문",
+        "Q-GUIDE-15~17 S4 시작 시",
+        "Q-GUIDE-8 문서 체계 분석안 사용자 검토(docs/governance/GUIDE-DOC-STRUCTURE-ANALYSIS.md)"
       ],
-      "nextResumeAction": "ADMIN-BIZ-UI-FB-001 DONE 후 명세 초안 → 리뷰 → TDD 배치(정규화·체크섬 / 목록 정렬·검색 / 등록 화면 / 엑셀)",
+      "nextResumeAction": "S1-1(시험 번호 교체) → S1-2 → S1-3a → S1-4 → 리뷰 → SCOPED → 커밋 → Demo. S1-3b는 Q-GUIDE-14 답 뒤, S4는 시작 시 Q-GUIDE-15~17",
       "detail": "D-GOV-030 ⑦⑨⑩⑫⑬. 유지 항목(①~⑥·⑪)은 코드 변경 없음."
     }
   ]
