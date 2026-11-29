@@ -261,7 +261,9 @@ class BusinessProfileApiSpec(
                 val busy = post(BusinessBodies.CREATE, BusinessBodies.create(number = number()))
                 busy.response.status shouldBe 503
                 busy.body() shouldBe """{"error":"ADMIN_WRITE_BUSY"}"""
-                post(BusinessBodies.SEARCHES, """{"limit":1}""").response.status shouldBe 200
+                // 진단 보강(2026-11-30 FULL 1회 503 — 응답 본문을 실패 메시지에 남긴다, 기대값 불변)
+                val read = post(BusinessBodies.SEARCHES, """{"limit":1}""")
+                withClue(read.body()) { read.response.status shouldBe 200 }
             }
             count("SELECT COUNT(*) FROM admin_request") shouldBe before
         }
