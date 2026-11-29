@@ -139,6 +139,8 @@ class BusinessProfileApiSpec(
         "GET" to BusinessBodies.contractIntakes("biz_01JC0000000000000000000001"),
         // 기대값 변경(ADMIN-BIZ-UI-FB-001 B4 §4.5 — 목록 증가): 영업 담당자 배정 명령도 같은 서명 채널·401·403 규칙 대상.
         "POST" to BusinessBodies.ASSIGN_SALES_MANAGER,
+        // 기대값 변경(BIZ-GUIDE-ALIGN-001 S4-2 §6.2 — 목록 증가, T4-06 NIT-B10): 목록 내보내기 읽기도 같은 서명 채널·401·403 규칙 대상.
+        "POST" to BusinessBodies.EXPORTS,
     )
 
     Given("BIZ-2-1 the signed admin channel in front of the business endpoints") {
@@ -149,6 +151,8 @@ class BusinessProfileApiSpec(
             }.toSet()
             routes shouldBe setOf(
                 "POST /internal/v1/admin/businesses/searches",
+                // 기대값 변경(BIZ-GUIDE-ALIGN-001 S4-2 §6.2 — 목록 증가, 완화 아님): 목록 내보내기 읽기 1개(읽기 전용, 같은 서명 채널).
+                "POST /internal/v1/admin/businesses/exports",
                 "POST /internal/v1/admin/businesses/registration-number-lookups",
                 "GET /internal/v1/admin/businesses/{businessId}",
                 "GET /internal/v1/admin/businesses/{businessId}/history/after/{seq}",

@@ -122,8 +122,10 @@ class BusinessContractArchitectureSpec : FunSpec({
         // 기대값 변경(BIZ-GUIDE-ALIGN-001 §4.4 — 조회 측 추가, 완화 아님): 목록 '계약 상태' **검색 조건**의 SQL 판정(`JooqBusinessContractStatusCondition` — 목록 Reader만 쓰는
         // 표시용 조건, Domain 판정과 대조 시험 고정)도 이 표를 읽는다. 명령·판정 경로(잠금 뒤 JPA Port)는 여전히 jOOQ로 읽지 않는다.
         dependents { it.packageName.startsWith(generated) && it.simpleName.startsWith("BusinessContract") } shouldBe setOf("JooqLatestBusinessContracts", "JooqBusinessContractStatusCondition")
-        dependents { it.simpleName == "JooqBusinessContractStatusCondition" } shouldBe setOf("JooqBusinessDirectoryReader")
-        dependents { it.simpleName == "JooqLatestBusinessContracts" } shouldBe setOf("JooqContractIntakeReader", "JooqBusinessDirectoryReader")
+        // 기대값 변경(BIZ-GUIDE-ALIGN-001 S4-2 §6.2 — 구조 이동·조회 측 추가, 완화 아님): 목록 조건·정렬·행 SELECT를 목록·내보내기 공용 `JooqBusinessListQuery`로 옮겼다(조건 규칙 한 곳).
+        // 계약 상태 조건을 쓰는 곳은 그 공용 조각 하나, 최신 계약 복원 도우미를 쓰는 곳은 표시용 조회 Reader 셋(섹션·목록·내보내기)뿐이다 — 명령·판정 경로는 여전히 이 표를 jOOQ로 읽지 않는다.
+        dependents { it.simpleName == "JooqBusinessContractStatusCondition" } shouldBe setOf("JooqBusinessListQuery")
+        dependents { it.simpleName == "JooqLatestBusinessContracts" } shouldBe setOf("JooqContractIntakeReader", "JooqBusinessDirectoryReader", "JooqBusinessExportReader")
     }
 
     test("FLOW-3 §4B.12 ③ (MINOR-H — method calls): the registration path calls only read methods of BusinessContract, latest() of the port and insert() of the basis store") {

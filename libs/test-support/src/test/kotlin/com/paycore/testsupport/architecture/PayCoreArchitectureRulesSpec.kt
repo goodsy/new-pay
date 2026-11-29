@@ -72,6 +72,8 @@ class PayCoreArchitectureRulesSpec : FunSpec({
                 Violation("$F.domainpurity.badjpa", "JpaAnnotatedOrder"),
                 Violation("$F.domainpurity.badspring", "SpringManagedOrder"),
                 Violation("$F.domainpurity.badinstitution", "OrderFromVan"),
+                // BIZ-GUIDE-ALIGN-001 S4(adapter.export 추가 — Coordinator 결정 (a)): domain은 export adapter 타입에도 의존하지 않는다.
+                Violation("$F.domainpurity.badexport", "OrderWithSheet"),
                 // 모듈 segment 없이 <base>.domain에 둔 클래스도 검사 대상이다.
                 Violation("$F.domainpurity.badnomodule", "NoModuleDomainOrder"),
                 // 허용 목록(kotlin/java 표준·자기 domain) 밖: base root의 @Component meta-annotation, jakarta.transaction, slf4j,
@@ -106,6 +108,8 @@ class PayCoreArchitectureRulesSpec : FunSpec({
             "applicationDependsOnlyOnPorts", PayCoreArchitectureRules::applicationDependsOnlyOnPorts, "$F.appports.ok",
             listOf(
                 Violation("$F.appports.badadapter", "LeakyService"),
+                // BIZ-GUIDE-ALIGN-001 S4: application은 export adapter 구현을 직접 쓰지 않는다(Port 뒤).
+                Violation("$F.appports.badexport", "SheetWritingService"),
                 Violation("$F.appports.badjooq", "JooqService"),
                 Violation("$F.appports.badweb", "HttpAwareService"),
                 Violation("$F.appports.badspringdata", "OrderRepositoryInApplication"),
@@ -202,6 +206,15 @@ class PayCoreArchitectureRulesSpec : FunSpec({
             listOf(
                 Violation("$F.integration.badapplication", "DirectVanService"),
                 Violation("$F.integration.badweb", "VanEchoEndpoint"),
+            ),
+        ),
+        // BIZ-GUIDE-ALIGN-001 S4(리뷰 MINOR-1): export adapter 구현은 Port 뒤에만 — web controller·application이 writer 구현을 직접 쓰면 위반.
+        Case(
+            "exportAdapterIsEncapsulated", PayCoreArchitectureRules::exportAdapterIsEncapsulated,
+            "$F.exportadapter.ok",
+            listOf(
+                Violation("$F.exportadapter.badweb", "SheetDownloadEndpoint"),
+                Violation("$F.exportadapter.badapplication", "DirectSheetService"),
             ),
         ),
         Case(

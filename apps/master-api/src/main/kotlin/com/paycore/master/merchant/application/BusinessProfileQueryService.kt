@@ -3,6 +3,9 @@ package com.paycore.master.merchant.application
 import com.paycore.master.merchant.application.provided.BusinessContractSummary
 import com.paycore.master.merchant.application.provided.BusinessDetailView
 import com.paycore.master.merchant.application.provided.BusinessDirectoryPage
+import com.paycore.master.merchant.application.provided.BusinessExportFilter
+import com.paycore.master.merchant.application.provided.BusinessExportPage
+import com.paycore.master.merchant.application.provided.BusinessListContractStatus
 import com.paycore.master.merchant.application.provided.BusinessHistoryPage
 import com.paycore.master.merchant.application.provided.BusinessProfileQueryUseCase
 import com.paycore.master.merchant.application.provided.BusinessSearchFilter
@@ -10,6 +13,7 @@ import com.paycore.master.merchant.application.provided.BusinessSummary
 import com.paycore.master.merchant.application.provided.ContractIntakeSectionView
 import com.paycore.master.merchant.application.required.BusinessDetailReader
 import com.paycore.master.merchant.application.required.BusinessDirectoryReader
+import com.paycore.master.merchant.application.required.BusinessExportReader
 import com.paycore.master.merchant.application.required.BusinessHistoryReader
 import com.paycore.master.merchant.application.required.BusinessLookupReader
 import com.paycore.master.merchant.application.required.ContractIntakeReader
@@ -31,6 +35,7 @@ import org.springframework.stereotype.Service
 @Service
 class BusinessProfileQueryService(
     private val directory: BusinessDirectoryReader,
+    private val exports: BusinessExportReader,
     private val lookups: BusinessLookupReader,
     private val details: BusinessDetailReader,
     private val histories: BusinessHistoryReader,
@@ -49,32 +54,54 @@ class BusinessProfileQueryService(
      */
     override fun search(filter: BusinessSearchFilter): BusinessDirectoryPage {
         val at = clock.now().truncatedTo(ChronoUnit.MILLIS)
-        val snapshot = try {
-            directory.search(filter, at)
-        } catch (e: StoredRowInvariantViolation) {
-            // 리뷰 m-1: 어느 사업자(내부 키)·어느 묶음(contract|intake)인지 — 값·사유·번호·이름 없음.
-            log.error(
-                "stored rows violate a domain invariant alert=BUSINESS_CONTRACT_LOAD_INVARIANT scope=businessList businessId={} aggregate={}",
-                e.businessId.value, e.aggregate.label,
-            )
-            throw e
-        } catch (e: IllegalArgumentException) {
-            // 리뷰 n-1: 계약·접수 건 복원 밖(행 키 형식 등)은 묶음을 단정하지 않는다.
-            log.error("stored rows violate a domain invariant alert=BUSINESS_DIRECTORY_LOAD_INVARIANT scope=businessList aggregate=unknown")
-            throw e
-        }
+        val snapshot = loading("businessList") { directory.search(filter, at) }
         val items = snapshot.rows.map { row ->
             val id = BusinessId(row.businessId)
             row.toItem(BusinessContractSummary.of(snapshot.latestContracts[id], snapshot.latestIntakeStatuses[id], at))
         }
-        filter.contractStatus?.let { wanted ->
-            val drifted = items.count { !wanted.matches(it.contractSummary) }
-            if (drifted > 0) {
-                log.warn("business list contract filter drift alert=BUSINESS_LIST_CONTRACT_FILTER_DRIFT rows={}", drifted)
-                repeat(drifted) { metrics.businessListContractFilterDrift() }
-            }
-        }
+        detectDrift(filter.contractStatus, items.map { it.contractSummary })
         return BusinessDirectoryPage(items, snapshot.next)
+    }
+
+    /**
+     * BIZ-GUIDE-ALIGN-001 §6.2(제안 BR-BIZ-461): 판정 시각 `at`을 **조회 전에** 한 번 정하고 한 읽기 TX에서 `limit + 1`행 — 넘으면 항목 없이 `more = true`. 칸 값은 목록과 같은 Domain 계산
+     * ([BusinessContractSummary.of] — 파일 전체가 한 시각 기준), 마스킹은 여기서(MASTER — 원문이 ADMIN으로 나가지 않음, 제안 BR-BIZ-460). 불변식 위반·어긋남 처리는 목록과 같다.
+     */
+    override fun export(filter: BusinessExportFilter): BusinessExportPage {
+        val at = clock.now().truncatedTo(ChronoUnit.MILLIS)
+        val snapshot = loading("businessExport") { exports.read(filter, at) }
+        if (snapshot.more) return BusinessExportPage(emptyList(), more = true)
+        val items = snapshot.rows.map { row ->
+            val id = BusinessId(row.businessId)
+            row.toExportItem(BusinessContractSummary.of(snapshot.latestContracts[id], snapshot.latestIntakeStatuses[id], at))
+        }
+        detectDrift(filter.criteria.contractStatus, items.map { it.contractSummary })
+        return BusinessExportPage(items, more = false)
+    }
+
+    private fun <T> loading(scope: String, read: () -> T): T = try {
+        read()
+    } catch (e: StoredRowInvariantViolation) {
+        // 리뷰 m-1: 어느 사업자(내부 키)·어느 묶음(contract|intake)인지 — 값·사유·번호·이름 없음.
+        log.error(
+            "stored rows violate a domain invariant alert=BUSINESS_CONTRACT_LOAD_INVARIANT scope={} businessId={} aggregate={}",
+            scope, e.businessId.value, e.aggregate.label,
+        )
+        throw e
+    } catch (e: IllegalArgumentException) {
+        // 리뷰 n-1: 계약·접수 건 복원 밖(행 키 형식 등)은 묶음을 단정하지 않는다.
+        log.error("stored rows violate a domain invariant alert=BUSINESS_DIRECTORY_LOAD_INVARIANT scope={} aggregate=unknown", scope)
+        throw e
+    }
+
+    /** 계약 상태 조건으로 나온 행의 Domain 칸 값이 조건과 다르면 행은 그대로 두고 값 없는 WARN + 지표(label 없음). */
+    private fun detectDrift(wanted: BusinessListContractStatus?, summaries: List<BusinessContractSummary>) {
+        wanted ?: return
+        val drifted = summaries.count { !wanted.matches(it) }
+        if (drifted > 0) {
+            log.warn("business list contract filter drift alert=BUSINESS_LIST_CONTRACT_FILTER_DRIFT rows={}", drifted)
+            repeat(drifted) { metrics.businessListContractFilterDrift() }
+        }
     }
 
     override fun lookup(number: BusinessRegistrationNumber): List<BusinessSummary> = listOfNotNull(lookups.lookup(number))

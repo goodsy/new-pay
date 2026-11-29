@@ -22,6 +22,7 @@ import com.tngtech.archunit.library.dependencies.SlicesRuleDefinition.slices
  * - `application` — use case 서비스, `application.provided`(driving port), `application.required`(driven port)
  * - `adapter.web` / `adapter.persistence`(JPA Entity·Spring Data·Mapper) / `adapter.query`(jOOQ 조회)
  *   / `adapter.integration`(VAN TCP·SFTP·은행 등 외부 기관) / `adapter.batch`(Spring Batch Job 구성)
+ *   / `adapter.export`(파일 내보내기 생성 — 예: xlsx writer, BIZ-GUIDE-ALIGN-001 §6.5. Port 구현만, domain/application은 의존하지 않는다)
  * 모듈 패키지 안의 모든 클래스는 위 계층 중 하나에 속한다([classesResideInKnownLayers]). `<basePackage>` 바로 아래에는
  * `@SpringBootApplication` 클래스와 그 Kotlin file facade(`<Name>Kt`)만 둔다([baseRootHoldsOnlyApplicationEntryPoint]).
  * domain/application은 `<basePackage>` 바로 아래 클래스와 app 공통 구성 패키지에 의존하지 않는다
@@ -77,6 +78,7 @@ class PayCoreArchitectureRules(
     private val queryAdapter = "$basePackage.*.adapter.query.."
     private val integrationAdapter = "$basePackage.*.adapter.integration.."
     private val batchAdapter = "$basePackage.*.adapter.batch.."
+    private val exportAdapter = "$basePackage.*.adapter.export.."
 
     /** Modulith `ApplicationModules.of(app, ignored)` 등에 넘길 생성 코드 판별식. 생성 패키지가 없으면 항상 false. */
     fun generatedCode(): DescribedPredicate<JavaClass> =
@@ -88,7 +90,7 @@ class PayCoreArchitectureRules(
 
     /**
      * 모듈 패키지(`<base>.<module>..`) 안의 모든 클래스는 domain / application(provided·required 포함) /
-     * adapter.{web,persistence,query,integration,batch} 중 하나에 있다. 계층 밖 패키지(`model`, `service`, `adapter.misc` 등)에
+     * adapter.{web,persistence,query,integration,batch,export} 중 하나에 있다. 계층 밖 패키지(`model`, `service`, `adapter.misc` 등)에
      * 두어 다른 규칙을 우회하는 것을 막는다. 예외: `<base>` 바로 아래 클래스([baseRootHoldsOnlyApplicationEntryPoint]가 따로 제한),
      * 생성 jOOQ 코드, [crossCuttingPackages].
      */
@@ -103,8 +105,9 @@ class PayCoreArchitectureRules(
                 queryAdapter,
                 integrationAdapter,
                 batchAdapter,
+                exportAdapter,
             )
-            .`as`("classes in $basePackage.<module> reside in domain, application or adapter.{web,persistence,query,integration,batch}")
+            .`as`("classes in $basePackage.<module> reside in domain, application or adapter.{web,persistence,query,integration,batch,export}")
 
     /**
      * `<base>` 바로 아래에는 `@SpringBootApplication` 클래스와 그 Kotlin file facade(`<Name>Kt`, `main` 함수 파일)만 둔다.
@@ -270,6 +273,15 @@ class PayCoreArchitectureRules(
             .`as`("$queryAdapter does not issue jOOQ DML (insert/update/delete/merge/truncate/batch/execute or record store)")
 
     /**
+     * 파일 내보내기 adapter(`<module>.adapter.export` — BIZ-GUIDE-ALIGN-001 S4, Coordinator 결정 (a))의 타입은 그 밖에서 쓰지 않는다. web·batch·application 등 다른 계층은
+     * `application.required` Port(예: `BusinessListWorkbookWriter`)로만 접근한다(구현 클래스를 직접 주입하지 않는다). 계층 단위 규칙 — 모듈 간은 Modulith verify.
+     */
+    fun exportAdapterIsEncapsulated(): ArchRule =
+        noClasses().that().resideOutsideOfPackage(exportAdapter)
+            .should().dependOnClassesThat().resideInAPackage(exportAdapter)
+            .`as`("types in $exportAdapter are not used outside it (access through application.required ports)")
+
+    /**
      * 외부 기관 adapter(`<module>.adapter.integration`)의 타입은 그 밖에서 쓰지 않는다. 다른 계층은 `application.required` Port로만
      * 기관 기능에 접근하고, 기관 DTO는 adapter 안에서 Domain/Port 타입으로 변환한다. (계층 단위 규칙: 다른 모듈의 integration
      * adapter 사용은 Modulith verify가 막는다.)
@@ -343,6 +355,7 @@ class PayCoreArchitectureRules(
         "jooqOnlyInQueryAdapter" to jooqOnlyInQueryAdapter(),
         "queryAdapterDoesNotWriteWithJooq" to queryAdapterDoesNotWriteWithJooq(),
         "integrationAdapterIsEncapsulated" to integrationAdapterIsEncapsulated(),
+        "exportAdapterIsEncapsulated" to exportAdapterIsEncapsulated(),
         "webAdapterUsesOnlyApplication" to webAdapterUsesOnlyApplication(),
         "batchAdapterUsesOnlyApplication" to batchAdapterUsesOnlyApplication(),
         "namedInterfacesOnlyOnProvidedPackages" to namedInterfacesOnlyOnProvidedPackages(),

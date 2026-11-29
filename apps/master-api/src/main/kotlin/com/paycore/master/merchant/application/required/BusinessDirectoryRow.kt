@@ -2,8 +2,11 @@ package com.paycore.master.merchant.application.required
 
 import com.paycore.master.merchant.application.provided.BusinessContractSummary
 import com.paycore.master.merchant.application.provided.BusinessDirectoryItem
+import com.paycore.master.merchant.application.provided.BusinessExportItem
 import com.paycore.master.merchant.application.provided.registrationNumberLogText
 import com.paycore.master.merchant.application.provided.representativeNameLogText
+import com.paycore.master.merchant.domain.BusinessPiiMask
+import com.paycore.master.merchant.domain.BusinessRegistrationNumber
 import java.time.Instant
 
 /**
@@ -26,6 +29,16 @@ data class BusinessDirectoryRow(
     fun toItem(contractSummary: BusinessContractSummary) = BusinessDirectoryItem(
         businessId, businessName, registrationNumber, businessType, registrationStatus, verificationStatus, representativeName, representativeCount, merchantCount,
         contractSummary, createdAt, updatedAt,
+    )
+
+    /**
+     * 내보내기 항목(BIZ-GUIDE-ALIGN-001 §6.2 — 마스킹 위치 = MASTER, 제안 BR-BIZ-460): 번호 앞 5자리([BusinessRegistrationNumber.exportMasked] — 형식만, 저장된 무효 번호도 같은 마스크),
+     * 대표자 [BusinessPiiMask.name]. 원문 번호·대표자 원문·내부 키·확인 상태·대표자 수는 싣지 않는다.
+     */
+    fun toExportItem(contractSummary: BusinessContractSummary) = BusinessExportItem(
+        businessName = businessName, registrationNumberMasked = BusinessRegistrationNumber(registrationNumber).exportMasked(),
+        representativeNameMasked = representativeName?.let(BusinessPiiMask::name), businessType = businessType, registrationStatus = registrationStatus,
+        contractSummary = contractSummary, merchantCount = merchantCount, createdAt = createdAt, updatedAt = updatedAt,
     )
 
     /** 로그 마스킹 유지(D-BIZ-007 번호, BR-BIZ-043 대표자 이름 — [representativeNameLogText]). */

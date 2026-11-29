@@ -259,6 +259,8 @@ class ArchitectureSpec : FunSpec({
             "jooqOnlyInQueryAdapter" to false,
             "queryAdapterDoesNotWriteWithJooq" to false,
             "integrationAdapterIsEncapsulated" to false,
+            // BIZ-GUIDE-ALIGN-001 S4: MASTER에는 export adapter가 없다 — 규칙 대상(그 밖 클래스)은 비어 있지 않으므로 false.
+            "exportAdapterIsEncapsulated" to false,
             "webAdapterUsesOnlyApplication" to false,
             // MASTER-SNAPSHOT-001: Relay·lease 갱신 주기 실행(adapter.batch, application.provided만 호출).
             "batchAdapterUsesOnlyApplication" to false,

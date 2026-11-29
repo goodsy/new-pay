@@ -2,6 +2,7 @@ package com.paycore.master.merchant.adapter.web.admin
 
 import com.paycore.master.merchant.application.provided.BusinessDetailView
 import com.paycore.master.merchant.application.provided.BusinessDirectoryPage
+import com.paycore.master.merchant.application.provided.BusinessExportPage
 import com.paycore.master.merchant.application.provided.BusinessHistoryPage
 import com.paycore.master.merchant.application.provided.BusinessSummary
 import com.paycore.master.merchant.application.provided.ContractIntakeSectionView
@@ -25,6 +26,22 @@ object BusinessProfileJson {
         },
         // BIZ-GUIDE-ALIGN-001 §4.2(골든 v4): 값 커서 — 요청과 같은 정렬·방향의 다음 자리(ADMIN은 불투명하게 넘긴다).
         "next" to page.next?.let(BusinessListCursorCodec::encode),
+    )
+
+    /**
+     * 목록 내보내기(BIZ-GUIDE-ALIGN-001 §6.2 — 내보내기 전용 9키 + `more`; **Q-GUIDE-18 답 전 잠정 모양** — 골든 `business-export-response-shape-v1`은 답 뒤 고정, rev 0.3b MINOR-R1).
+     * 번호·대표자는 MASTER에서 가린 값만, 내부 키·원문 없음. `more = true`면 `items`는 빈 배열.
+     */
+    fun export(page: BusinessExportPage): Map<String, Any?> = linkedMapOf(
+        "items" to page.items.map {
+            linkedMapOf(
+                "businessName" to it.businessName, "registrationNumberMasked" to it.registrationNumberMasked, "representativeNameMasked" to it.representativeNameMasked,
+                "businessType" to it.businessType, "registrationStatus" to it.registrationStatus,
+                "contractSummary" to linkedMapOf("kind" to it.contractSummary.kind.name, "status" to it.contractSummary.status),
+                "merchantCount" to it.merchantCount, "createdAt" to AdminChannelResponses.time(it.createdAt), "updatedAt" to AdminChannelResponses.time(it.updatedAt),
+            )
+        },
+        "more" to page.more,
     )
 
     /**

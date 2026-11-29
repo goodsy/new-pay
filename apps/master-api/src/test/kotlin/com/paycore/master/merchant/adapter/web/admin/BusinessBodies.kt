@@ -15,6 +15,8 @@ object BusinessBodies {
     const val COMPLETE = "/internal/v1/admin/businesses/commands/complete-registration"
     const val ASSIGN_SALES_MANAGER = "/internal/v1/admin/businesses/commands/assign-sales-manager"
     const val SEARCHES = "/internal/v1/admin/businesses/searches"
+    /** BIZ-GUIDE-ALIGN-001 §6.2: 목록 내보내기 읽기. */
+    const val EXPORTS = "/internal/v1/admin/businesses/exports"
     const val LOOKUPS = "/internal/v1/admin/businesses/registration-number-lookups"
 
     fun detail(businessId: String) = "/internal/v1/admin/businesses/$businessId"

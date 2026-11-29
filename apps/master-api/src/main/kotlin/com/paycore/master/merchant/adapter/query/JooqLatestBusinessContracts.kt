@@ -26,11 +26,12 @@ import java.time.Instant
  * 사업자별 **최신 사업자 계약**(계약 순번 최대) 읽기 — 표시 계산용 Domain 복원(jOOQ CQRS 조회, Aggregate 저장 Port `BusinessContractRepository`와 별개).
  * [JooqContractIntakeReader](사업자 1곳 — '계약 진행' 섹션·번호 조회 안내)와 [JooqBusinessDirectoryReader](목록 한 쪽 — ADMIN-BIZ-UI-FB-001 B2)가 같이 쓴다.
  * 사업자 수와 관계없이 **고정 5문장**(머리 1 + 버전·범위·닫기·사건 각 1 — `(business_id, contract_seq) IN (…)` 일괄)이고, 찾은 계약이 없으면 머리 1문장만이다.
+ * [budget] = 문장마다 jOOQ `queryTimeout`(기본 [JooqStatementBudget.NONE] = 0 — 기존 호출자, 내보내기 Reader만 전체 예산을 건다 — BIZ-GUIDE-ALIGN-001 §6.2).
  * 자기 TX를 열지 않는다 — 호출 Reader의 읽기 전용 REPEATABLE READ TX 안에서 같은 스냅샷으로 읽는다. 상태는 계산하지 않는다(호출 측 Domain `statusAt`).
  * '사유 및 비고'(`reason`)는 읽지 않는다(섹션·목록에 싣지 않음 — 이력 탭 소관). 사건 복원 불변식(사유 필수)은 자리 표시 사유로 채운다(표시하지 않음).
  * 저장 행이 Domain 불변식을 어기면 [IllegalArgumentException]이 그대로 올라간다(숨기지 않는다 — 호출자가 경보 뒤 503).
  */
-internal class JooqLatestBusinessContracts(private val dsl: DSLContext) {
+internal class JooqLatestBusinessContracts(private val dsl: DSLContext, private val budget: JooqStatementBudget = JooqStatementBudget.NONE) {
 
     fun of(businessIds: Collection<BusinessId>): Map<BusinessId, BusinessContract> {
         if (businessIds.isEmpty()) return emptyMap()
@@ -41,27 +42,27 @@ internal class JooqLatestBusinessContracts(private val dsl: DSLContext) {
             .from(c)
             .where(c.BUSINESS_ID.`in`(ids))
             .andNotExists(DSL.selectOne().from(newer).where(newer.BUSINESS_ID.eq(c.BUSINESS_ID).and(newer.CONTRACT_SEQ.gt(c.CONTRACT_SEQ))))
-            .fetch()
+            .queryTimeout(budget.nextTimeoutSeconds()).fetch()
         if (heads.isEmpty()) return emptyMap()
         val keys: List<Row2<String, Int>> = heads.map { DSL.row(it.value1(), it.value2()) } // 바인드 값
 
         // 행 → Domain 변환은 사업자별로 한다(아래 루프) — 저장 값 불변식 위반이 어느 사업자의 것인지 경보에 남기려고(리뷰 m-1). SQL 결과는 사업자 키로 묶기만 한다.
         val s = BUSINESS_CONTRACT_VERSION_SERVICE
-        val scopes = dsl.select(s.BUSINESS_ID, s.VERSION_NO, s.SERVICE_KIND).from(s).where(DSL.row(s.BUSINESS_ID, s.CONTRACT_SEQ).`in`(keys)).fetch()
+        val scopes = dsl.select(s.BUSINESS_ID, s.VERSION_NO, s.SERVICE_KIND).from(s).where(DSL.row(s.BUSINESS_ID, s.CONTRACT_SEQ).`in`(keys)).queryTimeout(budget.nextTimeoutSeconds()).fetch()
             .groupBy { it.value1() }
         val v = BUSINESS_CONTRACT_VERSION
         val versions = dsl.select(
             v.BUSINESS_ID, v.VERSION_NO, v.ORIGIN_INTAKE_SEQ, v.MIGRATED, MasterSqlText.instant(v.STARTS_AT), v.START_DATE, v.END_DATE, v.DOCUMENT_REF,
             MasterSqlText.instant(v.CREATED_AT), v.CREATED_BY,
-        ).from(v).where(DSL.row(v.BUSINESS_ID, v.CONTRACT_SEQ).`in`(keys)).orderBy(v.BUSINESS_ID, v.VERSION_NO).fetch()
+        ).from(v).where(DSL.row(v.BUSINESS_ID, v.CONTRACT_SEQ).`in`(keys)).orderBy(v.BUSINESS_ID, v.VERSION_NO).queryTimeout(budget.nextTimeoutSeconds()).fetch()
             .groupBy { it.value1() }
         val x = BUSINESS_CONTRACT_VERSION_CLOSE
         val closes = dsl.select(x.BUSINESS_ID, x.VERSION_NO, MasterSqlText.instant(x.CLOSED_AT), x.CLOSED_BY_VERSION_NO, MasterSqlText.instant(x.CREATED_AT), x.CREATED_BY)
-            .from(x).where(DSL.row(x.BUSINESS_ID, x.CONTRACT_SEQ).`in`(keys)).orderBy(x.BUSINESS_ID, x.VERSION_NO).fetch()
+            .from(x).where(DSL.row(x.BUSINESS_ID, x.CONTRACT_SEQ).`in`(keys)).orderBy(x.BUSINESS_ID, x.VERSION_NO).queryTimeout(budget.nextTimeoutSeconds()).fetch()
             .groupBy { it.value1() }
         val e = BUSINESS_CONTRACT_EVENT
         val events = dsl.select(e.BUSINESS_ID, e.EVENT_SEQ, e.KIND, e.EVIDENCE_REF, e.ACTOR_REF, MasterSqlText.instant(e.OCCURRED_AT))
-            .from(e).where(DSL.row(e.BUSINESS_ID, e.CONTRACT_SEQ).`in`(keys)).orderBy(e.BUSINESS_ID, e.EVENT_SEQ).fetch()
+            .from(e).where(DSL.row(e.BUSINESS_ID, e.CONTRACT_SEQ).`in`(keys)).orderBy(e.BUSINESS_ID, e.EVENT_SEQ).queryTimeout(budget.nextTimeoutSeconds()).fetch()
             .groupBy { it.value1() }
         return heads.associate { h ->
             val businessId = BusinessId(h.value1())

@@ -166,6 +166,11 @@ class ArchitectureSpec : FunSpec({
         rules.integrationAdapterIsEncapsulated().allowEmptyShould(false).check(classes)
     }
 
+    // BIZ-GUIDE-ALIGN-001 S4(리뷰 MINOR-1): export adapter(파일 생성) 구현은 application.required Port 뒤에서만 쓴다.
+    test("export adapter types are not used outside adapter.export") {
+        rules.exportAdapterIsEncapsulated().allowEmptyShould(false).check(classes)
+    }
+
     test("web adapter does not use persistence/query/integration adapters or application.required") {
         // 대상 있음(MASTER-SNAPSHOT-001): entitlement.adapter.web(application.provided만 호출).
         rules.webAdapterUsesOnlyApplication().allowEmptyShould(false).check(classes)

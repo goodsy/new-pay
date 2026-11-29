@@ -22,6 +22,12 @@ interface BusinessProfileQueryUseCase {
     /** 목록·검색(§6.2 — BIZ-GUIDE-ALIGN-001 S2: 정렬 3기준 × 방향, 값 커서 keyset, 기본 최초 저장일 최신순). 가맹점 0개 사업자도 나온다. */
     fun search(filter: BusinessSearchFilter): BusinessDirectoryPage
 
+    /**
+     * 목록 내보내기 읽기(BIZ-GUIDE-ALIGN-001 §6.2 — 제안 BR-BIZ-461): 목록과 같은 조건·정렬로 **한 읽기 TX·한 판정 시각**에서 `limit + 1`행을 읽는다. 넘으면 `more = true`·항목 없음.
+     * 항목은 MASTER에서 가린 내보내기 전용 모양([BusinessExportItem]). 감사·권한·한도는 ADMIN.
+     */
+    fun export(filter: BusinessExportFilter): BusinessExportPage
+
     /** 번호 정확 일치(§6.3 — 합친 MERCHANT-BIZ-LOOKUP-001, UNIQUE라 0/1). 찾음·못 찾음 같은 모양(목록 길이만 다르다). */
     fun lookup(number: BusinessRegistrationNumber): List<BusinessSummary>
 
@@ -79,6 +85,12 @@ data class BusinessSearchFilter(
         require(after == null || (after.sort == sort && after.direction == direction)) { "the cursor belongs to another sort" }
         require(salesManager == null || SalesManagerReferenceFormat.ADMIN_ACCOUNT.matches(salesManager.value)) { "salesManager must be an ADMIN account reference" }
     }
+
+    /** 조건·정렬 부분(BIZ-GUIDE-ALIGN-001 §6.2 — 내보내기와 같은 SQL 조건·정렬을 만든다). */
+    val criteria: BusinessListCriteria
+        get() = BusinessListCriteria(
+            displayNamePrefix, businessType, registrationStatus, createdFrom, createdTo, sort, direction, updatedFrom, updatedTo, contractStatus, salesManager,
+        )
 
     /** 포함 하한 = createdFrom의 KST 00:00. */
     val createdAtFrom: Instant? get() = createdFrom?.let(::startOf)

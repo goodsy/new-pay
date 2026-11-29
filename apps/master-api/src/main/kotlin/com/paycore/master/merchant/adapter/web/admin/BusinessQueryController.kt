@@ -34,6 +34,18 @@ class BusinessQueryController(private val query: BusinessProfileQueryUseCase, pr
         AdminChannelResponses.json(request, OK, BusinessProfileJson.directory(page))
     }
 
+    /**
+     * BIZ-GUIDE-ALIGN-001 §6.2(안 (b)): 목록 내보내기 읽기 — 목록과 같은 조건·정렬 + `limit`(1..1,000), 한 읽기 TX·한 판정 시각, 넘으면 `{"items":[],"more":true}`. 같은 서명 채널·16 KiB 본문 상한·
+     * 조회 permit 아래(`AdminChannelSecurityConfiguration` — `/internal/v1/admin/` 아래 전체). 감사는 ADMIN. 로그는 연산·결과·행 수·초과 여부만.
+     */
+    @PostMapping("/exports")
+    fun export(request: HttpServletRequest): ResponseEntity<ByteArray> = guarded(request, "businessExport") {
+        val filter = BusinessExportRequestParser.parse(request.inputStream.readAllBytes()) ?: return@guarded malformed(request)
+        val page = query.export(filter)
+        log.info("operation=BusinessExport correlationId={} result=OK items={} more={}", AdminChannelResponses.requestId(request), page.items.size, page.more)
+        AdminChannelResponses.json(request, OK, BusinessProfileJson.export(page))
+    }
+
     @PostMapping("/registration-number-lookups")
     fun lookup(request: HttpServletRequest): ResponseEntity<ByteArray> = guarded(request, "businessLookup") {
         val number = BusinessLookupRequestParser.parse(request.inputStream.readAllBytes()) ?: return@guarded malformed(request)

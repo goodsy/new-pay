@@ -125,9 +125,13 @@ class JooqStatementRecorder : org.jooq.ExecuteListener {
     /** MERCHANT-NAME-SEARCH-001 MNS-1: [recording] 동안 실행된 문장의 바인드 값 인라인 렌더(EXPLAIN 증거용 — 시험 데이터만 담긴다). */
     val inlinedStatements: MutableList<String> = java.util.concurrent.CopyOnWriteArrayList()
 
+    /** BIZ-GUIDE-ALIGN-001 §6.2(리뷰 MINOR-2): [recording] 동안 실행된 문장의 JDBC `queryTimeout`(초 — 0 = 상한 없음). [statements]와 같은 순서. */
+    val queryTimeouts: MutableList<Int> = java.util.concurrent.CopyOnWriteArrayList()
+
     override fun executeStart(ctx: org.jooq.ExecuteContext) {
         if (!recording) return
         ctx.sql()?.let { statements += it }
+        queryTimeouts += ctx.statement()?.queryTimeout ?: -1
         ctx.query()?.let { inlinedStatements += org.jooq.impl.DSL.using(ctx.configuration()).renderInlined(it) }
         observations += Observation(
             org.springframework.transaction.support.TransactionSynchronizationManager.isActualTransactionActive(),

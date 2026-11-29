@@ -21,6 +21,8 @@ dependencies {
     // 관리자 세션(D-ADMIN-004 JDBC 세션 — Redis 도입 없음). 표 admin_session·admin_session_attributes(V3), 질의·문자열 값 변환은 security.session(S4).
     implementation(libs.spring.boot.starter.session.jdbc)
     implementation(libs.spring.modulith.api)
+    // 사업자 목록 마스킹 xlsx 쓰기(BIZ-GUIDE-ALIGN-001 §6.6 — catalog 정확 고정 5.5.1, Boot BOM 밖). 읽기 API·SXSSF 금지(PoiUsageSourceSpec), adapter.export에만.
+    implementation(libs.apache.poi.ooxml)
     implementation(libs.kotlin.reflect)
     runtimeOnly(libs.mysql.connector.j)
 

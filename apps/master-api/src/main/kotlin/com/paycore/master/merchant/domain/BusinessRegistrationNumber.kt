@@ -26,11 +26,19 @@ value class BusinessRegistrationNumber(val value: String) {
     /** 변경 이력·로그·[toString]용 가린 값(앞 3자리 + `*`). 관리자 화면·조회 응답은 원문을 쓴다(D-BIZ-007·D-PII-001 ① — 이 값이 아니다). */
     fun masked(): String = value.take(VISIBLE) + "*".repeat(LENGTH - VISIBLE)
 
+    /**
+     * 사업자 목록 **내보내기 전용** 표시(BIZ-GUIDE-ALIGN-001 §6.2 — D-GOV-031 ③, 제안 BR-BIZ-460): 앞 5자리 `123-45-*****`. 형식(10자리)만 보므로 저장된 검증번호 불일치 번호도
+     * 같은 마스크다(BR-BIZ-455). 감사·이력·로그·[toString]은 계속 [masked](앞 3자리 — BR-BIZ-032)를 쓴다 — 이 값은 내보내기 항목 모양에서만 쓴다.
+     */
+    fun exportMasked(): String = value.substring(0, EXPORT_HEAD) + "-" + value.substring(EXPORT_HEAD, EXPORT_VISIBLE) + "-" + "*".repeat(LENGTH - EXPORT_VISIBLE)
+
     override fun toString(): String = "BusinessRegistrationNumber(${masked()})"
 
     companion object {
         private const val LENGTH = 10
         private const val VISIBLE = 3
+        private const val EXPORT_HEAD = 3
+        private const val EXPORT_VISIBLE = 5
         private const val DECIMAL = 10
         private const val LAST_WEIGHT = 5
         private val WEIGHTS = intArrayOf(1, 3, 7, 1, 3, 7, 1, 3, LAST_WEIGHT)

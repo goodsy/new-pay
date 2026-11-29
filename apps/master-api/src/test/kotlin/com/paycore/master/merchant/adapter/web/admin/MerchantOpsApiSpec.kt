@@ -133,6 +133,8 @@ class MerchantOpsApiSpec(
                 // complete-registration) = 28(401 검사 대상). 경로 목록 갱신이지 완화가 아니다.
                 "POST" to "/internal/v1/admin/businesses/searches",
                 "POST" to "/internal/v1/admin/businesses/registration-number-lookups",
+                // 기대값 변경(BIZ-GUIDE-ALIGN-001 S4-2 §6.2 — 새 조회 handler 1개): 사업자 목록 내보내기 읽기 `exports`(읽기 전용 POST, searches와 같은 형태) — 아래 401 검사 대상. 경로 목록 갱신이지 완화가 아니다.
+                "POST" to "/internal/v1/admin/businesses/exports",
                 "GET" to "/internal/v1/admin/businesses/x",
                 "GET" to "/internal/v1/admin/businesses/x/history/after/x",
                 "POST" to "/internal/v1/admin/businesses/commands/create",
@@ -169,7 +171,8 @@ class MerchantOpsApiSpec(
             // 기대값 변경(MERCHANT-FLOW-001 FLOW-2d §4B.7): 34 → 35(접수 항목 수정 handler 1개 — 위 집합과 같은 근거).
             // 기대값 변경(BIZ-CRIT-APPROVAL-001 S2 §5.1): 35 → 41(위 집합과 같은 근거 — 중복 매핑 검사 의도 유지).
             // 기대값 변경(ADMIN-BIZ-UI-FB-001 B4 §4.5): 41 → 42(영업 담당자 배정 handler 1개 — 위 집합과 같은 근거).
-            mapped.size shouldBe 42
+            // 기대값 변경(BIZ-GUIDE-ALIGN-001 S4-2): + `businesses/exports` = 43.
+            mapped.size shouldBe 43
             (mapped + listOf("GET" to "/internal/v1/admin/merchants/mer_00000000000000000000000000", "DELETE" to "/internal/v1/admin/anything")).forEach { (method, path) ->
                 val r = mvc.perform(MockMvcRequestBuilders.request(org.springframework.http.HttpMethod.valueOf(method), path)).andReturn()
                 withClue("$method $path") {

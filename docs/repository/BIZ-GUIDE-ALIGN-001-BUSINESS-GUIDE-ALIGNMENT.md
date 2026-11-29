@@ -1,10 +1,11 @@
-# BIZ-GUIDE-ALIGN-001 사업자 관리 지침서 대조 반영 — 번호 정규화·체크섬 / 목록 정렬·검색 / 등록 화면 보완 / 마스킹 엑셀 명세 (rev 0.3a — S1-3b 닫음·S4 설계 리뷰 CHANGES_REQUESTED 반영)
+# BIZ-GUIDE-ALIGN-001 사업자 관리 지침서 대조 반영 — 번호 정규화·체크섬 / 목록 정렬·검색 / 등록 화면 보완 / 마스킹 엑셀 명세 (rev 0.3b — S1-3b 닫음·S4 설계 재리뷰 지적 반영)
 
 - rev 0.1(2026-11-30): 첫 초안.
 - **rev 0.2(2026-11-30)**: 독립 리뷰 r1(CHANGES_REQUESTED — MAJOR 4·MINOR 14) 반영 + Coordinator 결정(MINOR-6 S2·S3 한 배포 단위·골든 v4 하나, MINOR-11 지금은 Q-GUIDE-14만, MINOR-4 '더 보기' 400 → 첫 쪽 다시 읽기 + 안내). 대응표 §14. 문서만 — 소스·시험·migration·대장·DECISIONS·questions·tasks 변경 없음, 커밋 없음. 자기 완료 판정 아님.
 - **rev 0.2a(2026-11-30)**: 재리뷰 r2 **APPROVED**(문구 MINOR 7건) 반영 — 대응표 §15. 재리뷰 불요(Coordinator). 문서만.
 - **rev 0.3(2026-11-30)**: 사용자 결정 **D-GOV-031**(Q-GUIDE-14 대안·Q-GUIDE-15·16 대안 ⓐ·17 — ④는 커밋 `3cb7237`에서 '내려받기 사유 필수'로 바뀜) 반영. §3.3 해결(찾기 경로 형식만 — S1-3b는 체크섬 추가가 아니라 '형식만'을 최종 규칙으로 닫는 일), §6 S4 마스킹 엑셀을 '보류'에서 구현 설계로(API·MASTER export 읽기·xlsx·감사·한도·화면·시험 T4·대장 BR-BIZ-456~·8대 원칙·단계 S4-1~5). 기준 `f659b59`(+`3cb7237` DECISIONS·questions). 대응 기록 §17. **S4 설계는 Reviewer 확인 전**.
 - **rev 0.3a(2026-11-30)**: S4 설계 리뷰(CHANGES_REQUESTED — MAJOR-B1·B2, MINOR-B3·B4·B6, NIT-B7~B11) 반영 — 감사 `reason` 3값(Y·N·INVALID), Q-GUIDE-18 사용자 대기(S4-3 감사 키 부분·S4 배포 WAITING_DECISION), 최악 직렬화 크기 시험, 내보내기 전용 항목 모양 + MASTER 마스킹, 해석 실패 본문, 상한 응답 반환 등. 문서만(코드 없음). 기록 §17.
+- **rev 0.3b(2026-11-30)**: S4 설계 재리뷰(APPROVED — MINOR-R1, NIT-R2~R4) 반영 — Q-GUIDE-18 ⓑ·ⓒ의 행별 키(`businessId` 추가 또는 MASTER `keysDigest`)와 골든 v1·ADMIN 정확 키 검사 고정 보류, 대표자 마스크 정규식 경계(첫 code point `*`), 429 `window`, BIZ.md 6행 굵게 표기. S4-1 POI 의존성 확인 결과 §6.6. 기록 §17.
 - 기준 revision: rev 0.1 `b3471f3`, **rev 0.2 `444ac7b`**(그 사이 변경 = 문서 `docs/governance/GUIDE-DOC-STRUCTURE-ANALYSIS.md`·`harness/tasks.json`·시험 단언 메시지 1곳(`BusinessProfileApiSpec.kt`) — 아래 file:line 영향 없음, rev 0.2 인용 행은 444ac7b에서 다시 확인). 각 배치 S-1에서 다시 확인한다. §2는 코드·문서 읽기로 확인한 사실이며 실행 검증이 아니다.
 - 근거 결정: **D-GOV-030**(Q-GUIDE-1~7·9~13 — 이 명세 범위 ⑦⑨⑩⑫⑬, 유지 항목 ①~⑥·⑪은 코드 변경 없음, ⑧ 보류 = Q-GUIDE-8), D-MD-008, D-BIZ-003·005·007, D-BIZLOOKUP-001, D-MOPS-003·006 ④, D-PII-001, D-GOV-008 ②, D-GOV-024 ②, D-GOV-028·029, D-ADMIN-003(마스킹 해제 대량 다운로드 2인), D-TXOPS-004. 관련 명세: BUSINESS-PROFILE-001 §4.2·§6.2·§6.3·§6.7·X-14·C-6·C-16, BRN-UNMASK-001, MERCHANT-OPS-001 §5, MERCHANT-FLOW-001 §4A·FLOW-2d, ADMIN-BIZ-UI-FB-001 B2~B4(rev 0.3a), PII-MASKING-POLICY §3·§8.
 - 사용자 지침서('PayCore IMS 사업자 관리 도메인 및 신규 등록 기능 개선 지침서')는 **참고 자료**다. 채택 범위는 D-GOV-030 답이 정한다(지침 §5.4 열 목록·§5.5 섹션 구성·§5.12 진위 확인 등 답에 없는 항목은 범위 밖 — §11).
@@ -371,9 +372,9 @@ S3의 MASTER(요약 `merchantCount`)·ADMIN(모양)·화면은 **S2와 같은 �
 - **마스킹 위치 = MASTER** [구현 관례 — Reviewer 확인]: 번호 5자리 마스크는 MASTER Domain `BusinessRegistrationNumber.exportMasked()`(새 함수 — 10자리 형식만, 저장된 무효 번호도 같은 마스크, BR-BIZ-455), 대표자는 MASTER `BusinessPiiMask.name`(원본 — ADMIN `maskName`은 그 복제). **BR-BIZ-412 선례(MASTER는 원문, ADMIN이 역할별 마스킹)와 다르게 하는 이유**: BR-BIZ-412는 같은 응답을 역할에 따라 원문(OPERATOR·APPROVER)·마스킹으로 나눠 보여야 하는 목록 화면용이다. 내보내기는 **원문이 필요한 역할이 없는 채널**(E-3 — 모든 역할 마스킹)이라 원문을 ADMIN으로 보낼 이유가 없고, MASTER에서 가리면 ADMIN 메모리·응답 버퍼·장애 덤프에 원문이 생기지 않는다(최소 노출). 상호는 원문 채널이므로 그대로.
 - 판정 시각: 목록과 같이 Query Service가 **조회 전에** `at`을 정해 Reader·칸 계산에 넘긴다(§4.4 — 파일 전체가 한 시각 기준).
 - MASTER는 감사하지 않는다(목록과 같음 — 감사는 ADMIN 몫). MASTER 로그는 연산·결과·행 수만.
-- 질의 비용: 1,000행 × 상관 하위 질의(계약·가맹점 수·대표자) — Demo 규모는 문제 없음, **LIVE Gate EXPLAIN·지연 기록**(L-11 선례 — 운영 준비 완료 아님). MASTER 질의 시간 상한은 jOOQ query timeout(내보내기 전용 설정, Demo 10s) [구현 관례].
+- 질의 비용: 1,000행 × 상관 하위 질의(계약·가맹점 수·대표자) — Demo 규모는 문제 없음, **LIVE Gate EXPLAIN·지연 기록**(L-11 선례 — 운영 준비 완료 아님). MASTER 질의 시간 상한 = **읽기 한 번 전체 예산 상수** `JooqBusinessExportReader.READ_BUDGET_MILLIS`(12s — Demo 값, 운영값 아님 — **LIVE Gate**에서 EXPLAIN·지연 기록과 함께 ADMIN read timeout과 같이 다시 정함)를 문장(최대 7 — 행 1·계약 5·접수 1)마다 **남은 시간**(올림, 최소 1초)으로 jOOQ `queryTimeout`에 건다 — 전체 ≤ 예산 + 1초 < ADMIN 내보내기 read timeout 15s(시험 고정, rev 0.3b 리뷰 MINOR-2). 설정 키는 두지 않는다 [구현 관례].
 - MASTER endpoint는 기존 관리 채널과 같이 **`AdminCallSignature` 서명 검증·16 KiB 본문 상한** 아래에 둔다(서명 없음·위조 → 401, 초과 → 413 — 기존 필터 그대로, T4-06).
-- 계약 고정: **새 골든 파일** `business-export-response-shape-v1`(목록 v4 파일은 건드리지 않음 — B3 선례), MASTER·ADMIN 같은 배포 단위(§6.10). ADMIN 모양 `BUSINESS_EXPORT`는 **정확한 키 집합**(9키 — 모르는 키·옛 목록 키 `businessId`·`registrationNumber`·`representativeName` 등이 오면 해석 불가 503)이고, `registrationNumberMasked` = `^[0-9]{3}-[0-9]{2}-\*{5}$`, `representativeNameMasked` = 첫 code point(`*` 아님) + `*` 1개 이상(최대 50 code point) 또는 null — **원문처럼 보이는 값(10자리 숫자·`*` 없는 이름)은 모양 위반 503**(fail-closed — MASTER 결함으로 원문이 와도 파일에 들어가지 않음).
+- 계약 고정: **새 골든 파일** `business-export-response-shape-v1`(목록 v4 파일은 건드리지 않음 — B3 선례), MASTER·ADMIN 같은 배포 단위(§6.10). **골든 v1 고정과 ADMIN 정확 키 검사는 Q-GUIDE-18 답 뒤**(rev 0.3b MINOR-R1 — 답이 ⓑ·ⓒ면 항목 모양이 바뀐다, §6.4). 그 전에는 MASTER Reader·parser·endpoint와 '잠정 모양' 시험(이름에 'Q-GUIDE-18 답 전 잠정'을 적음)만 둔다. ADMIN 모양 `BUSINESS_EXPORT`는 **정확한 키 집합**(9키 — 모르는 키·옛 목록 키 `businessId`·`registrationNumber`·`representativeName` 등이 오면 해석 불가 503)이고, `registrationNumberMasked` = `^[0-9]{3}-[0-9]{2}-\*{5}$`, `representativeNameMasked` = 첫 code point(제어문자·서로게이트 조각 아님 — **`*`도 허용**) + `*` 1~49개(합 2~50 code point) 또는 null — **원문처럼 보이는 값(10자리 숫자·둘째 code point부터 `*` 아닌 이름)은 모양 위반 503**. 경계(rev 0.3b NIT-R2): MASTER 대표자 이름 규칙(`PersonName` — `BusinessTextRule.errorOf`)은 빈 값을 금지하지만(REQUIRED) **첫 글자 `*`는 금지하지 않는다** → 이름 `*`·`*김`의 마스크 `**`는 통과해야 하고, 빈 이름에서만 나오는 `*`(1 code point)는 정상 경로에서 나오지 않으므로 거절(T4-08)(fail-closed — MASTER 결함으로 원문이 와도 파일에 들어가지 않음).
 - ADMIN gateway: 내보내기 전용 응답 읽기 상한(+1바이트까지만 읽음 — 넘으면 해석 불가 503), 전용 read timeout(Demo 15s, 기동 시 1..60s 검사). **상한 도출 규칙(rev 0.3a MINOR-B3)**: 상한 = ⌈(최악 직렬화 크기 실측 × 1.25) / 64 KiB⌉ × 64 KiB. 최악 = 1,000행 × 모든 필드 최대 길이(상호 100 code point·대표자 마스크 최대 — 모두 4바이트 문자, 시각 최장, 열거 최장 값, `contractSummary` 최장 모양)를 MASTER 실제 직렬화기로 만든 바이트 수(T4-07에서 측정·기록). 계산 추정 ≈ 0.8 MB(항목 ≈ 800바이트 — 상호 400바이트 + 키 이름·나머지 값) → **1 MiB 후보**, 실측이 후보 × 0.8을 넘으면 규칙대로 올린다. ADMIN 모양 `BUSINESS_EXPORT` = `items` max(설정 `max-rows`) + `more` 불리언, `more = true`면 `items` 빈 배열이어야 함(아니면 해석 불가 503) [구현 관례].
 
 ### 6.3 ADMIN API [구현 관례]
@@ -381,7 +382,7 @@ S3의 MASTER(요약 `merchantCount`)·ADMIN(모양)·화면은 **S2와 같은 �
 - `POST /api/businesses/exports` — 본문(JSON, 16 KiB 상한 — 기존 ADMIN 본문 상한): 화면 목록 본문과 같은 조건·정렬 필드(`salesManager` = `MINE` 또는 `salesManagerRef` 불투명 참조 — §4.3 `LIST_FILTER`) + **`reason`**. `after`·`limit`·`registrationNumber`는 없다(오면 400). POST인 이유: 조건·사유를 URL·접근 로그에 두지 않는다(C-6 관례).
 - `reason` [결정 E-5 + 구현 관례 — 제안 BR-BIZ-465]: JSON 문자열, **앞뒤 공백 제거 뒤 1~200 code point**, 제어문자(U+0000~U+001F·U+007F, 줄바꿈 포함) 금지, 짝 없는 서로게이트 금지. 없음·null·공백만 → `REQUIRED`, 200 초과 → `TOO_LONG`, 그 밖 → `FORMAT`. 오류는 기존 fieldErrors 모양 `[{path:"reason", code}]`(값 없음). **감사용 분류**(rev 0.3a MAJOR-B1 — 감사 시점의 실제 입력): 규칙을 만족 → `Y`, 없음·null·공백만 → `N`, 그 밖 위반(길이·제어문자·서로게이트·문자열 아님) → `INVALID`. 분류는 Use Case 진입 직후 한 번 계산하고 원문은 그 뒤 형식 판정 외에는 쓰지 않는다(원문·길이·digest를 감사·로그에 남기지 않음).
 - 성공 응답 200: 본문 = xlsx 바이트, `Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet`, `Content-Disposition: attachment; filename="businesses-<yyyyMMdd-HHmmss>.xlsx"`(KST 생성 시각만 — **조건·상호·번호·사유 없음**), `Cache-Control: no-store`, `Pragma: no-cache`, `X-Content-Type-Options: nosniff`, `Content-Length`.
-- 실패 응답(JSON — 기존 ADMIN 오류 모양): 400 `INVALID_INPUT`(조건·사유 형식, 영업 담당자 참조 실패), 403 `FORBIDDEN`, 422 **`EXPORT_TOO_LARGE`**(행 상한 초과 — 본문에 `maxRows`(설정 값) 포함, 화면 '조건을 좁혀 주세요'), 429 `RATE_LIMITED`(본문에 `perMinute`(내보내기 창 설정 값) 포함 — 어느 창이 찼는지는 구분하지 않음, 기존 조회 창 초과는 기존 문구 키), 503 `UNAVAILABLE`(MASTER 실패·해석 불가·파일 생성 실패)·`AUDIT_UNAVAILABLE`. 오류 본문에 조건·사유·행 값 없음.
+- 실패 응답(JSON — 기존 ADMIN 오류 모양): 400 `INVALID_INPUT`(조건·사유 형식, 영업 담당자 참조 실패), 403 `FORBIDDEN`, 422 **`EXPORT_TOO_LARGE`**(행 상한 초과 — 본문에 `maxRows`(설정 값) 포함, 화면 '조건을 좁혀 주세요'), 429 `RATE_LIMITED`(본문에 **`window`** = `EXPORT`(내보내기 전용 창) | `BUSINESS_READ`(사업자 조회 공용 창) 열거와 `perMinute`(찬 창의 설정 값) — rev 0.3b NIT-R3, 화면 문구는 `window`로 고른다), 503 `UNAVAILABLE`(MASTER 실패·해석 불가·파일 생성 실패)·`AUDIT_UNAVAILABLE`. 오류 본문에 조건·사유·행 값 없음.
 - 판정 순서(목록 B3 선례 + 사유) — **Use Case `BusinessExportService`**(A/`application/`, 포트 `BusinessExportUseCase`):
   1. 앞단: 계정 ACTIVE + 업무 조회 역할(`BusinessAudit.frontGate`) — 아니면 403, **감사 없음**(기존 앞단 규칙).
   1a. **해석 실패 본문**(rev 0.3a MINOR-B6 — 목록 `rejectMalformedSearch` 선례, A/`application/BusinessQueryService.kt:94`): JSON 해석 실패·중복 key·모르는 필드·본문 상한 이내 비객체 → 내보내기 역할(OPERATOR·APPROVER — 목록의 VIEW 자리) **밖이면 403 + 감사 `FORBIDDEN` detail 고정 `body=MALFORMED;reason=-`**(본문에서 아무것도 꺼내지 않음), **안이면 400, 감사 없음**. 본문 16 KiB 초과는 해석 없이 413·감사 없음(BR-BIZ-039 관례).
@@ -406,6 +407,7 @@ S3의 MASTER(요약 `merchantCount`)·ADMIN(모양)·화면은 **S2와 같은 �
   | `rows` | 파일 행 수(`OK`) / `-`(그 밖) |
   | `file` | `OK` / `TOO_LARGE`(`LIMIT_EXCEEDED`) / `FAILED`(파일 생성 실패) / `-` |
 - **파일에 담긴 사업자 키의 기록 = Q-GUIDE-18 사용자 답 대기(WAITING_DECISION — rev 0.3a MAJOR-B2)**: 안 ⓐ 기록 안 함(조건·정렬·판정 시각·행 수만 — 기존 자식 표는 쪽당 50·action `BUSINESS_LIST_VIEWED` 전용, AdminAuditEventBusinessListTargetsSpec) / ⓑ 자식 표에 키 최대 1,000개(상한·action 확장 — ADMIN migration, 감사 TX 1,000행 쓰기) / ⓒ 순서 있는 키 목록의 SHA-256 digest + 행 수(detail `keys=<64 hex>` — 재현 시 같은 조건 재조회로 대조, 데이터가 바뀌면 불일치만 알 수 있음). ⓐ는 데이터가 바뀐 뒤 '어느 사업자가 파일에 있었나'를 재현하지 못한다. **답 전에는 이 부분을 구현·배포하지 않는다**(감사 detail의 다른 키·나머지 S4-3은 진행 가능 — 답이 ⓒ면 detail에 `keys` 키를 `rows` 앞에 더하고, ⓑ면 자식 표 확장 단계가 추가된다).
+- **행별 키의 출처**(rev 0.3b MINOR-R1): §6.2 9키 모양에는 `businessId`가 없어 ADMIN이 ⓑ·ⓒ의 키를 만들 수 없다. 답이 **ⓑ**면 내보내기 항목에 **`businessId`(내부 키 — 개인정보 아님, 파일 열에는 쓰지 않음)**를 더한다(10키). 답이 **ⓒ**면 같은 `businessId` 추가 또는 **MASTER가 응답에 `keysDigest`(items 순서 키 목록의 SHA-256 hex 64자 — 직렬화는 ⓒ 답 때 고정)를 싣는** 안 중 하나를 그때 정한다(구현 관례 — 키 원본이 ADMIN에 오지 않는 쪽이 후자). 답이 ⓐ면 9키 그대로. 따라서 **골든 `business-export-response-shape-v1` 고정과 ADMIN `BUSINESS_EXPORT` 정확 키 검사는 Q-GUIDE-18 답 뒤**에 하고, MASTER Reader·parser·endpoint(행 선택·순서·`more`)는 답과 무관하므로 먼저 진행한다.
 - 실패 처리: 감사 쓰기 실패 → 파일 미반환(위 8). FORBIDDEN·RATE_LIMITED·LIMIT_EXCEEDED·UNAVAILABLE의 감사 실패 → `AUDIT_UNAVAILABLE`(503).
 
 ### 6.5 파일 생성(ADMIN) [결정 E-3·E-4 + 구현 관례]
@@ -418,7 +420,7 @@ S3의 MASTER(요약 `merchantCount`)·ADMIN(모양)·화면은 **S2와 같은 �
 | 사업자등록번호 | MASTER가 보낸 `registrationNumberMasked`(`123-45-*****` — MASTER `exportMasked`, §6.2) 그대로. ADMIN은 모양만 다시 본다 |
 | 상호 | 원문(E-3) — 수식 주입 방어 대상 |
 | 대표자 | MASTER가 보낸 `representativeNameMasked`(`BusinessPiiMask.name`) 그대로 — **조회자 역할과 무관하게 항상 마스킹**(목록 화면은 OPERATOR·APPROVER 원문 — BR-BIZ-401 — 이지만 파일은 E-3). null → 빈 칸 |
-| 사업체 구분 | 화면 표기(개인사업자·법인사업자) |
+| 사업체 구분 | 화면 표기(`BUSINESS_TYPE_LABELS` — '개인'·'법인', 없음 '미입력' — rev 0.3b 사실 정정: 화면 문구는 '개인사업자'가 아니다) |
 | 등록 상태 | 화면 표기(임시저장·등록 완료 등) |
 | 계약 상태 | 화면 표기(목록 칸과 같은 문구 — 접수는 '계약 진행 · …' 접두) |
 | 가맹점 수 | 숫자 셀(정수) |
@@ -439,6 +441,13 @@ S3의 MASTER(요약 `merchantCount`)·ADMIN(모양)·화면은 **S2와 같은 �
   - 전이 의존성 `commons-codec`·`commons-io`·`commons-compress`·`commons-collections4`·`commons-math3`·`xmlbeans`·`SparseBitSet`·`curvesapi`·`log4j-api` 중 **Boot BOM이 관리하는 것(`commons-codec`·`log4j-api` 등)은 BOM 버전으로 정렬**되는지, POI가 요구하는 하한을 만족하는지 확인. 하한 불만족이면 POI 버전을 낮추거나 Coordinator에 보고(BOM 버전을 임의로 덮어쓰지 않는다).
   - `log4j-api`: Boot 기본 Logback + `log4j-to-slf4j` 브리지로 흘러야 한다(`log4j-core` 유입 금지 — 의존성 시험). POI 내부 로그에 셀 값이 나오지 않음을 canary로 확인.
   - Java 25·Kotlin 컴파일·`frontendTypecheck`와 무관 — ADMIN 기동·기존 시험 회귀.
+- **S4-1 확인 결과(2026-11-30, rev 0.3b — 구현자 기록, Verifier 재확인 대상)**:
+  - 버전 = **`org.apache.poi:poi-ooxml:5.5.1`**(catalog `apache-poi = "5.5.1"` — Maven Central `maven-metadata.xml` 5.x 최신, `poi-ooxml-5.5.1.pom` Last-Modified 2025-11-26 → 공개 1년 경과. 6.0.0(2026-10-19)은 새 major라 제외).
+  - `:apps:internal-admin:dependencies --configuration runtimeClasspath`: `poi-ooxml`·`poi`·`poi-ooxml-lite` 5.5.1, `xmlbeans` 5.3.0, `commons-compress` 1.28.0, `commons-io` 2.21.0, `commons-collections4` 4.5.0, `commons-math3` 3.6.1, `SparseBitSet` 1.3, `curvesapi` 1.08 — 이들은 Boot 4.1.1 BOM이 관리하지 않는다(BOM pom에 버전 속성 없음 — POI 요구 버전 그대로). **BOM 관리 항목은 BOM 버전으로 정렬**: `commons-codec` 1.20.0 → **1.21.0**(BOM), `log4j-api` 2.24.3 → **2.25.5**(BOM `log4j2.version`), `commons-lang3`(xmlbeans) 3.18.0 → 3.20.0(BOM). 모두 POI 요구 하한 이상(상향만). `commons-logging` 1.4.0은 POI 이전부터(spring-session-core 경유) 같다.
+  - `log4j-core` 0건(모든 앱 runtime), `log4j-api`는 Boot BOM `log4j-to-slf4j` 2.25.5 브리지로 Logback에 흐른다. POI 선택 의존성(BouncyCastle·xmlsec·PDFBox·Batik)은 runtime에 없다.
+  - 다른 앱 runtime에 POI 0건(master-api·payment-api·financial-batch·institution-simulator) — 관문 `verifyRuntimeDependencyPolicy`(build-logic `paycore.kotlin-app`, `check`에 연결: log4j-core 금지 전 앱, POI는 internal-admin만; 허용 목록을 비우면 internal-admin이 실패함을 변이로 확인).
+  - OSV(`api.osv.dev/v1/query`, 2026-11-30) 취약점 0건: poi-ooxml·poi·poi-ooxml-lite 5.5.1, xmlbeans 5.3.0, commons-compress 1.28.0, commons-io 2.21.0, commons-collections4 4.5.0, commons-math3 3.6.1, SparseBitSet 1.3, curvesapi 1.08, commons-codec 1.20.0. 라이선스(Maven pom 표기): POI·xmlbeans·SparseBitSet·commons = Apache-2.0, curvesapi 1.08 = 'BSD License'(POI 배포 의존성 — 판본 세부는 SBOM으로 Verifier 재확인).
+  - POI 내부 로그 canary(셀 값이 로그에 없음)는 writer 단계(S4-3/파일 생성)에서 확인한다.
 - 보안 검토 체크리스트(S4-1 보고서): ① **쓰기 전용** — ADMIN은 xlsx를 **읽지 않는다**(업로드·파싱 경로 없음 → XXE·zip bomb 입력 위험 없음; POI 읽기 API 사용 금지를 소스 검사 시험으로 고정) ② 수식 셀 없음·수식 주입 방어(§6.5) ③ 매크로·외부 링크·OLE 개체 없음(xlsx, 생성 코드가 만들지 않음 — 생성 파일의 zip 항목 목록이 허용 목록과 같음을 시험) ④ 메타데이터 비움 ⑤ 임시 파일 없음(XSSF) ⑥ 전이 의존성 CVE 확인(OSV) ⑦ 라이선스 Apache-2.0 확인.
 
 ### 6.7 화면 [구현 관례 — 제안 BR-BIZ-468]
@@ -449,7 +458,7 @@ S3의 MASTER(요약 `merchantCount`)·ADMIN(모양)·화면은 **S2와 같은 �
 - 영업 담당자 조건: 대화상자는 목록 조건을 그대로 쓰므로 **BR-BIZ-448 비고의 APPROVER 제한(후보 API OPERATOR 전용 — APPROVER는 '전체'·'내 담당'만)을 그대로 물려받는다**. 내보내기가 이 제한을 넓히지 않는다.
 - 사유는 **대화상자 메모리에만** — URL·브라우저 저장소·콘솔 로그 없음, 대화상자를 닫거나 성공하면 지운다.
 - 성공: 응답 Blob → `URL.createObjectURL` → 임시 `<a download>` 클릭 → **다음 tick(`setTimeout(…, 0)`)에** `revokeObjectURL`·요소 제거(같은 tick에 해제하면 일부 브라우저에서 다운로드가 시작되기 전에 끊긴다 — NIT-B8). 파일명은 응답 `Content-Disposition`의 값(서버 값 그대로 — 화면이 조건으로 이름을 만들지 않음).
-- 422 `EXPORT_TOO_LARGE` → 대화상자 안에 '조건을 좁혀 주세요. 한 번에 최대 {maxRows}행(Demo 값)까지 내려받을 수 있습니다.' 429 → '내려받기는 분당 {perMinute}회(Demo 값)까지입니다.' — **숫자는 응답 본문 값**(화면 상수 없음 — NIT-B7; 대화상자 안내의 '최대 1,000행'도 같은 이유로 숫자 없이 '최대 행 수(Demo 값)'로 쓰거나, 화면 설정 응답이 생기면 그 값) 503·`AUDIT_UNAVAILABLE` → 기존 오류 문구(파일 없음). 400 영업 담당자 참조 만료 → '선택한 영업 담당자를 다시 골라 주세요.'(목록 '다시 읽기' 처리와 같은 후보 다시 받기 — §4.2 ⑦ 규칙 재사용).
+- 422 `EXPORT_TOO_LARGE` → 대화상자 안에 '조건을 좁혀 주세요. 한 번에 최대 {maxRows}행(Demo 값)까지 내려받을 수 있습니다.' 429 → `window = EXPORT`면 '내려받기는 분당 {perMinute}회(Demo 값)까지입니다.', `BUSINESS_READ`면 기존 사업자 조회 한도 문구(분당 {perMinute}회 — rev 0.3b NIT-R3) — **숫자는 응답 본문 값**(화면 상수 없음 — NIT-B7; 대화상자 안내의 '최대 1,000행'도 같은 이유로 숫자 없이 '최대 행 수(Demo 값)'로 쓰거나, 화면 설정 응답이 생기면 그 값) 503·`AUDIT_UNAVAILABLE` → 기존 오류 문구(파일 없음). 400 영업 담당자 참조 만료 → '선택한 영업 담당자를 다시 골라 주세요.'(목록 '다시 읽기' 처리와 같은 후보 다시 받기 — §4.2 ⑦ 규칙 재사용).
 - 진행 중에는 버튼·대화상자 '내려받기' 비활성(중복 클릭 1회만 — 감사 행 중복 방지 겸).
 
 ### 6.8 로그·지표 [구현 관례]
@@ -579,9 +588,9 @@ S3의 MASTER(요약 `merchantCount`)·ADMIN(모양)·화면은 **S2와 같은 �
 | T4-04 | MASTER jOOQ(MySQL) | export Reader: 목록과 같은 조건·정렬 6가지 결과 순서 = 목록을 끝까지 '더 보기'한 순서(정렬 값 고정 데이터), `limit + 1` 초과 → `more = true`·`items` 빈 배열, 정확히 `limit`행 → `more = false`, 한 판정 시각(계약 상태 칸·조건 같은 `at`) |
 | T4-05 | MASTER 대조 | 같은 조건으로 목록 전 쪽 합 = export items(키·순서·칸 값) — Reconciliation. **파일 = 내려받는 시점의 스냅샷**(화면 목록과 같다고 단언하지 않는다 — 화면 목록을 읽은 뒤 바뀐 행은 파일에 새 값, NIT-B9) |
 | T4-06 | MASTER parser | export 본문: 조건·정렬 규칙 = 목록 parser(같은 거절 벡터 재사용), `limit` 필수·1..1,000·정수, `after`·모르는 필드 400. **관리 채널 보호**: 서명 없음·위조 서명(`AdminCallSignature`) → 401·Reader 미호출, 16 KiB 초과 → 413 (NIT-B10) |
-| T4-07 | MASTER 계약 | 골든 `business-export-response-shape-v1`(정확히 9키·`more`), 목록 v4 파일 바이트 불변. **최악 직렬화 크기**(MINOR-B3): 1,000행 × 모든 필드 최대 길이(4바이트 문자 상호 100 code point·최장 대표자 마스크·최장 열거·시각) 직렬화 바이트를 측정해 보고서에 기록하고, ADMIN 읽기 상한이 §6.2 규칙(실측 × 1.25, 64 KiB 올림) 이상임을 단언. 원문 번호·대표자 원문이 응답에 0건 |
-| T4-08 | ADMIN 모양 | `BUSINESS_EXPORT`: 정확한 9키 — **추가 키(`businessId`·`registrationNumber`·`representativeName`·`salesManager…` 등) 거부 503**, 마스크 모양 위반(10자리 원문·`*` 없는 이름) 503, items ≤ max-rows·`more` 불리언·`more = true`면 items 빈 배열(아니면 503), T4-07 최악 크기 응답 통과·상한 + 1바이트 → 해석 불가 503 |
-| T4-09 | ADMIN 서비스 | 판정 순서: 앞단 403 감사 없음 → **해석 실패 본문: 내보내기 역할 밖 403 `FORBIDDEN` `body=MALFORMED;reason=-`, 안 400 감사 없음**(MINOR-B6) → VIEWER·SECURITY_ADMIN 403 `FORBIDDEN` 감사(**사유 없이 → `reason=N`, 201자 사유 → `reason=INVALID`, 유효 사유 → `reason=Y`** — MAJOR-B1) → 조건·사유 형식 400 감사 없음·MASTER 미호출 → 내보내기 창(3/분 Demo)·조회 창 초과 429 감사(본문 `perMinute`) → MASTER 실패 503 감사 → `more` 422 `LIMIT_EXCEEDED` 감사 파일 없음(본문 `maxRows`) → OK |
+| T4-07 | MASTER 계약 | 골든 `business-export-response-shape-v1`(정확히 9키·`more` — **고정은 Q-GUIDE-18 답 뒤**, 그 전에는 잠정 모양 시험만 — rev 0.3b MINOR-R1), 목록 v4 파일 바이트 불변. **최악 직렬화 크기**(MINOR-B3): 1,000행 × 모든 필드 최대 길이(4바이트 문자 상호 100 code point·최장 대표자 마스크·최장 열거·시각) 직렬화 바이트를 측정해 보고서에 기록하고, ADMIN 읽기 상한이 §6.2 규칙(실측 × 1.25, 64 KiB 올림) 이상임을 단언. 원문 번호·대표자 원문이 응답에 0건 |
+| T4-08 | ADMIN 모양 | `BUSINESS_EXPORT`: 정확한 9키 — **추가 키(`businessId`·`registrationNumber`·`representativeName`·`salesManager…` 등) 거부 503**, 마스크 모양 위반(10자리 원문·`*` 없는 이름) 503, **대표자 마스크 경계(NIT-R2)**: `**`(이름 `*`)·`*****`(이름 `*가나다라` — 첫 글자 `*`)·4바이트 첫 글자 + `*` 통과, `*`(1 code point)·`*김`·`김*김`·51 code point 거절, items ≤ max-rows·`more` 불리언·`more = true`면 items 빈 배열(아니면 503), T4-07 최악 크기 응답 통과·상한 + 1바이트 → 해석 불가 503 |
+| T4-09 | ADMIN 서비스 | 판정 순서: 앞단 403 감사 없음 → **해석 실패 본문: 내보내기 역할 밖 403 `FORBIDDEN` `body=MALFORMED;reason=-`, 안 400 감사 없음**(MINOR-B6) → VIEWER·SECURITY_ADMIN 403 `FORBIDDEN` 감사(**사유 없이 → `reason=N`, 201자 사유 → `reason=INVALID`, 유효 사유 → `reason=Y`** — MAJOR-B1) → 조건·사유 형식 400 감사 없음·MASTER 미호출 → 내보내기 창(3/분 Demo)·조회 창 초과 429 감사(본문 `window`·`perMinute` — 각 창 `EXPORT`·`BUSINESS_READ`) → MASTER 실패 503 감사 → `more` 422 `LIMIT_EXCEEDED` 감사 파일 없음(본문 `maxRows`) → OK |
 | T4-10 | ADMIN 서비스 | 사유: 없음·null·공백만 → `REQUIRED`, 201 code point → `TOO_LONG`, 줄바꿈·제어문자·짝 없는 서로게이트 → `FORMAT`, 앞뒤 공백은 제거 뒤 길이 판정. 모두 400·MASTER 미호출·감사 0행 |
 | T4-11 | ADMIN 감사 | detail 키 순서·값(§6.4) — `reason`은 `Y`·`N`·`INVALID`·`-`만(사유 canary 문자열·그 길이 숫자가 `admin_audit_event` 전 열·로그·지표·오류 본문에 0건), 조건 값 규칙은 목록과 같음, 500자 이하(최장 조합 — Q-GUIDE-18 ⓒ면 `keys` 64자 포함), **파일 키 기록 = Q-GUIDE-18 답에 따름**(ⓐ 자식 표 0행 / ⓑ 키 = 파일 행 순서 / ⓒ digest = 파일 키 순서의 SHA-256) |
 | T4-12 | ADMIN HTTP(MySQL) | 감사 행 쓰기 실패(권한 회수 주입) → 503 `AUDIT_UNAVAILABLE`, 응답 본문에 xlsx 바이트 없음 |
@@ -590,7 +599,7 @@ S3의 MASTER(요약 `merchantCount`)·ADMIN(모양)·화면은 **S2와 같은 �
 | T4-15 | ADMIN 파일 | 원문 canary(MASTER 대역이 아닌 실제 MASTER 응답 경로 HTTP 시험 포함): 대표자 원문·번호 원문 10자리·번호 앞 6자리 이상 연속이 파일 바이트(압축 해제 XML 포함)에 0건. 서버 `java.io.tmpdir` 새 파일 0건 |
 | T4-16 | ADMIN 표기 | 구분·등록 상태·계약 상태 표기 ADMIN 복제 목록 SHA-256 = 화면 목록 SHA-256(같은 상수 — 한쪽만 바뀌면 RED), 모르는 열거 값 → 503(빈 칸 아님) |
 | T4-17 | ADMIN 소스 | `setCellFormula`·POI 읽기 API(`WorkbookFactory.create`·`XSSFWorkbook(InputStream)`·`OPCPackage.open`)·`SXSSFWorkbook`이 main 소스에 0건, POI import는 `adapter/export` 패키지에만(Application·Domain에 POI 타입 없음 — ArchUnit/소스 검사) |
-| T4-18 | 화면 | 버튼 OPERATOR·APPROVER만, 번호 조회 결과·목록 미조회 시 비활성, 대화상자 사유 필수(빈 값 API 미호출·안내), 보낸 본문 = 마지막 검색 조건·정렬 + 사유(입력 중 조건 아님, 빈 조건 키 생략), 성공 시 Blob 다운로드·revoke·사유 지움, 422/429 문구의 숫자 = 응답 `maxRows`·`perMinute`(대역에 다른 값을 주어 확인 — NIT-B7), 503/참조 만료 문구, `revokeObjectURL`은 다음 tick, 안내에 '내려받는 시점의 데이터' 문구, APPROVER는 영업 담당자 '전체'·'내 담당'만, 진행 중 중복 클릭 1회, URL·저장소·콘솔에 사유·조건 0건 |
+| T4-18 | 화면 | 버튼 OPERATOR·APPROVER만, 번호 조회 결과·목록 미조회 시 비활성, 대화상자 사유 필수(빈 값 API 미호출·안내), 보낸 본문 = 마지막 검색 조건·정렬 + 사유(입력 중 조건 아님, 빈 조건 키 생략), 성공 시 Blob 다운로드·revoke·사유 지움, 422/429 문구의 숫자 = 응답 `maxRows`·`perMinute`(대역에 다른 값을 주어 확인 — NIT-B7), 429 문구는 `window`(`EXPORT`·`BUSINESS_READ`)로 고름(NIT-R3), 503/참조 만료 문구, `revokeObjectURL`은 다음 tick, 안내에 '내려받는 시점의 데이터' 문구, APPROVER는 영업 담당자 '전체'·'내 담당'만, 진행 중 중복 클릭 1회, URL·저장소·콘솔에 사유·조건 0건 |
 | T4-19 | Demo | Demo에서 OPERATOR로 조건 1개 내려받기 → 파일 열기(마스킹·`'` 접두 확인용 상호를 가진 Demo 사업자 — 명시 Demo fixture), 1,000행 초과 조건(Demo 사업자 수가 부족하면 `max-rows`를 시험 설정에서만 낮춰 HTTP 시험으로 대신 — Demo 설정은 1,000 유지) |
 
 ### 8.4 8대 원칙 증거 (S1~S3 — S4는 §6.9)
@@ -629,8 +638,8 @@ S3의 MASTER(요약 `merchantCount`)·ADMIN(모양)·화면은 **S2와 같은 �
 | S3-1 | MASTER `merchantCount`·골든 v4 갱신, ADMIN 모양(T3-03~05) | 없음 |
 | S3-2 | 화면 4가지(T3-01·02·06~08) | 없음 |
 | S4-1 | POI 버전 확정·고정, 의존성·보안 검토 보고(§6.6), ADMIN 순수 함수(번호 마스크·수식 방어·표기 복제 목록)·workbook writer(T4-01~03·14~17) | 없음 |
-| S4-2 | MASTER export endpoint·parser 조건 공유·Reader `limit + 1`·골든 v1(T4-04~07) | 없음 |
-| S4-3 | ADMIN Use Case·controller·gateway(전용 상한·timeout)·모양·감사 action·창 설정(T4-08~13) | **감사 파일 키 기록 부분만 WAITING_DECISION(Q-GUIDE-18)** — 나머지(판정 순서·detail 다른 키·모양·헤더)는 진행 |
+| S4-2 | MASTER export endpoint·parser 조건 공유·Reader `limit + 1`·잠정 모양 시험(T4-04~07) | **골든 v1 고정만 Q-GUIDE-18 답 뒤**(ⓑ·ⓒ면 `businessId` 또는 `keysDigest` 추가 — §6.4 rev 0.3b MINOR-R1) |
+| S4-3 | ADMIN Use Case·controller·gateway(전용 상한·timeout)·모양·감사 action·창 설정(T4-08~13) | **감사 파일 키 기록 부분과 `BUSINESS_EXPORT` 정확 키 집합 고정만 WAITING_DECISION(Q-GUIDE-18)** — 나머지(판정 순서·detail 다른 키·마스크 모양·헤더)는 진행 |
 | S4-4 | 화면 버튼·대화상자·다운로드(T4-18) | 없음 |
 | S4-5 | 대장 BR-BIZ-438·456~468 반영·BR-BIZ-031 갱신, PII-MASKING-POLICY §8 Q-PII-10 사업자 목록 부분 표기, Demo 반영(T4-19) | 없음 |
 
@@ -844,3 +853,22 @@ S4-1·S4-2·S4-4와 S4-3의 Q-GUIDE-18 밖 부분은 진행한다. **S4 배포(D
 | NIT-B11 | MASTER `MAX_LIMIT = 1,000` LIVE Gate 항목(§6.2) |
 | 추가 | 대화상자는 BR-BIZ-448 비고의 APPROVER 영업 담당자 제한('전체'·'내 담당')을 그대로 물려받음(§6.7, T4-18) |
 
+### rev 0.3b 변경 기록 (S4 설계 재리뷰 지적 반영 + S4-1·S4-2 구현 — 구현자 작성, 리뷰·검증 전)
+
+| 지적·단계 | 반영 |
+|---|---|
+| MINOR-R1 행별 키 | §6.4 '행별 키의 출처'(ⓑ → `businessId` 추가 10키, ⓒ → `businessId` 추가 또는 MASTER `keysDigest`), §6.2·T4-07·§9 S4-2: 골든 v1·ADMIN 정확 키 검사 고정은 Q-GUIDE-18 답 뒤, Reader·parser·endpoint는 진행 |
+| NIT-R2 대표자 마스크 경계 | MASTER `PersonName`은 빈 값만 금지(첫 글자 `*` 허용) → §6.2 정규식 = 첫 code point(`*` 허용) + `*` 1~49, T4-08 경계(`**`·`*****` 통과, `*`·`*김` 거절) |
+| NIT-R3 429 창 | §6.3 본문 `window`(`EXPORT`·`BUSINESS_READ`) + `perMinute`, §6.7·T4-09·T4-18 문구 선택 |
+| NIT-R4 | `docs/rules/BIZ.md` 6행 굵게 표기 중첩 정리(내용 불변) |
+| S4-1 | §6.6 확인 결과(POI 5.5.1, BOM 정렬, log4j-core 0, 다른 앱 0, OSV 0). 관문 `verifyRuntimeDependencyPolicy`, 소스 검사 `PoiUsageSourceSpec`(T4-17 — 읽기 API·SXSSF·수식 0건, POI import는 `merchantops.adapter.export`만) |
+| S4-2 | MASTER `BusinessRegistrationNumber.exportMasked`(T4-02), `BusinessListCriteria`(목록·내보내기 공용 조건·정렬)·`BusinessListCriteriaParser`(조건 해석 한 곳)·`BusinessExportRequestParser`(T4-06), `JooqBusinessListQuery`(조건·정렬·행 SELECT 공용)·`JooqBusinessExportReader`(한 TX `limit + 1` — T4-04·T4-05), `POST …/exports`(T4-06 401·413·400), 잠정 모양·최악 크기(T4-07 — 실측 789,024바이트 → 규칙 상한 1 MiB 유지) |
+| S4 ADMIN 순수 | `SpreadsheetCellText.guard`(T4-03), `BusinessExportRows`·`BusinessExportLabels`(T4-08 마스크 모양 일부·T4-16 SHA-256 = 화면 시험 상수), port `BusinessListWorkbookWriter` |
+
+- 편차 ① **MASTER 질의 시간 상한**(리뷰 MINOR-2 반영): 설정 키 대신 상수 — 처음 구현(문장마다 10s × 최대 7문장)은 ADMIN read timeout 15s를 넘을 수 있었다. 지금은 전체 예산 `READ_BUDGET_MILLIS = 12_000`을 남은 시간 기준으로 문장마다 건다(`JooqStatementBudget` — 예산 소진은 값 없는 예외 → 503). `JooqStatementBudgetSpec`이 예산 + 1초 < 15s를, `BusinessExportApiSpec`이 내보내기 문장 timeout 1..12초·목록 문장 0을 고정. LIVE Gate 항목.
+- 결정 ② **`adapter.export` 계층**(Coordinator 결정 (a) — 가역적 구현 관례): 공통 규칙 `PayCoreArchitectureRules.classesResideInKnownLayers`에 `adapter.export`를 알려진 adapter 계층으로 더했다. domain·application은 이 계층에 의존하지 않는다(기존 `domainIsPure`·`applicationDependsOnlyOnPorts` — meta-test fixture `knownlayers.ok…adapter.export`·`domainpurity.badexport`·`appports.badexport`). `docs/repository/ARCHITECTURE-CONVENTIONS.md` 계층 소속·Export adapter 행에 기록. writer = `merchantops.adapter.export.PoiBusinessListWorkbookWriter`(port `BusinessListWorkbookWriter`).
+  - T4-14(POI 다시 읽기는 src/test만 — 시트·머리글·셀 종류·`'` 접두·수식 0·메타데이터 비움·zip 항목 허용 목록; extended properties를 비우면 POI가 `docProps/app.xml`을 쓰지 않아 허용 목록은 8항목), T4-15 단위분(원문 canary 0·`java.io.tmpdir` 새 파일 0·POI 로그(TRACE)에 셀 값 0), T4-13 순수분(파일 이름 `BusinessExportFileName`). **T4-13 응답 헤더·T4-15 실제 MASTER 응답 경로 HTTP canary는 controller(S4-3) 뒤.**
+- 리뷰(APPROVED, MINOR 2·NIT 6) 반영: MINOR-1 공통 규칙 `exportAdapterIsEncapsulated`(adapter.export 타입은 그 밖에서 쓰지 않음 — Port로만, fixture `exportadapter.badweb`·`badapplication`, internal-admin·master-api·payment-api·financial-batch ArchitectureSpec 등록, ARCHITECTURE-CONVENTIONS 'Export adapter' 행 정정). NIT-1 POI 임시 파일은 시험 전용 TempFile 전략 디렉터리로 모든 새 파일을 센다(공용 tmpdir 비교는 보조 — 이름 거르기 이유 주석). NIT-2 읽기 진입점 금지 목록 확장(`HSSFWorkbook`·`POIFSFileSystem`·`ZipPackage`·`openPackage`·`ExtractorFactory`). NIT-3 T4-15 단위 시험 이름 = 형식 검사(실제 canary는 S4-3 HTTP). NIT-4 build-logic runtime 모듈 순회 함수 공유. NIT-6 `BusinessExportItem.toString` 상호 가림.
+- NIT-5 경보 로그: 불변식 경보 줄의 목록 형식은 그대로(`… alert=BUSINESS_CONTRACT_LOAD_INVARIANT scope=businessList businessId=… aggregate=…` — `scope=businessList`는 B2부터 있던 값), 내보내기는 같은 형식에 **`scope=businessExport`**(새 값). 이 줄을 해석하는 곳은 저장소에 시험(`BusinessProfileApiSpec`·`ContractIntakeCommandServiceSpec`·`MerchantRegistrationBasisSpec` — `alert=` 뒤 문자열 비교)뿐이고 경보 설정·harness 파서는 없다(`git grep` 확인). 운영 경보 규칙을 만들 때 `scope` 값 두 개를 함께 본다.
+- 기대값 변경(구조 이동, 완화 아님): `BusinessContractArchitectureSpec` — 계약 상태 조건 사용처 `JooqBusinessDirectoryReader` → 공용 `JooqBusinessListQuery`, 최신 계약 복원 사용처에 `JooqBusinessExportReader` 추가. `BusinessProfileApiSpec` 경로 목록·서명 채널 대상에 `POST …/exports` 추가.
+- RED: 새 API는 시험 먼저 작성 → 컴파일 실패(미구현 기호). 행동 민감도는 변이로 확인 — `exportMasked` 6자리 노출·Reader 초과 판정 `>=` → T4-02 3개·T4-04/05 3개 실패, 표기 1개 변경·수식 방어 `@` 제거 → T4-16·T4-03 3개 실패(모두 복원 뒤 통과).
