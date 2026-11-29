@@ -1222,10 +1222,11 @@
         "harness/e2e/merchant_code_e2e.py: 사업자 계약 발효 관문 이후 단계 갱신 필요(가맹점 등록 BUSINESS_CONTRACT_NOT_EFFECTIVE) — 별도 정리",
         "APPROVER 영업 담당자 후보 API 권한(현재 OPERATOR 전용 — APPROVER는 '전체·내 담당'만) 사용자 확인"
       ],
-      "nextResumeAction": "S2+S3 Demo 반영(V31 온라인 색인) → 화면 검토 목록. 남은 것: S1-3b(Q-GUIDE-14), S4(Q-GUIDE-15~17), APPROVER 영업 담당자 후보 권한 사용자 확인, 공유 FULL → DONE",
+      "nextResumeAction": "사용자 화면 검토(S1~S3 + B1~B4). 남은 것: S1-3b(Q-GUIDE-14 답), S4(시작 시 Q-GUIDE-15~17), APPROVER 후보 권한 확인, 공유 FULL → DONE",
       "detail": "D-GOV-030 ⑦⑨⑩⑫⑬. 유지 항목(①~⑥·⑪)은 코드 변경 없음.",
       "demo": {
-        "S1": "2026-11-30 03:15 KST master+admin 재빌드(9048318). §3.7 점검: ADMIN 미해결 BUSINESS_CREATE 0건(전 기간, 생성 감사 11건, Demo 정지 상태 = 직전 재점검 충족). HTTP: 하이픈 번호 조회 200(정규화), 체크섬 불일치 조회 200(Q-GUIDE-14 전 형식만). T1-15 e2e: 사업자 생성 SUCCEEDED(체크섬 유효 번호+영업 담당자). 이후 가맹점 등록 BUSINESS_CONTRACT_NOT_EFFECTIVE — e2e 스크립트가 사업자 계약 발효 관문(MERCHANT-FLOW) 이전 작성이라 후속 단계 미갱신(S1 무관)"
+        "S1": "2026-11-30 03:15 KST master+admin 재빌드(9048318). §3.7 점검: ADMIN 미해결 BUSINESS_CREATE 0건(전 기간, 생성 감사 11건, Demo 정지 상태 = 직전 재점검 충족). HTTP: 하이픈 번호 조회 200(정규화), 체크섬 불일치 조회 200(Q-GUIDE-14 전 형식만). T1-15 e2e: 사업자 생성 SUCCEEDED(체크섬 유효 번호+영업 담당자). 이후 가맹점 등록 BUSINESS_CONTRACT_NOT_EFFECTIVE — e2e 스크립트가 사업자 계약 발효 관문(MERCHANT-FLOW) 이전 작성이라 후속 단계 미갱신(S1 무관)",
+        "S2+S3": "2026-11-30 04:30 KST master+admin 재빌드(50bf426), MASTER flyway V31 success. HTTP: 상호 오름차순 limit 2 → 값 커서(biz_….1.N.A.…)로 2쪽 연속·중복 없음, contractStatus=CONTRACT_ACTIVE 3건, salesManager=MINE 1건, 수정일 오늘 1건, 번호 조회 응답 merchantCount 포함"
       }
     }
   ]
