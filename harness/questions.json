@@ -6989,7 +6989,7 @@
     },
     {
       "id": "Q-GUIDE-14",
-      "status": "PROPOSED",
+      "status": "ANSWERED",
       "question": "번호 조회(사업자 목록 번호 조회·가맹점 번호 검색·가맹점 등록 ①)에도 체크섬을 적용할지 — 적용하면 이미 저장된 무효 번호 사업자(Demo 4건)는 번호로 찾거나 가맹점 등록 ①에서 고를 수 없고(상세 경로는 가능), 같은 무효 번호로 새 등록 시도는 중복 안내 대신 형식 오류",
       "recommended": "모든 번호 조회에 적용(D-GOV-030 ⑩ 문언 그대로, Demo 4건은 상호 검색)",
       "alternative": "등록 1단계 '등록 여부 확인'만 체크섬, 찾기 경로는 형식만",
@@ -6997,11 +6997,59 @@
       "dependentTasks": [
         "BIZ-GUIDE-ALIGN-001"
       ],
-      "askedAt": null,
+      "askedAt": "2026-11-30",
       "origin": "docs/repository/BIZ-GUIDE-ALIGN-001-BUSINESS-GUIDE-ALIGNMENT.md §3.3·§10 (rev 0.2a)",
-      "humanAnswer": null,
-      "humanEvidence": null,
-      "appliedSpec": null
+      "humanAnswer": "대안 — 등록 1단계 '등록 여부 확인'(새 입력 사전 검사)만 체크섬. 찾기 경로(사업자 목록 번호 조회·가맹점 번호 검색·가맹점 등록 ①)는 형식만 — 저장된 무효 번호 사업자도 번호로 찾음",
+      "humanEvidence": "사용자 답 '1번 대안으로' (2026-11-30 아침 보고 뒤)",
+      "appliedSpec": "D-GOV-031"
+    },
+    {
+      "id": "Q-GUIDE-15",
+      "status": "ANSWERED",
+      "question": "S4 사업자 목록 엑셀 내보내기 범위·건수 상한",
+      "recommended": "현재 목록 조건·정렬 그대로, 한 파일 최대 1,000행(Demo 값), 넘으면 파일 없이 '조건을 좁혀 주세요'",
+      "alternative": "5,000행 / 화면에 읽은 행만 / 상한 없이 비동기",
+      "impact": "응답 크기·MASTER 질의 시간·감사 범위",
+      "dependentTasks": [
+        "BIZ-GUIDE-ALIGN-001"
+      ],
+      "askedAt": "2026-11-30",
+      "origin": "docs/repository/BIZ-GUIDE-ALIGN-001-BUSINESS-GUIDE-ALIGNMENT.md §6.2 (S4 시작 시 질문)",
+      "humanAnswer": "권장안 — 현재 목록 조건·정렬 그대로, 한 파일 최대 1,000행(Demo 값 — 운영값 아님), 넘으면 파일을 만들지 않고 '조건을 좁혀 주세요'(부분 파일 없음)",
+      "humanEvidence": "AskUserQuestion 답 (2026-11-30, S4 시작)",
+      "appliedSpec": "D-GOV-031"
+    },
+    {
+      "id": "Q-GUIDE-16",
+      "status": "ANSWERED",
+      "question": "S4 엑셀 열과 마스킹 수준",
+      "recommended": "목록 칸과 같은 열(내부 키 제외), 번호 123-**-*****, 대표자 홍**, 상호 원문, 영업 담당자 열 없음",
+      "alternative": "번호 앞 5자리 / 개인사업자 상호 마스킹 / 영업 담당자 이름 포함",
+      "impact": "파일 유출 시 식별 가능성·업무 활용도",
+      "dependentTasks": [
+        "BIZ-GUIDE-ALIGN-001"
+      ],
+      "askedAt": "2026-11-30",
+      "origin": "docs/repository/BIZ-GUIDE-ALIGN-001-BUSINESS-GUIDE-ALIGNMENT.md §6.2 (S4 시작 시 질문)",
+      "humanAnswer": "대안 ⓐ — 사업자등록번호는 앞 5자리 표시(123-45-*****). 그 밖은 권장안 그대로: 목록 칸과 같은 열(내부 키 제외), 대표자 마스킹(홍**), 상호 원문, 영업 담당자 열 없음",
+      "humanEvidence": "AskUserQuestion 답 (2026-11-30, S4 시작)",
+      "appliedSpec": "D-GOV-031"
+    },
+    {
+      "id": "Q-GUIDE-17",
+      "status": "ANSWERED",
+      "question": "S4 파일 형식·내려받기 사유",
+      "recommended": "xlsx(Apache POI, 버전 고정·보안 검토), 사유 입력 없음, 수식 주입 방어 공통",
+      "alternative": "CSV(UTF-8 BOM) / xlsx + 사유 필수",
+      "impact": "의존성·보안 검토 범위, 감사 detail, 화면 흐름",
+      "dependentTasks": [
+        "BIZ-GUIDE-ALIGN-001"
+      ],
+      "askedAt": "2026-11-30",
+      "origin": "docs/repository/BIZ-GUIDE-ALIGN-001-BUSINESS-GUIDE-ALIGNMENT.md §6.2 (S4 시작 시 질문)",
+      "humanAnswer": "권장안 — xlsx(Apache POI 새 의존성, 버전 고정·보안 검토), 내려받기 사유 입력 없음. '=', '+', '-', '@' 시작 값 수식 주입 방어",
+      "humanEvidence": "AskUserQuestion 답 (2026-11-30, S4 시작)",
+      "appliedSpec": "D-GOV-031"
     }
   ]
 }
