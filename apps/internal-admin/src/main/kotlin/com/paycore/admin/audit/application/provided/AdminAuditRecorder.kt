@@ -34,8 +34,14 @@ data class AuditRecord(
     val targetRef: String? = null,
     /** MERCHANT-CODE-001 MC-3a(§5.6.4 — C-32): 가맹점과 관련된 행의 내부 키(mer_). 대상 표기 [targetRef]는 같은 mer_ 또는 그 시점의 가맹점 코드. */
     val targetMerchantId: String? = null,
+    /**
+     * ADMIN-BIZ-UI-FB-001 B3 §3.5a(D-GOV-029 ③): 사업자 목록 감사 행의 반환 사업자 키(응답 순서, 최대 50). 감사 행과 **같은 호출자 TX**에서 자식 표에 쓴다 — 형식·개수 위반이면
+     * 아무것도 쓰지 않고 실패(fail-closed). 감사 모듈 소유 표를 다른 모듈이 직접 쓰지 않게 이 필드로만 받는다.
+     */
+    val businessListTargets: List<String> = emptyList(),
 ) {
-    override fun equals(other: Any?): Boolean = other is AuditRecord && toString() == other.toString() && targetMerchantId == other.targetMerchantId
+    override fun equals(other: Any?): Boolean =
+        other is AuditRecord && toString() == other.toString() && targetMerchantId == other.targetMerchantId && businessListTargets == other.businessListTargets
 
     override fun hashCode(): Int = toString().hashCode()
 

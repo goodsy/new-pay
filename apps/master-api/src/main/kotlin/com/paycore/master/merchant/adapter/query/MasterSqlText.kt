@@ -32,13 +32,6 @@ internal object MasterSqlText {
      */
     fun registrationNumber(): Field<String> = BUSINESS.REGISTRATION_NUMBER
 
-    /**
-     * BUSINESS-PROFILE-001 §6.2·§9: 사람 이름 마스킹을 SQL에서(원문이 메모리로 오지 않는다) — 첫 code point + 나머지 `*`(1글자면 `김*`). Domain `BusinessPiiMask.name`과 같은 모양
-     * (utf8mb4 `LEFT`·`CHAR_LENGTH`는 문자(code point) 단위 — BusinessReaderSpec이 두 결과를 대조한다).
-     */
-    fun maskedPersonName(name: Field<String?>): Field<String?> =
-        DSL.field("CONCAT(LEFT({0}, 1), REPEAT('*', GREATEST(1, CHAR_LENGTH({0}) - 1)))", String::class.java, name)
-
     /** UTC 순간 비교 값: `CAST('yyyy-MM-dd HH:mm:ss.SSS' AS DATETIME(3))` 리터럴(LocalDateTime 바인딩은 JVM 시간대로 해석된다 — JooqEntitlementPropagationReader 관례). */
     fun utcLiteral(at: Instant): Field<LocalDateTime?> = DSL.field("CAST({0} AS DATETIME(3))", LocalDateTime::class.java, DSL.inline(UTC_WALL_CLOCK.format(at)))
 

@@ -48,7 +48,20 @@ export function legacyDraftDetail(n = 3): BusinessDetail {
   return { ...detail, business: { ...detail.business, businessType: null, registrationNumber: '9990000009', merchantCount: 1 } }
 }
 
+/**
+ * 목록 항목(ADMIN 응답 모양). ADMIN-BIZ-UI-FB-001 B3(D-GOV-028 ①): 대표자 `representativeName` + `representativeNameView` — 기본은 원문 역할(OPERATOR·APPROVER) 응답 `RAW`,
+ * `MASKED`는 ADMIN이 가린 값(첫 글자 + 나머지 `*` — `BusinessPiiMask.name` 규칙)을 준다.
+ */
 export function listItemOf(detail: BusinessDetail): BusinessListItem {
+  return listItemWithView(detail, 'RAW')
+}
+
+/** 같은 항목의 `MASKED` 투영(원문 역할 밖 조회자 — ADMIN이 가린 값). `.map(listItemOf)`에 색인이 view로 들어가지 않게 별도 함수로 둔다. */
+export function maskedListItemOf(detail: BusinessDetail): BusinessListItem {
+  return listItemWithView(detail, 'MASKED')
+}
+
+function listItemWithView(detail: BusinessDetail, view: 'RAW' | 'MASKED'): BusinessListItem {
   const first = detail.representatives[0]
   return {
     businessId: detail.business.businessId,
@@ -57,7 +70,8 @@ export function listItemOf(detail: BusinessDetail): BusinessListItem {
     businessType: detail.business.businessType,
     registrationStatus: detail.business.registrationStatus,
     verificationStatus: detail.business.verificationStatus,
-    representativeNameMasked: first ? `${[...first.name][0]}${'*'.repeat([...first.name].length - 1)}` : null,
+    representativeName: first ? (view === 'RAW' ? first.name : `${[...first.name][0]}${'*'.repeat(Math.max(1, [...first.name].length - 1))}`) : null,
+    representativeNameView: view,
     representativeCount: detail.representatives.length,
     merchantCount: detail.business.merchantCount,
     // ADMIN-BIZ-UI-FB-001 B2: '계약 상태'(기본 — 계약·접수 건 없음)·'최초 저장일'(상세 createdAt과 같은 값).

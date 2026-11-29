@@ -41,7 +41,7 @@ class MasterBusinessGatewaySpec : BehaviorSpec({
 
     StubMasterOpsServer.start()
     val json = JsonMapper.builder().build()
-    val golden: JsonNode = json.readTree(requireNotNull(javaClass.getResourceAsStream("/contracts/business-profile-response-shapes-v2.golden.json")).readAllBytes())
+    val golden: JsonNode = json.readTree(requireNotNull(javaClass.getResourceAsStream("/contracts/business-profile-response-shapes-v3.golden.json")).readAllBytes())
     fun g(name: String): String = json.writeValueAsString(golden.get(name))
 
     fun settings(read: Duration = Duration.ofSeconds(2)) = MasterOpsSettings(

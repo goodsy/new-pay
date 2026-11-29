@@ -25,6 +25,12 @@ class MicrometerMerchantOpsMetrics(private val registry: MeterRegistry) : Mercha
         registry.counter(BUSINESS_RULE_DRIFT, "operation", operation).increment()
     }
 
+    /** ADMIN-BIZ-UI-FB-001 B3 §3.7: 목록 원문 대표자 반환 수(label 없음 — 이름·ID·actor 없음). */
+    override fun listRawNamesReturned(count: Int) {
+        require(count >= 0) { "raw name count" }
+        registry.counter(BUSINESS_LIST_RAW_NAMES).increment(count.toDouble())
+    }
+
     override fun rateLimited(kind: String) {
         registry.counter(RATE_LIMITED, "kind", kind).increment()
     }
@@ -49,6 +55,7 @@ class MicrometerMerchantOpsMetrics(private val registry: MeterRegistry) : Mercha
         const val TARGET_LABELS = "paycore.admin.ops.merchant_target_labels"
         const val BUSINESS_LOOKUP = "paycore.admin.merchant_ops.business_lookup"
         const val BUSINESS_RULE_DRIFT = "paycore.admin.merchant_ops.business_rule_drift"
+        const val BUSINESS_LIST_RAW_NAMES = "paycore.admin.ops.business_list_raw_names_returned"
         val BUSINESS_LOOKUP_RESULTS = setOf("FORBIDDEN_FRONT", "FORBIDDEN", "INVALID_INPUT", "RATE_LIMITED", "OK", "UNAVAILABLE", "AUDIT_UNAVAILABLE")
         // MERCHANT-FLOW-001 FLOW-2b: 계약 접수 건 명령 3개(MASTER operation 이름 — ContractIntakeOperation.masterOperation).
         val BUSINESS_OPERATIONS = setOf(

@@ -38,7 +38,7 @@
 | 하위 정보 | 등록정보 1:1(`business_registration`), 대표자·업태/종목·주소·등록 담당자는 **유효기간 행**(종료 = `effective_to` 기록, 물리 삭제 없음 — 교체 이력 보존) |
 | 수정 | 낙관적 잠금(`business.version`), **중요정보 변경 시 사유 필수**(상호·대표자·개업일·법인등록번호·구분 — 기존 값이 있던 항목의 변경·삭제, REGISTERED 사업자는 현재 대표자 집합의 모든 변경), 변경 전후(마스킹) 이력 = MASTER `master_change_history`. 사업자등록번호는 생성 후 변경 불가(TBD-04·D-BIZ-005). 등록 완료는 상태 전이 자체가 변경(같은 내용도 성공 — M-1) |
 | 권한 | 조회(목록·검색·상세·이력·번호 조회) = **OPERATOR·APPROVER**, 등록·수정·등록 완료 = **OPERATOR**(1인 — **D-BIZ-006 ①**, D-MOPS-004·006 ①). 비활성화(P1) 없음 |
-| 개인정보 | 사업자등록번호는 목록·상세·감사·로그·이력 **모두 마스킹**(`123*******`). **→ 대체: D-BIZ-007·D-PII-001 ①②, 현행은 관리자 화면(목록·상세·번호 조회 결과·중복 안내·가맹점 등록 마법사)과 그 조회 응답은 원문(하이픈 표시), 감사 detail·이력 저장값·로그·지표만 마스킹, 목록 조회는 감사 없음(BR-BIZ-030·032, PII-MASKING-POLICY §3 #1)** 대표자·담당자 이름·이메일·전화·주소·법인등록번호는 **상세·수정 화면에서 조회 역할에 원문**(**D-BIZ-006 ②** — 상세 열람마다 감사 `BUSINESS_VIEWED` + 조회 창), 목록·이력·감사·로그는 마스킹 또는 없음(§9) |
+| 개인정보 | 사업자등록번호는 목록·상세·감사·로그·이력 **모두 마스킹**(`123*******`). **→ 대체: D-BIZ-007·D-PII-001 ①②, 현행은 관리자 화면(목록·상세·번호 조회 결과·중복 안내·가맹점 등록 마법사)과 그 조회 응답은 원문(하이픈 표시), 감사 detail·이력 저장값·로그·지표만 마스킹, 목록 조회는 감사 없음(BR-BIZ-030·032, PII-MASKING-POLICY §3 #1)** 대표자·담당자 이름·이메일·전화·주소·법인등록번호는 **상세·수정 화면에서 조회 역할에 원문**(**D-BIZ-006 ②** — 상세 열람마다 감사 `BUSINESS_VIEWED` + 조회 창), 목록·이력·감사·로그는 마스킹 또는 없음(§9) **[변경: D-GOV-028 ①·D-GOV-029 ①③ — ADMIN-BIZ-UI-FB-001 B3] 사업자 목록 대표자는 OPERATOR·APPROVER 원문(그 밖 역할 마스킹), 목록 조회 1회마다 감사 `BUSINESS_LIST_VIEWED` + 반환 키 행(BR-BIZ-401·402·406·408~413)** |
 | API | ADMIN `/api/businesses…`, MASTER `/internal/v1/admin/businesses…`(서명 v1·`ADMIN_SERVICE`, 명령 ID는 서명 본문 — 기존 C-2). 목록 = keyset cursor(안정 정렬, limit ≤ 50). 번호 조회는 **POST 본문**(URL·로그에 번호 없음), 응답에 `registrationStatus`(D-BIZ-006 ③). 명령 지문 = 기존 `m1:` SHA-256(C-9 — HMAC 전환은 B3-3a 일괄, L-13) **→ 대체(C-9 보류): D-GOV-001 ①②·SEC-BIZ-001 `439fa1a`, 현행 지문은 `h1:` 비밀 키 HMAC(`AdminCommandExecutor.kt:444`), 기존 `m1:` 행 비교는 Demo 한정(L-25)** |
 | 화면 | "사업자·가맹점" 메뉴에 **사업자 조회** 탭(목록·상세·이력·수정) + **사업자 등록** 탭(기존 화면을 새 폼으로 교체, 섹션 1~6·8). 가맹점 등록 ①은 새 번호 조회 사용 |
 | 제외 | P1(증빙 F-009, 진위확인 F-010, 사용중지 F-011), AML/KYB·계약·MID·정산·본점/지점 판정, 기존 IMS 연동 일체 |
@@ -111,7 +111,7 @@
 | D-MD-008 | 번호당 사업자 하나(UNIQUE 유지), 10자리 숫자만(정규화 없음 — 화면 하이픈은 표시만), 평문을 로그·이벤트·이력에 남기지 않음 |
 | D-MD-006 | 생명주기 축 불변. INACTIVE ≠ TERMINATED(INACTIVE는 내부 관리 상태, POL-006 — 결제·정산 정지와 무관) |
 | D-MD-004 | 계약 당사자 = Business 그대로. 계약 등록은 등록 상태를 보지 않는다(D-BIZ-001은 가맹점 등록만) |
-| D-MOPS-002 | 목록·이력 미감사, **상세는 감사**(`BUSINESS_VIEWED` — D-BIZ-006 ② 확정) |
+| D-MOPS-002 | 목록·이력 미감사, **상세는 감사**(`BUSINESS_VIEWED` — D-BIZ-006 ② 확정) **[변경: D-GOV-028 ①·D-GOV-029 — ADMIN-BIZ-UI-FB-001 B3] 사업자 목록은 OPERATOR·APPROVER 대표자 원문 + 조회 1회마다 감사 `BUSINESS_LIST_VIEWED`·반환 키 행(BR-BIZ-401·402·408)** |
 | D-MOPS-003 | 번호 정확 일치 조회 = OPERATOR·APPROVER(D-BIZ-006 ①과 같은 집합), 매 시도 감사, oracle 취급(같은 모양·버킷·형식 선검사·값 비노출), 응답 번호 마스킹 **→ 대체: D-BIZ-007·D-PII-001 ①, 현행은 응답 번호 원문(감사는 `brn=123*******` 유지)** |
 | D-MOPS-004·006 ① | 등록·수정·등록 완료 = OPERATOR 1인(D-BIZ-006 ①) |
 | D-MOPS-006 ② | ADMIN 감사는 MASTER 호출 전 시도(`REQUESTED`) + 결과 두 행, ADMIN 명령 표 없음 |
@@ -415,10 +415,10 @@ CALL ${flyway:database}_privilege.set_runtime_table_privileges('business_contact
 경로 ID 형식 위반은 400 `REQUEST_MALFORMED`(값 미반환). 명령의 대상 ID는 **서명 본문**(기존 C-2).
 
 ### 6.2 목록(`BusinessSearchRequestParser` — 엄격 해석, 모든 필드 선택)
-- 필드: `displayNamePrefix`(1~100 code point, `DisplayName` 문자 규칙 — SQL `LIKE ? ESCAPE '!'`, `%`·`_`·`!` 이스케이프, **앞부분 일치**, C-5), `businessType`, `registrationStatus`, `createdFrom`·`createdTo`(KST 날짜 `yyyy-MM-dd`, from ≤ to, `createdTo`는 그 날 끝 포함 — 서버가 KST 00:00 경계의 UTC로 변환), `after`(`biz_` ULID), `limit`(정수 1..50, 기본 20). **`registrationNumber` 필드 없음** — 번호 검색은 §6.3만(목록을 감사 없이 유지, C-6).
+- 필드: `displayNamePrefix`(1~100 code point, `DisplayName` 문자 규칙 — SQL `LIKE ? ESCAPE '!'`, `%`·`_`·`!` 이스케이프, **앞부분 일치**, C-5), `businessType`, `registrationStatus`, `createdFrom`·`createdTo`(KST 날짜 `yyyy-MM-dd`, from ≤ to, `createdTo`는 그 날 끝 포함 — 서버가 KST 00:00 경계의 UTC로 변환), `after`(`biz_` ULID), `limit`(정수 1..50, 기본 20). **`registrationNumber` 필드 없음** — 번호 검색은 §6.3만(목록을 감사 없이 유지, C-6). **[변경: D-GOV-028 ①·D-GOV-029 — ADMIN-BIZ-UI-FB-001 B3] 사업자 목록은 OPERATOR·APPROVER 대표자 원문 + 조회 1회마다 감사 `BUSINESS_LIST_VIEWED`·반환 키 행(BR-BIZ-401·402·408)**
 - 정렬: `business_id` **내림차순**(ULID — 생성 순 최신 먼저, 유일 → 안정), keyset `business_id < after`, `limit + 1`행.
 - 항목(jOOQ `JooqBusinessDirectoryReader`, `REPEATABLE_READ` 읽기 전용): `businessId`, `businessName`, `registrationNumberMasked`(SQL 마스킹) **→ 대체: D-BIZ-007·D-PII-001 ①·BRN-UNMASK-001, 현행 필드는 `registrationNumber` 원문 10자리(`BusinessProfileJson.kt:19,35,101`)**, `businessType`(null 가능), `registrationStatus`, `verificationStatus`, `representativeNameMasked`(현재 대표자 첫 순서 이름 — SQL에서 첫 글자 + `*`, 없으면 null), `representativeCount`(현재), `merchantCount`, `updatedAt`. 응답 `{"items":[…],"next":"biz_…"|null}`.
-- **원문 번호·대표자 원문·연락처는 SELECT 목록에 없다**(시험: select 필드 집합 단언).
+- **원문 번호·대표자 원문·연락처는 SELECT 목록에 없다**(시험: select 필드 집합 단언). **[변경: D-GOV-028 ① — ADMIN-BIZ-UI-FB-001 B3] 대표자는 현재 첫 순서 이름 원문을 SELECT하고 응답 키 `representativeName`(골든 `business-profile-response-shapes-v3`, v2 파일 보존), 역할별 마스킹·목록 조회 감사는 ADMIN(§7.4 추가 행). 연락처·주소·법인등록번호는 여전히 SELECT하지 않는다. View `toString`은 마스킹(BR-BIZ-043). MASTER·ADMIN·화면 같은 배포 단위(옛 키 → ADMIN 503 fail-closed).**
 - **→ 추가: ADMIN-BIZ-UI-FB-001 B2(사용자 Demo 검토 2026-11-29, D-GOV-008 ②⑥)** — 항목 12키: `merchantCount` 뒤에 `contractSummary`(`{"kind","status"}` — `CONTRACT` + 최신 사업자 계약 상태(조회 시각 MASTER 시계로 Domain `BusinessContract.statusAt` 계산, 효력 전·유효·정지·해지·만료) / 계약이 없으면 `INTAKE` + 최신 접수 건 상태(상담 중·계약서 접수·계약 완료·계약 불가) / 둘 다 없으면 `NONE` + null — 표시용, 판정은 등록 관문)와 `createdAt`('최초 저장일' = `business.created_at`), 그 뒤 `updatedAt`. 같은 읽기 전용 RR TX에서 쪽 사업자들의 최신 계약(머리 1 + 버전·범위·닫기·사건 4)·최신 접수 건(1)을 `IN (…)` 일괄로 읽는다(쪽 크기와 무관한 고정 문장 수, 사유 원문 미조회). 저장 계약 행이 Domain 불변식을 어기면 목록 503 + 값 없는 경보 `alert=BUSINESS_CONTRACT_LOAD_INVARIANT scope=businessList`(번호 조회 MINOR-3와 같은 fail-closed). golden `business-profile-response-shapes-v2` 같은 판(ADMIN 사본 바이트 동일)·ADMIN `BUSINESS_LIST` 모양 — **MASTER·ADMIN 같은 배포 단위**(MERCHANT-CODE-001 C-22 관례: ADMIN 모양 검사가 키 집합 정확 일치라 한쪽만 배포하면 목록 503 fail-closed, 과도기 모양 없음 — FLOW-2d `businessContractStatus`와 같은 방식).
 
 ### 6.3 번호 조회(합친 MERCHANT-BIZ-LOOKUP-001 — `BusinessLookupRequestParser`)
@@ -492,7 +492,7 @@ CALL ${flyway:database}_privilege.set_runtime_table_privileges('business_contact
 - 명령: 200 `{"outcome":"SUCCEEDED","reference":"biz_…","replayed"}` / `{"outcome":"REJECTED","rejection","replayed","existing"?}` — `existing`은 **중복 거절 + 행위자가 조회 역할 보유**일 때만(D-BIZ-003; create는 OPERATOR라 항상 보유 — 판정은 코드로 남긴다). 400 `INVALID_INPUT`(+`fieldErrors`), 403, 409 `IDEMPOTENCY_KEY_REUSED`(기존 code — `KEY_REUSED`는 감사 결과 code, E-19), 429 `RATE_LIMITED`, 503 `MASTER_BUSY`·`MASTER_OUTCOME_UNKNOWN`·`MASTER_RETRY_SAME_KEY`·`AUDIT_UNAVAILABLE`(기존 code). 오류 본문에 입력 값 없음.
 - 거절 문구는 화면 표(§8.5).
 
-### 7.4 감사(ADMIN `admin_audit_event`, migration 없음)
+### 7.4 감사(ADMIN `admin_audit_event`, migration 없음 — **[변경: ADMIN-BIZ-UI-FB-001 B3] 목록 감사 반환 키 자식 표 ADMIN V19·V20**)
 | action | 결과 code | detail(고정 key=value) | targetRef |
 |---|---|---|---|
 | `BUSINESS_BRN_LOOKUP` | FORBIDDEN·INVALID_INPUT·RATE_LIMITED·OK·UNAVAILABLE | `brn=123*******;results=N` / `brn=INVALID` | 찾으면 businessId |
@@ -500,6 +500,7 @@ CALL ${flyway:database}_privilege.set_runtime_table_privileges('business_contact
 | `BUSINESS_CREATE` | REQUESTED·OK·REJECTED·KEY_REUSED·BUSY·OUTCOME_UNKNOWN·FORBIDDEN·INVALID_INPUT·RATE_LIMITED | `sub=<8>;status=DRAFT|REGISTERED;brn=123*******`(+`replayed`·`rejection`) | 성공 = 만든 ID, **중복 = 기존 ID**(D-BIZ-003, C-14), 그 밖 없음 |
 | `BUSINESS_UPDATE` | 같음 | `sub=<8>;version=<n>;reason=PRESENT|ABSENT`(+`replayed`·`rejection`) | businessId |
 | `BUSINESS_REGISTRATION_COMPLETE` | 같음 | 같음 | businessId |
+| `BUSINESS_LIST_VIEWED` **[추가: D-GOV-028 ①·D-GOV-029 ①③ — ADMIN-BIZ-UI-FB-001 B3, ADMIN V19·V20]** | OK·FORBIDDEN·RATE_LIMITED·UNAVAILABLE(형식 오류 400은 감사 없음) | `name=N` 또는 `name=Y;nameLen=<code point 수>;type=…;status=…;from=…;to=…;after=…;limit=…;count=<반환 수>;more=Y`(또는 `N`, 값 없음 `-`, 형식 검사 전 FORBIDDEN의 틀린 값 `INVALID`, 해석 실패 본문 `body=MALFORMED`) + **반환 사업자 키 자식 표** `admin_audit_business_list_item`(OK만, 응답 순서, 쪽당 최대 50 — 같은 ADMIN 로컬 TX, 실패하면 둘 다 rollback·목록 미반환 503) | 없음 |
 - action 길이 ≤ 30자(≤ 48). 사유 원문·이름·연락처·주소·상호는 ADMIN 감사·로그·지표에 없다(C-13). 변경 항목·전후 값은 MASTER 이력이 권위(같은 correlationId `mos.<submissionId>`로 대조).
 - 기존 action(`MERCHANT_BUSINESS_REGISTER`·`MERCHANT_BRN_SEARCHED`)의 기존 행·의미 불변.
 
@@ -513,7 +514,7 @@ CALL ${flyway:database}_privilege.set_runtime_table_privileges('business_contact
 
 ### 8.2 사업자 조회 탭(`BusinessesScreen.tsx`)
 - 검색: 사업자등록번호(`RegistrationNumberInput` — 입력 시 다른 조건 비활성, "조회"는 번호 조회 API, 결과 0/1을 같은 표 모양으로 **→ 대체: D-ADMIN-UI-010 ⑦, 현행은 짧은 결과 모양(번호·상호·등록 상태·상세)**), 상호(앞부분 일치 안내), 사업체 구분, 등록 상태, 등록일 기간. 서버 페이징("더 보기" — keyset).
-- 표 열: 사업자등록번호(마스킹), 상호, 대표자(마스킹 + "외 N명"), 사업체 구분(미입력 = "미입력"), 등록 상태(임시저장/등록 완료), 진위확인("미검증"), 가맹점 수, 수정일. **Business ID 열 없음**(X-4). **→ 대체: D-BIZ-007·D-PII-001 ①②(번호 열), D-ADMIN-UI-010 ②(진위확인 열), 현행은 사업자등록번호 원문(하이픈)·목록 조회 감사 없음, 진위확인 열 없음(늘 같은 값 — DB·API 유지)**
+- 표 열: 사업자등록번호(마스킹), 상호, 대표자(마스킹 + "외 N명"), 사업체 구분(미입력 = "미입력"), 등록 상태(임시저장/등록 완료), 진위확인("미검증"), 가맹점 수, 수정일. **Business ID 열 없음**(X-4). **→ 대체: D-BIZ-007·D-PII-001 ①②(번호 열), D-ADMIN-UI-010 ②(진위확인 열), 현행은 사업자등록번호 원문(하이픈)·목록 조회 감사 없음, 진위확인 열 없음(늘 같은 값 — DB·API 유지)** **[변경: D-GOV-028 ①·D-GOV-029 — ADMIN-BIZ-UI-FB-001 B3] 사업자 목록은 OPERATOR·APPROVER 대표자 원문 + 조회 1회마다 감사 `BUSINESS_LIST_VIEWED`·반환 키 행(BR-BIZ-401·402·408)**
   **→ 추가: ADMIN-BIZ-UI-FB-001 B2(사용자 Demo 검토 2026-11-29, D-GOV-008 ②⑥)** — 현행 열: 사업자등록번호·상호·대표자·사업체 구분·등록 상태·**계약 상태**(계약 = 효력 전/유효/정지/해지/만료, 계약 전 = "계약 진행 · 상담 중/계약서 접수/계약 완료/계약 불가", 둘 다 없음 = "없음" — MASTER `contractSummary`, §6.2)·가맹점 수·**최초 저장일**(`createdAt` KST)·수정일·상세. 상세 머리 계약 배지도 계약이 없고 접수 건이 있으면 최신 접수 건 상태를 보인다.
 - 상세: 섹션 1~6 읽기(원문) **→ 대체: D-ADMIN-UI-011 ②(D-ADMIN-UI-010 ⑥ 대체), 현행은 OPERATOR에게 항상 편집 폼 + 하단 '저장'(조회 역할은 읽기 표시, 사용중지 사업자는 §8.6), 별도 '수정' 버튼 없음. 탭 = 기본정보·연결 가맹점(D-ADMIN-UI-010 ⑧)·변경 이력**, 상태 배지, "등록 완료는 내부 기본정보 등록 완료를 뜻하며 진위확인·AML/KYB·계약 승인이 아닙니다." 한 줄(정책 §4), 버튼(OPERATOR): 수정, (DRAFT) 이어서 입력·등록 완료, (REGISTERED) "이 사업자로 가맹점 등록"(기존 handoff `startWithBusiness`·`registrationHandoffState` 재사용). 이력 탭: 시각·행위자·종류·사유·항목별 전후(마스킹).
 
@@ -550,7 +551,7 @@ CALL ${flyway:database}_privilege.set_runtime_table_privileges('business_contact
 | 사업자등록번호 | `123*******` **→ 대체: D-BIZ-007·D-PII-001 ①②, 현행은 원문(하이픈)·목록 감사 없음** | `123*******`(평문 없음 — D-BIZ-006 ②, Q-MOPS-04 대기) **→ 대체: D-BIZ-007·D-PII-001 ①③, 현행은 원문(하이픈), Q-MOPS-04 닫힘** | `123*******`(저장값 — 현행 그대로) | `brn=123*******`(현행 그대로) | 없음 |
 | 법인등록번호 | 없음 | 원문 | `110111*******` | 없음 | 없음 |
 | 상호·영문 상호·업태·종목·개업일 | 상호만 | 원문 | 원문(비개인정보로 취급 — 개인사업자 상호에 이름이 들어갈 수 있음은 L-3) | 없음 | 없음 |
-| 대표자·담당자 이름 | 대표자 첫 글자 + `*`(예 `홍**`) | 원문 | `홍**`(첫 code point + 나머지 `*`, 1글자면 `김*`) | 없음 | 없음 |
+| 대표자·담당자 이름 | 대표자 첫 글자 + `*`(예 `홍**`) **[변경: D-GOV-028 ①·D-GOV-029 — ADMIN-BIZ-UI-FB-001 B3] 사업자 목록 대표자 = OPERATOR·APPROVER 원문, 그 밖 역할 마스킹, 목록 조회마다 감사 + 반환 키(PII-MASKING-POLICY §3 #3)** | 원문 | `홍**`(첫 code point + 나머지 `*`, 1글자면 `김*`) | 없음 | 없음 |
 | 이메일(사업체·담당자) | 없음 | 원문 | `a***@e***.com`(local 첫 글자, domain 첫 라벨 첫 글자, 마지막 라벨 유지) | 없음 | 없음 |
 | 전화(사업체·담당자) | 없음 | 원문 | `****5678`(끝 4자리) | 없음 | 없음 |
 | 주소 | 없음 | 원문 | 우편번호 + 기본주소 앞 두 어절 + ` ***`, 상세주소 `***` | 없음 | 없음 |

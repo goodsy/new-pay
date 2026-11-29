@@ -38,8 +38,8 @@ import java.util.UUID
 
 /**
  * BUSINESS-PROFILE-001 BIZ-2-7(§6.2~§6.5 — jOOQ 조회 adapter, 실제 MySQL 8.4): 목록 keyset(`business_id` 내림차순·`limit + 1`·next)·필터(상호 앞부분 — `%`·`_`·`!` 이스케이프,
- * 구분·상태·KST 기간 경계)·**가맹점 0개 사업자 포함**(Named Fixture `withoutMerchants`/`withMerchant` — 가맹점 검색에는 없음 대조), **SELECT 목록 단언**(원문 번호·대표자 원문·연락처 없음
- * — SQL 포획), 대표자 SQL 마스킹 = `BusinessPiiMask.name`, 번호 조회 0/1 + `registrationStatus`, 상세(현재 행만·표시 순서·원문·한 RO RR TX), 이력(쪽 20·nextAfter·사유·마스킹 변경·
+ * 구분·상태·KST 기간 경계)·**가맹점 0개 사업자 포함**(Named Fixture `withoutMerchants`/`withMerchant` — 가맹점 검색에는 없음 대조), **SELECT 목록 단언**(원문 번호·대표자 이름 원문(B3), 연락처 없음
+ * — SQL 포획), 대표자 원문(ADMIN-BIZ-UI-FB-001 B3 T3-01 — D-GOV-028 ①, toString 마스킹), 번호 조회 0/1 + `registrationStatus`, 상세(현재 행만·표시 순서·원문·한 RO RR TX), 이력(쪽 20·nextAfter·사유·마스킹 변경·
  * 옛 경로 행). 데이터는 공식 Use Case로만 만든다. 공유 DB이므로 시험마다 고유 상호 접두를 쓴다.
  */
 @MasterDbTest
@@ -99,20 +99,6 @@ class BusinessReaderSpec(
         }
     }
 
-    /** [column]의 모든 등장이 `LEFT(`·`CHAR_LENGTH(` 안(마스킹 함수 인자)인가 — 그 밖 등장(원문 SELECT)은 [allowedAfter]로 끝나는 비교만 허용. */
-    fun onlyMasked(statement: String, column: String, allowedAfter: String? = null): Boolean {
-        val token = "`$column`"
-        var i = statement.indexOf(token)
-        while (i >= 0) {
-            val before = statement.substring(maxOf(0, i - 80), i)
-            val masked = Regex("(?i)(left|char_length)\\((`[A-Za-z0-9_]+`\\.)*$").containsMatchIn(before)
-            val compared = allowedAfter != null && statement.startsWith(allowedAfter, i + token.length)
-            if (!masked && !compared) return false
-            i = statement.indexOf(token, i + token.length)
-        }
-        return true
-    }
-
     Given("BIZ-2-7 the list (keyset business_id desc, filters, businesses without merchants)") {
         Then("keyset paging walks every match once in business_id descending order with limit + 1 / next; businesses without merchants are listed (D-BIZ-004)") {
             val p = prefix()
@@ -132,7 +118,7 @@ class BusinessReaderSpec(
             merchantOps.search(MerchantSearchFilter(businessId = withMerchant.businessId)).items.map { it.merchantId } shouldBe listOf(merchantId.value)
         }
 
-        Then("items: raw number (D-BIZ-007), type, status, NOT_CHECKED, first current representative masked in SQL (= BusinessPiiMask.name), current representative count") {
+        Then("items: raw number (D-BIZ-007), type, status, NOT_CHECKED, first current representative raw (T3-01 — D-GOV-028 ①), current representative count") {
             val p = prefix()
             val corp = BusinessCommandFixture.withoutMerchants(businesses, name = "${p}법인", type = BusinessType.CORPORATION, profile = BusinessFixtures.corporationProfile())
             val draft = BusinessCommandFixture.withoutMerchants(businesses, name = "${p}임시", status = BusinessRegistrationStatus.DRAFT)
@@ -146,23 +132,27 @@ class BusinessReaderSpec(
                 it.businessType shouldBe "CORPORATION"
                 it.registrationStatus shouldBe "REGISTERED"
                 it.verificationStatus shouldBe "NOT_CHECKED"
-                it.representativeNameMasked shouldBe BusinessPiiMask.name("이공동")
-                it.representativeNameMasked shouldBe "이**"
+                // 기대값 변경(ADMIN-BIZ-UI-FB-001 B3 T3-01 — D-GOV-028 ① 정책 반영, 완화 아님): 목록 대표자는 현재 첫 순서 대표자 **원문**(역할별 마스킹은 ADMIN이 한다 — 명세 §3.1 (A)).
+                it.representativeName shouldBe "이공동"
+                // BR-BIZ-043(로그 비노출): View 값은 원문이어도 toString에는 마스킹만(T3-03).
+                it.toString() shouldNotContain "이공동"
+                it.toString() shouldContain "representativeName=${BusinessPiiMask.name("이공동")}"
                 it.representativeCount shouldBe 2L
             }
             items.getValue(draft.businessId.value).let {
                 it.registrationStatus shouldBe "DRAFT"
-                it.representativeNameMasked.shouldBeNull()
+                it.representativeName.shouldBeNull()
+                it.toString() shouldContain "representativeName=null"
                 it.representativeCount shouldBe 0L
             }
-            // 1글자·서로게이트 첫 글자도 Domain 마스킹과 같다.
+            // 1글자·서로게이트 첫 글자도 원문 그대로(잘림·마스킹 없음).
             listOf("김", "😀대표").forEach { name ->
                 val b = BusinessCommandFixture.withoutMerchants(
-                    businesses, name = "${p}마스킹$name",
+                    businesses, name = "${p}원문$name",
                     profile = BusinessFixtures.individualProfile().copy(representatives = listOf(BusinessFixtures.sole(name))),
                 )
-                query.search(BusinessSearchFilter(displayNamePrefix = DisplayName("${p}마스킹$name"))).items.single { it.businessId == b.businessId.value }
-                    .representativeNameMasked shouldBe BusinessPiiMask.name(name)
+                query.search(BusinessSearchFilter(displayNamePrefix = DisplayName("${p}원문$name"))).items.single { it.businessId == b.businessId.value }
+                    .representativeName shouldBe name
             }
         }
 
@@ -204,7 +194,7 @@ class BusinessReaderSpec(
             range("2026-10-09", "2026-10-10").toSet() shouldBe setOf(late, next)
         }
 
-        Then("§6.2 SELECT list (SQL capture): the number raw (D-BIZ-007), the representative name only inside the mask; no contact, address, corporate number or email column") {
+        Then("§6.2 SELECT list (SQL capture): the number raw (D-BIZ-007), the representative name raw only from the current-representative subquery (T3-01); no contact, address, corporate number or email column") {
             val p = prefix()
             BusinessCommandFixture.withoutMerchants(businesses, name = "${p}선택목록", profile = BusinessFixtures.canaryProfile())
             val (page, statements) = sql { query.search(BusinessSearchFilter(displayNamePrefix = DisplayName(p))) }
@@ -213,7 +203,10 @@ class BusinessReaderSpec(
             withClue(search) {
                 // 기대값 변경(BRN-UNMASK-001 — D-BIZ-007): 목록은 원문 번호 열을 그대로 읽는다(대조 — 실제로 SELECT한다). 대표자 이름 마스킹은 그대로.
                 search shouldContain "`registration_number`"
-                onlyMasked(search, "name") shouldBe true
+                // 기대값 변경(ADMIN-BIZ-UI-FB-001 B3 T3-01 — D-GOV-028 ①): 대표자 이름은 마스킹 없이 SELECT한다(SQL 마스킹 식 없음). 이름 열은 대표자 하위 질의에서만 읽는다.
+                search shouldNotContain "REPEAT('*'"
+                Regex("`name`").findAll(search).count() shouldBe 1
+                search shouldContain "`business_representative`.`name`"
                 listOf("email", "phone_number", "base_address", "detail_address", "corporate_registration_number", "business_contact", "business_address")
                     .forEach { search shouldNotContain "`$it`" }
             }

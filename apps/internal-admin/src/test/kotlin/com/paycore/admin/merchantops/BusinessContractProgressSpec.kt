@@ -10,6 +10,7 @@ import com.paycore.admin.merchantops.application.BusinessQueryService
 import com.paycore.admin.merchantops.application.BusinessReadWindow
 import com.paycore.admin.merchantops.application.provided.BusinessQueryResult
 import com.paycore.admin.merchantops.application.provided.BusinessSearchCriteria
+import com.paycore.admin.merchantops.application.required.BusinessOpsMetrics
 import com.paycore.admin.merchantops.application.required.BusinessReadLimits
 import com.paycore.admin.merchantops.application.required.MasterBusinessCommand
 import com.paycore.admin.merchantops.application.required.MasterBusinessCommandResult
@@ -142,7 +143,13 @@ class BusinessContractProgressSpec : BehaviorSpec({
         val window = BusinessReadWindow(object : BusinessReadLimits {
             override val businessReadsPerMinute = businessReads
         }) { 0L }
-        val query = BusinessQueryService(tx, sessions, recorder, gateway, window, metrics, { now }, null) // BIZ-CRIT-APPROVAL-001 S3: 대기 SPI 없음(인자 보강)
+        // ADMIN-BIZ-UI-FB-001 B3: 목록 원문 지표 Port 인자 보강(이 Spec은 목록을 부르지 않는다).
+        val businessMetrics = object : BusinessOpsMetrics {
+            override fun lookup(result: String) = Unit
+            override fun ruleDrift(operation: String) = Unit
+            override fun listRawNamesReturned(count: Int) = Unit
+        }
+        val query = BusinessQueryService(tx, sessions, recorder, gateway, window, metrics, businessMetrics, { now }, null) // BIZ-CRIT-APPROVAL-001 S3: 대기 SPI 없음(인자 보강)
         fun auditRows() = audits.map { "${it.action}|${it.resultCode}|${it.detail}|${it.targetRef}" }
     }
 

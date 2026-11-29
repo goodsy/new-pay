@@ -585,7 +585,13 @@ export interface BusinessListItem {
   businessType: BusinessType | null
   registrationStatus: BusinessRegistrationStatus
   verificationStatus: string
-  representativeNameMasked: string | null
+  /**
+   * ADMIN-BIZ-UI-FB-001 B3(D-GOV-028 ①): 현재 첫 순서 대표자 이름 — ADMIN이 조회자 역할로 투영한 값(OPERATOR·APPROVER = 원문, 그 밖 = 가린 값). 화면은 다시 가리거나 풀지 않는다.
+   * 원문은 App 메모리 목록에만 둔다(URL·저장소 없음 — D-ADMIN-UI-004 ③).
+   */
+  representativeName: string | null
+  /** 위 값의 종류(`RAW` 원문 / `MASKED` 가린 값). */
+  representativeNameView: 'RAW' | 'MASKED'
   representativeCount: number
   merchantCount: number
   /** ADMIN-BIZ-UI-FB-001 B2 '계약 상태'(MASTER 계산 — 표시용): 최신 사업자 계약 상태 / 계약이 없으면 최신 접수 건 상태 / 둘 다 없음. */

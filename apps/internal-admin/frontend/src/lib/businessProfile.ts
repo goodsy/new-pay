@@ -447,10 +447,10 @@ export function formatPhone(digits: string): string {
 /** 법인등록번호 표시 `000000-0000000`(보내는 값은 숫자만). */
 export const formatCorporateNumber = (digits: string) => (digits.length <= 6 ? digits : `${digits.slice(0, 6)}-${digits.slice(6)}`)
 
-/** 목록 대표자 표시: 마스킹 이름 + "외 N명"(§8.2). */
-export function representativeSummary(masked: string | null, count: number): string {
-  if (masked === null || count === 0) return '미입력'
-  return count > 1 ? `${masked} 외 ${count - 1}명` : masked
+/** 목록 대표자 표시: ADMIN 투영 이름(원문 또는 가린 값 — ADMIN-BIZ-UI-FB-001 B3) + "외 N명"(§8.2). */
+export function representativeSummary(name: string | null, count: number): string {
+  if (name === null || count === 0) return '미입력'
+  return count > 1 ? `${name} 외 ${count - 1}명` : name
 }
 
 // ── 변경 항목 표시(이력·승인 상세 공용) ─────────────────────────────────

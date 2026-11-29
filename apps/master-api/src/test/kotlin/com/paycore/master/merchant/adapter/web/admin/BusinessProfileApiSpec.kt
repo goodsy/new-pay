@@ -597,11 +597,14 @@ class BusinessProfileApiSpec(
             val list = post(BusinessBodies.SEARCHES, """{"displayNamePrefix":"조회모양 법인","limit":1}""").tree()
             list.keys() shouldBe listOf("items", "next")
             list.get("items").get(0).keys() shouldBe listOf(
-                "businessId", "businessName", "registrationNumber", "businessType", "registrationStatus", "verificationStatus", "representativeNameMasked",
+                // 기대값 변경(ADMIN-BIZ-UI-FB-001 B3 T3-02 — D-GOV-028 ①, v3): 목록 대표자 키 `representativeName`(원문).
+                "businessId", "businessName", "registrationNumber", "businessType", "registrationStatus", "verificationStatus", "representativeName",
                 // 기대값 변경(ADMIN-BIZ-UI-FB-001 B2 — 추가형·완화 아님): '계약 상태' contractSummary(kind·status)·'최초 저장일' createdAt.
                 "representativeCount", "merchantCount", "contractSummary", "createdAt", "updatedAt",
             )
             list.get("items").get(0).get("contractSummary").toString() shouldBe """{"kind":"NONE","status":null}"""
+            // T3-01·T3-02(D-GOV-028 ①): 현재 첫 순서 대표자 원문(역할별 마스킹은 ADMIN).
+            list.get("items").get(0).get("representativeName").asString() shouldBe "이공동"
             val found = post(BusinessBodies.LOOKUPS, """{"registrationNumber":"$n"}""")
             // 기대값 변경(BRN-UNMASK-001 — D-BIZ-007·D-PII-001 ①): 조회 응답 번호는 저장 원문 10자리(응답 필드 `registrationNumber` — v2 계약, M-1).
             // 기대값 변경(MERCHANT-FLOW-001 FLOW-2d — Coordinator 결정(가역) (a): 가맹점 등록 ① 사전 안내용 응답 키 추가, 완화 아님): `businessContractStatus`(계약 없음 = null).
@@ -642,6 +645,7 @@ class BusinessProfileApiSpec(
             val bodies = mutableListOf<String>()
             // BRN-UNMASK-001(D-BIZ-007·D-PII-001 ①): 번호를 원문으로 주는 조회 응답(목록·번호 조회·상세·중복 요약)은 따로 모은다 — 번호 캔어리만 대조군, 개인정보 캔어리는 여전히 0건.
             val numberBodies = mutableListOf<String>()
+            val listBodies = mutableListOf<String>()
             var detail = ""
             recorder.statements.clear()
             recorder.recording = true
@@ -660,7 +664,9 @@ class BusinessProfileApiSpec(
                 bodies += invalid.body()
                 val badEmail = BusinessBodies.with(BusinessBodies.canary(), "contacts", listOf(BusinessBodies.contact(BusinessFixtures.CANARY_REPRESENTATIVE, "x@" + BusinessFixtures.CANARY_PHONE)))
                 bodies += post(BusinessBodies.CREATE, BusinessBodies.create(number = BusinessFixtures.CANARY_NUMBER, content = badEmail)).body()
-                numberBodies += post(BusinessBodies.SEARCHES, """{"displayNamePrefix":"캔어리","limit":50}""").body()
+                // 기대값 변경(ADMIN-BIZ-UI-FB-001 B3 — D-GOV-028 ①, 정책 반영·완화 아님): 목록은 대표자 원문도 준다 — 목록 응답은 따로 모아 번호·대표자 캔어리만 대조군,
+                // 연락처·주소 캔어리는 여전히 0건. 로그·admin_request·이력·Outbox 0건 단언은 그대로(목록 대표자 원문 포함).
+                listBodies += post(BusinessBodies.SEARCHES, """{"displayNamePrefix":"캔어리","limit":50}""").body()
                 numberBodies += post(BusinessBodies.LOOKUPS, """{"registrationNumber":"${BusinessFixtures.CANARY_NUMBER}"}""").body()
                 bodies += get(BusinessBodies.history(id)).body()
                 detail = get(BusinessBodies.detail(id)).body()
@@ -674,12 +680,15 @@ class BusinessProfileApiSpec(
             val captured = recorder.statements.toList()
             captured.count { it.contains("`registration_number`") } shouldBeGreaterThanOrEqual 3
             captured.filterNot(::numberOnlyMaskedOrBound).isNotEmpty() shouldBe true
-            numberBodies.size shouldBeGreaterThanOrEqual 3
+            numberBodies.size shouldBeGreaterThanOrEqual 2
             numberBodies.forEach { it shouldContain BusinessFixtures.CANARY_NUMBER }
+            listBodies.size shouldBe 1
+            listBodies.forEach { it shouldContain BusinessFixtures.CANARY_NUMBER; it shouldContain "\"representativeName\":\"${BusinessFixtures.CANARY_REPRESENTATIVE}\"" }
             canaries.forEach { c ->
                 withClue(c) {
                     bodies.forEach { it shouldNotContain c }
                     if (c != BusinessFixtures.CANARY_NUMBER) numberBodies.forEach { it shouldNotContain c }
+                    if (c != BusinessFixtures.CANARY_NUMBER && c != BusinessFixtures.CANARY_REPRESENTATIVE) listBodies.forEach { it shouldNotContain c }
                     lines.forEach { it shouldNotContain c }
                     count(
                         "SELECT COUNT(*) FROM admin_request WHERE CONCAT_WS('|', operation, idempotency_key, request_record_id, request_fingerprint, actor_ref, result_code, " +

@@ -329,6 +329,8 @@ class AdminDatabaseAccountSpec(private val container: MySQLContainer) : Behavior
             // ACQ-ADMIN-001 B1-A V8: 재매입 요청 고정 값 INSERT-only.
             "admin_acquiring_ops_command" to "SELECT, INSERT",
             "admin_approval_request" to "SELECT, INSERT",
+            // 기대값 변경(ADMIN-BIZ-UI-FB-001 B3 V20 — 목록 증가, 완화 아님): 사업자 목록 감사 반환 키 행 INSERT-only(T3-15 — 감사와 같이 append-only).
+            "admin_audit_business_list_item" to "SELECT, INSERT",
             "admin_audit_event" to "SELECT, INSERT",
             "admin_bootstrap" to "SELECT, INSERT",
             // 기대값 변경(BIZ-CRIT-APPROVAL-001 S3 V18 — 목록 증가, 완화 아님): 사업자 중요정보 변경 요청 고정 값 INSERT-only.
@@ -373,6 +375,8 @@ class AdminDatabaseAccountSpec(private val container: MySQLContainer) : Behavior
             "admin_merchant_ops_command",
             // 기대값 변경(BIZ-CRIT-APPROVAL-001 S3 V18): 사업자 중요정보 변경 명령 행도 INSERT-only.
             "admin_business_change_command",
+            // 기대값 변경(ADMIN-BIZ-UI-FB-001 B3 V20 — T3-15): 사업자 목록 감사 반환 키 행 UPDATE·DELETE 1142.
+            "admin_audit_business_list_item",
         )
 
         /** 초기화 스크립트의 ADMIN 건너뜀 안내(정확한 문구 — .env.example 수렴 절차가 "이 줄이 없어야 한다"로 참조). */
@@ -396,6 +400,7 @@ class AdminDatabaseAccountSpec(private val container: MySQLContainer) : Behavior
             "admin_ops_reconciliation_finding" to "finding_id", "admin_acquiring_ops_command" to "approval_id",
             "admin_merchant_ops_command" to "approval_id",
             "admin_business_change_command" to "approval_id",
+            "admin_audit_business_list_item" to "event_id",
         )
         fun firstColumn(table: String): String = FIRST_COLUMN.getValue(table)
     }

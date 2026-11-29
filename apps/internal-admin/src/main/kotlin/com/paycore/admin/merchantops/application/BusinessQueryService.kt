@@ -8,6 +8,7 @@ import com.paycore.admin.merchantops.application.provided.BusinessPendingApprova
 import com.paycore.admin.merchantops.application.provided.BusinessQueryResult
 import com.paycore.admin.merchantops.application.provided.BusinessQueryUseCase
 import com.paycore.admin.merchantops.application.provided.BusinessSearchCriteria
+import com.paycore.admin.merchantops.application.required.BusinessOpsMetrics
 import com.paycore.admin.merchantops.application.required.MasterBusinessGateway
 import com.paycore.admin.merchantops.application.required.MasterCallResult
 import com.paycore.admin.merchantops.application.required.MerchantOpsMetrics
@@ -22,11 +23,15 @@ import java.time.format.ResolverStyle
 
 /**
  * [BusinessQueryUseCase](BUSINESS-PROFILE-001 §7.2). 순서 = 앞단(감사 없음) → 권한 [BusinessPermissions.VIEW](D-BIZ-006 ①) → 형식(MASTER `BusinessSearchRequestParser` 규칙 복제 — 400, MASTER 미호출)
- * → 사업자 조회 창([BusinessReadWindow] — 번호 조회와 공유, m-2) → MASTER(TX 밖) → (상세만) 감사 `BUSINESS_VIEWED` → 반환.
+ * → 사업자 조회 창([BusinessReadWindow] — 번호 조회와 공유, m-2) → MASTER(TX 밖) → 감사(상세 `BUSINESS_VIEWED`, 목록 `BUSINESS_LIST_VIEWED` — ADMIN-BIZ-UI-FB-001 B3; 이력은 없음) → 반환.
  * - 상세(MERCHANT-FLOW-001 FLOW-1): 찾은 상세에는 '계약 진행' 섹션([BusinessContractProgress] — 키 `contractProgress`)을 붙인다. 섹션 조회 실패는 상세를 실패시키지 않는다.
  * - 상세(D-BIZ-006 ②): 개인정보 원문을 돌려주므로 **열람마다 반환 전 감사**(OK·NOT_FOUND·UNAVAILABLE), 역할 부족 `FORBIDDEN`·창 초과 `RATE_LIMITED`도 1행(열람 시도 기록). 감사 실패 →
  *   [BusinessQueryResult.AuditUnavailable](결과 미반환). targetRef = businessId(형식이 맞을 때).
- * - 목록·이력: 감사 없음(D-MOPS-002), 창 초과는 지표 `rate_limited{kind=BUSINESS_READ}`만.
+ * - 목록(ADMIN-BIZ-UI-FB-001 B3 — D-GOV-028 ①·D-GOV-029 ①③, 명세 §3.4~§3.7): 대표자 원문을 돌려줄 수 있으므로 **API 호출 1회마다 감사** `BUSINESS_LIST_VIEWED`(targetRef null) —
+ *   앞단 → 역할(VIEW 밖 `FORBIDDEN`, 해석 실패 본문 `body=MALFORMED`) → 형식(400 감사 없음) → 창(`RATE_LIMITED`) → MASTER(DB TX 밖) → 감사(`OK` + 반환 키 행 / `UNAVAILABLE`, ADMIN 로컬 TX 하나)
+ *   → 반환. 감사 실패 = [BusinessQueryResult.AuditUnavailable](결과 미반환). detail = 고정 key=value(상호 접두는 유무·글자 수만 — 원문·digest 없음). 대표자는 [BusinessListProjection]으로
+ *   역할 투영(OPERATOR·APPROVER 원문, 그 밖 마스킹)하고 원문 반환 수를 지표로 남긴다(label 없음).
+ * - 이력: 감사 없음(D-MOPS-002), 창 초과는 지표 `rate_limited{kind=BUSINESS_READ}`만.
  * 로그: 연산·결과 분류만(상호 접두·번호·이름 없음).
  */
 @Service
@@ -37,6 +42,7 @@ class BusinessQueryService internal constructor(
     private val gateway: MasterBusinessGateway,
     private val window: BusinessReadWindow,
     private val metrics: MerchantOpsMetrics,
+    private val businessMetrics: BusinessOpsMetrics,
     clock: () -> Instant,
     private val pendingChanges: BusinessPendingApprovals?,
 ) : BusinessQueryUseCase {
@@ -49,21 +55,83 @@ class BusinessQueryService internal constructor(
         gateway: MasterBusinessGateway,
         window: BusinessReadWindow,
         metrics: MerchantOpsMetrics,
+        businessMetrics: BusinessOpsMetrics,
         pendingChanges: BusinessPendingApprovals,
-    ) : this(transactionManager, sessions, recorder, gateway, window, metrics, Instant::now, pendingChanges)
+    ) : this(transactionManager, sessions, recorder, gateway, window, metrics, businessMetrics, Instant::now, pendingChanges)
 
     private val audit = BusinessAudit(transactionManager, sessions, recorder)
     private val contractProgress = BusinessContractProgress(sessions, clock)
 
     override fun search(actorId: String, criteria: BusinessSearchCriteria, context: AdminRequestContext): BusinessQueryResult {
-        viewer(actorId) ?: return BusinessQueryResult.Forbidden
+        val view = audit.frontGate(actorId) ?: return BusinessQueryResult.Forbidden
+        fun audited(resultCode: String, outcome: BusinessQueryResult, count: Int = 0, more: Boolean = false, targets: List<String> = emptyList()): BusinessQueryResult =
+            if (audit.record(view, context, context.correlationId, LIST_VIEWED, resultCode, listDetail(criteria, count, more), null, targets)) outcome
+            else BusinessQueryResult.AuditUnavailable
+
+        if (view.roles.none { it in BusinessPermissions.VIEW }) return audited("FORBIDDEN", BusinessQueryResult.Forbidden)
         if (!wellFormed(criteria)) return BusinessQueryResult.InvalidInput
-        if (!window.admit(actorId)) return rateLimited()
-        return found(gateway.search(criteria)).also { log.info("operation=business-search result={}", it.javaClass.simpleName) }
+        if (!window.admit(actorId)) {
+            metrics.rateLimited(BUSINESS_READ)
+            return audited("RATE_LIMITED", BusinessQueryResult.RateLimited)
+        }
+        val result = when (val reply = gateway.search(criteria)) {
+            is MasterCallResult.Found -> projected(view.roles, reply.document)?.let { page ->
+                val outcome = audited("OK", BusinessQueryResult.Found(page.document), page.keys.size, page.more, page.keys)
+                // 원문 반환 수는 실제로 돌려줄 때만(감사 성공 뒤) 센다 — MASKED 투영은 0.
+                if (outcome is BusinessQueryResult.Found) businessMetrics.listRawNamesReturned(page.rawNames)
+                outcome
+            } ?: audited("UNAVAILABLE", BusinessQueryResult.Unavailable(UNREADABLE))
+            MasterCallResult.NotFound -> audited("UNAVAILABLE", BusinessQueryResult.Unavailable(UNEXPECTED_NOT_FOUND))
+            is MasterCallResult.Unavailable -> audited("UNAVAILABLE", BusinessQueryResult.Unavailable(reply.reason))
+        }
+        return result.also { log.info("operation=business-search result={}", it.javaClass.simpleName) }
     }
 
-    override fun rejectMalformedSearch(actorId: String): BusinessQueryResult =
-        if (viewer(actorId) == null) BusinessQueryResult.Forbidden else BusinessQueryResult.InvalidInput
+    override fun rejectMalformedSearch(actorId: String, context: AdminRequestContext): BusinessQueryResult {
+        val view = audit.frontGate(actorId) ?: return BusinessQueryResult.Forbidden
+        if (view.roles.any { it in BusinessPermissions.VIEW }) return BusinessQueryResult.InvalidInput
+        return if (audit.record(view, context, context.correlationId, LIST_VIEWED, "FORBIDDEN", MALFORMED_BODY, null)) BusinessQueryResult.Forbidden
+        else BusinessQueryResult.AuditUnavailable
+    }
+
+    /** 투영된 목록 한 쪽: 화면 문서, 반환 키(응답 순서), 다음 쪽 여부, 원문으로 돌려준 비null 대표자 수. */
+    private class ProjectedPage(val document: Map<String, Any?>, val keys: List<String>, val more: Boolean, val rawNames: Int)
+
+    /** MASTER 문서(모양 검사 통과분)를 역할로 투영한다. 예상 밖 구조면 null(→ UNAVAILABLE — fail-closed). */
+    private fun projected(roles: Set<String>, document: Map<String, Any?>): ProjectedPage? {
+        val items = (document["items"] as? List<*>)?.map { it as? Map<*, *> ?: return null } ?: return null
+        val projectedItems = items.map { item ->
+            @Suppress("UNCHECKED_CAST")
+            BusinessListProjection.project(roles, item as Map<String, Any?>)
+        }
+        val keys = items.map { it["businessId"] as? String ?: return null }
+        val next = document["next"]
+        return ProjectedPage(linkedMapOf("items" to projectedItems, "next" to next), keys, next != null, BusinessListProjection.rawNameCount(roles, items))
+    }
+
+    /**
+     * 목록 감사 detail(명세 §3.5 — 고정 key 순서, `;` 구분 — 감사 detail 문법 `key=value(;key=value)*`): 상호 접두는 유무·code point 수만(D-GOV-029 ①), 열거·날짜·after는 형식이 맞을 때만
+     * 그 값, 틀리면 `INVALID`(형식 검사 전 FORBIDDEN 행 — 입력 원문 없음), 없으면 `-`. limit 없음 = MASTER 기본 20(MASTER `BusinessSearchFilter.DEFAULT_LIMIT` 복제). count·more는 OK 외 0·N.
+     */
+    private fun listDetail(c: BusinessSearchCriteria, count: Int, more: Boolean): String {
+        fun token(value: String?, ok: (String) -> Boolean) = when {
+            value == null -> NONE
+            ok(value) -> value
+            else -> INVALID
+        }
+        val name = c.displayNamePrefix?.let { "name=Y;nameLen=" + it.codePointCount(0, it.length) } ?: "name=N"
+        return listOf(
+            name,
+            "type=" + token(c.businessType) { it in BUSINESS_TYPES },
+            "status=" + token(c.registrationStatus) { it in REGISTRATION_STATUSES },
+            "from=" + token(c.createdFrom) { date(it) != null },
+            "to=" + token(c.createdTo) { date(it) != null },
+            "after=" + token(c.after) { BusinessAudit.BUSINESS_ID.matches(it) },
+            "limit=" + (c.limit?.let { if (it in 1..MAX_LIMIT) it.toString() else INVALID } ?: DEFAULT_LIMIT.toString()),
+            "count=$count",
+            "more=" + if (more) "Y" else "N",
+        ).joinToString(";")
+    }
 
     override fun detail(actorId: String, businessId: String, context: AdminRequestContext): BusinessQueryResult {
         val view = audit.frontGate(actorId) ?: return BusinessQueryResult.Forbidden
@@ -144,14 +212,8 @@ class BusinessQueryService internal constructor(
         }.also { log.info("operation=business-change-evidence result={}", it.javaClass.simpleName) }
     }
 
-    /** 앞단 + 조회 권한(감사 없음 — 목록·이력). */
+    /** 앞단 + 조회 권한(감사 없음 — 이력). */
     private fun viewer(actorId: String): AdminSessionView? = audit.frontGate(actorId)?.takeIf { v -> v.roles.any { it in BusinessPermissions.VIEW } }
-
-    private fun found(result: MasterCallResult): BusinessQueryResult = when (result) {
-        is MasterCallResult.Found -> BusinessQueryResult.Found(result.document)
-        MasterCallResult.NotFound -> BusinessQueryResult.Unavailable(UNEXPECTED_NOT_FOUND)
-        is MasterCallResult.Unavailable -> BusinessQueryResult.Unavailable(result.reason)
-    }
 
     private fun rateLimited(): BusinessQueryResult {
         metrics.rateLimited(BUSINESS_READ)
@@ -176,6 +238,12 @@ class BusinessQueryService internal constructor(
     private companion object {
         val log = LoggerFactory.getLogger(BusinessQueryService::class.java)
         const val VIEWED = "BUSINESS_VIEWED"
+        const val LIST_VIEWED = "BUSINESS_LIST_VIEWED"
+        const val MALFORMED_BODY = "body=MALFORMED"
+        const val NONE = "-"
+        const val INVALID = "INVALID"
+        const val UNREADABLE = "RESPONSE_UNREADABLE"
+        const val DEFAULT_LIMIT = 20
         const val EVIDENCE_VIEWED = "BUSINESS_CHANGE_EVIDENCE_VIEWED"
         const val APPROVER = "APPROVER"
         const val ACTOR_PREFIX = "admin:"

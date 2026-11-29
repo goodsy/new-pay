@@ -147,6 +147,7 @@ class ContractIntakeCommandServiceSpec : BehaviorSpec({
                 override fun ruleDrift(operation: String) {
                     metrics += "drift:$operation"
                 }
+                override fun listRawNamesReturned(count: Int) = Unit
             },
         ) { now }
         fun rows() = audits.map { "${it.action}|${it.resultCode}|${it.detail}|${it.targetRef}" }

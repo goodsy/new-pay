@@ -87,6 +87,8 @@ class AdminPersistenceMappingSpec(private val emf: EntityManagerFactory, private
             "admin_acquiring_ops_command" to com.paycore.admin.approval.adapter.persistence.JpaAcquiringOpsCommandEntity::class.java,
             // MERCHANT-OPS-002 B2-2 V9: 가맹점 승인 요청 고정 값(INSERT-only).
             "admin_merchant_ops_command" to com.paycore.admin.approval.adapter.persistence.JpaMerchantOpsCommandEntity::class.java,
+            // ADMIN-BIZ-UI-FB-001 B3 V19: 사업자 목록 감사 반환 키 행(INSERT-only — 복합 키 event_id·ordinal은 앱이 넣는다).
+            "admin_audit_business_list_item" to com.paycore.admin.audit.adapter.persistence.JpaAdminAuditBusinessListItemEntity::class.java,
         ).forEach { (table, type) ->
             val (_, insertable, ids) = selectables(type)
             val autoIncrement = when (table) {
@@ -105,8 +107,10 @@ class AdminPersistenceMappingSpec(private val emf: EntityManagerFactory, private
     }
 
     test("append-only tables are mapped as immutable entities (Hibernate never issues UPDATE — runtime has no UPDATE: 1142)") {
-        listOf(JpaAdminRoleEventEntity::class.java, JpaAdminAuditEventEntity::class.java, JpaOperatorCancelCommandEntity::class.java).associateWith { persister(it).isMutable } shouldBe
-            mapOf(JpaAdminRoleEventEntity::class.java to false, JpaAdminAuditEventEntity::class.java to false, JpaOperatorCancelCommandEntity::class.java to false)
+        // 기대값 변경(ADMIN-BIZ-UI-FB-001 B3 — 목록 증가): 사업자 목록 감사 반환 키 행도 @Immutable(V20 권한 SELECT·INSERT와 두 겹).
+        val listItem = com.paycore.admin.audit.adapter.persistence.JpaAdminAuditBusinessListItemEntity::class.java
+        listOf(JpaAdminRoleEventEntity::class.java, JpaAdminAuditEventEntity::class.java, JpaOperatorCancelCommandEntity::class.java, listItem).associateWith { persister(it).isMutable } shouldBe
+            mapOf(JpaAdminRoleEventEntity::class.java to false, JpaAdminAuditEventEntity::class.java to false, JpaOperatorCancelCommandEntity::class.java to false, listItem to false)
     }
 
     test("generated columns (pending_key, unresolved_key) are not mapped — the database computes them from status") {

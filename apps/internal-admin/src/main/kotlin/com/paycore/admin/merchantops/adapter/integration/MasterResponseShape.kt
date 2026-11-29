@@ -261,7 +261,7 @@ internal sealed interface MasterResponseShape {
             "items" to Arr(obj("merchantId" to MERCHANT_ID, "merchantName" to DISPLAY_NAME, "merchantCode" to MERCHANT_CODE), max = 50),
         )
 
-        // ---------------------------------------------------------------- BUSINESS-PROFILE-001 BIZ-3(§6.2~§6.8 — 골든 business-profile-response-shapes-v2, ADMIN 바이트 동일 사본)
+        // ---------------------------------------------------------------- BUSINESS-PROFILE-001 BIZ-3(§6.2~§6.8 — 골든 business-profile-response-shapes-v3, ADMIN 바이트 동일 사본)
 
         /** 사업자 문자열(MASTER `BusinessTextRule`과 같은 문자 규칙 — 제어문자·짝 없는 서로게이트·앞뒤 공백 금지) + code point 상한. */
         private fun plain(maxCodePoints: Int) = Text(Regex("^(?! )[^\\u0000-\\u001F\\u007F-\\u009F\\uD800-\\uDFFF]+(?<! )$"), maxCodePoints)
@@ -303,14 +303,15 @@ internal sealed interface MasterResponseShape {
         )
 
         /**
-         * 목록(§6.2 — 항목 12키, 50 이하, keyset `next`). 번호 원문(D-BIZ-007), 대표자 원문·연락처 없음. ADMIN-BIZ-UI-FB-001 B2: `contractSummary`('계약 상태')·`createdAt`('최초 저장일' —
-         * D-GOV-008 ②). MASTER와 **같은 배포 단위**(MERCHANT-CODE-001 C-22 관례 — 한쪽만 올라가면 키 집합이 달라 목록이 503 fail-closed, 과도기 모양을 받지 않는다).
+         * 목록(§6.2 — 항목 12키, 50 이하, keyset `next`). 번호 원문(D-BIZ-007), 연락처 없음. ADMIN-BIZ-UI-FB-001 B2: `contractSummary`('계약 상태')·`createdAt`('최초 저장일' —
+         * D-GOV-008 ②). ADMIN-BIZ-UI-FB-001 B3(D-GOV-028 ①, 골든 v3): 대표자 `representativeName` **원문**(옛 `representativeNameMasked`는 해석 불가 — ADMIN이 역할로 투영한다).
+         * MASTER와 **같은 배포 단위**(MERCHANT-CODE-001 C-22 관례 — 한쪽만 올라가면 키 집합이 달라 목록이 503 fail-closed, 과도기 모양을 받지 않는다).
          */
         val BUSINESS_LIST: MasterResponseShape = obj(
             "items" to Arr(
                 obj(
                     "businessId" to BUSINESS_ID, "businessName" to DISPLAY_NAME, "registrationNumber" to REGISTRATION_NUMBER, "businessType" to opt(BUSINESS_TYPE),
-                    "registrationStatus" to REGISTRATION_STATUS, "verificationStatus" to VERIFICATION_STATUS, "representativeNameMasked" to opt(PERSON_NAME),
+                    "registrationStatus" to REGISTRATION_STATUS, "verificationStatus" to VERIFICATION_STATUS, "representativeName" to opt(PERSON_NAME),
                     "representativeCount" to COUNT, "merchantCount" to COUNT, "contractSummary" to BUSINESS_CONTRACT_SUMMARY, "createdAt" to TIME, "updatedAt" to TIME,
                 ),
                 max = 50,

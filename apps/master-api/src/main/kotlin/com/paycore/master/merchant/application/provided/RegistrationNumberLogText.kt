@@ -8,3 +8,8 @@ internal fun registrationNumberLogText(raw: String): String = raw.take(VISIBLE_D
 
 private const val VISIBLE_DIGITS = 3
 private const val MASKED_DIGITS = 7
+
+/**
+ * ADMIN-BIZ-UI-FB-001 B3(BR-BIZ-043 — 명세 §3.3·§3.8): 목록 View는 대표자 이름 원문을 담지만(D-GOV-028 ①) `toString`에는 Domain [BusinessPiiMask.name] 마스킹만 쓴다. null은 그대로.
+ */
+internal fun representativeNameLogText(raw: String?): String? = raw?.let { com.paycore.master.merchant.domain.BusinessPiiMask.name(it) }

@@ -61,7 +61,7 @@ class BusinessHttpSpec(
 
     StubMasterOpsServer.start()
     val json = JsonMapper.builder().build()
-    val golden: JsonNode = json.readTree(requireNotNull(BusinessHttpSpec::class.java.getResourceAsStream("/contracts/business-profile-response-shapes-v2.golden.json")).readAllBytes())
+    val golden: JsonNode = json.readTree(requireNotNull(BusinessHttpSpec::class.java.getResourceAsStream("/contracts/business-profile-response-shapes-v3.golden.json")).readAllBytes())
     fun g(name: String): String = json.writeValueAsString(golden.get(name))
     var subSeq = System.nanoTime() % 1_000_000L
     fun sub() = "%032x".format(++subSeq)
@@ -110,7 +110,11 @@ class BusinessHttpSpec(
             send(client, post("/api/businesses/searches"), "{}").let {
                 it.status shouldBe 200
                 it.getHeader("Cache-Control")!! shouldContain "no-store"
-                json.readTree(it.contentAsString) shouldBe golden.get("list")
+                // 기대값 변경(ADMIN-BIZ-UI-FB-001 B3 — D-GOV-028 ①, 추가형): ADMIN이 역할 투영 키 representativeNameView를 대표자 키 바로 뒤에 붙인다(APPROVER = RAW, 원문 그대로).
+                // 그 키를 빼면 MASTER 골든 v3 목록과 정확히 같다.
+                val body = json.readTree(it.contentAsString)
+                (0 until body.get("items").size()).map { i -> (body.get("items").get(i) as ObjectNode).remove("representativeNameView").asString() } shouldBe listOf("RAW", "RAW")
+                body shouldBe golden.get("list")
             }
             // 기대값 변경(MERCHANT-FLOW-001 FLOW-1 — 완화 아님): 상세 응답 = MASTER 상세 문서 그대로 + ADMIN '계약 진행' 섹션 키 1개. 이 시험은 섹션 응답을 등록하지 않았으므로
             // 섹션은 fail-safe 표시(available=false — Coordinator 결정 Q1)이고 상세 문서 부분은 이전과 같은 골든과 정확히 같아야 한다.
@@ -131,8 +135,9 @@ class BusinessHttpSpec(
             send(client, put("/api/businesses/$id"), BusinessInputFixture.changeJson(sub())).status shouldBe 403
             send(client, post("/api/businesses/$id/registration"), BusinessInputFixture.changeJson(sub())).status shouldBe 403
             StubMasterOpsServer.received.size shouldBe before
+            // 기대값 변경(ADMIN-BIZ-UI-FB-001 B3 — D-GOV-028 ①, 정책 반영): 목록 조회도 1행(BUSINESS_LIST_VIEWED, targetRef 없음 — 반환 키는 자식 표).
             audits(approver.account.id.value).map { it.split('|').let { c -> "${c[0]}|${c[1]}|${c[3]}" } } shouldBe listOf(
-                "BUSINESS_VIEWED|OK|$id", "BUSINESS_BRN_LOOKUP|OK|biz_01JC0000000000000000000001",
+                "BUSINESS_LIST_VIEWED|OK|-", "BUSINESS_VIEWED|OK|$id", "BUSINESS_BRN_LOOKUP|OK|biz_01JC0000000000000000000001",
                 "BUSINESS_CREATE|FORBIDDEN|-", "BUSINESS_UPDATE|FORBIDDEN|$id", "BUSINESS_REGISTRATION_COMPLETE|FORBIDDEN|$id",
             )
 
@@ -151,7 +156,7 @@ class BusinessHttpSpec(
             send(op, put("/api/businesses/$id"), BusinessInputFixture.changeJson(sub(), version = 1, reason = "상호 정정")).status shouldBe 200
             send(op, post("/api/businesses/$id/registration"), BusinessInputFixture.changeJson(sub(), version = 2)).status shouldBe 200
             audits(operator.account.id.value).map { it.split('|').let { c -> "${c[0]}|${c[1]}" } } shouldBe listOf(
-                "BUSINESS_VIEWED|OK", "BUSINESS_CREATE|REQUESTED", "BUSINESS_CREATE|OK", "BUSINESS_UPDATE|REQUESTED", "BUSINESS_UPDATE|OK",
+                "BUSINESS_LIST_VIEWED|OK", "BUSINESS_VIEWED|OK", "BUSINESS_CREATE|REQUESTED", "BUSINESS_CREATE|OK", "BUSINESS_UPDATE|REQUESTED", "BUSINESS_UPDATE|OK",
                 "BUSINESS_REGISTRATION_COMPLETE|REQUESTED", "BUSINESS_REGISTRATION_COMPLETE|OK",
             )
         }
@@ -185,8 +190,10 @@ class BusinessHttpSpec(
             send(client, post("/api/businesses/registration-number-lookups"), """{"registrationNumber":"${BusinessInputFixture.randomNumber()}"}""").status shouldBe 429
             masterCalls() shouldBe 30
             sectionCalls() shouldBe 10
-            audits(account.account.id.value).map { it.split('|').let { c -> "${c[0]}|${c[1]}" } }.takeLast(2) shouldBe
-                listOf("BUSINESS_VIEWED|RATE_LIMITED", "BUSINESS_BRN_LOOKUP|RATE_LIMITED")
+            // 기대값 변경(ADMIN-BIZ-UI-FB-001 B3 T3-07 — D-GOV-028 ①): 31번째 목록도 RATE_LIMITED 1행(상세 다음 순서로 호출).
+            audits(account.account.id.value).map { it.split('|').let { c -> "${c[0]}|${c[1]}" } }.takeLast(3) shouldBe
+                listOf("BUSINESS_VIEWED|RATE_LIMITED", "BUSINESS_LIST_VIEWED|RATE_LIMITED", "BUSINESS_BRN_LOOKUP|RATE_LIMITED")
+            audits(account.account.id.value).count { it.startsWith("BUSINESS_LIST_VIEWED|OK|") } shouldBe 10
         }
         Then("the settings key has no default and is 1..10000 (startup fails otherwise); main and test yml carry Demo 30") {
             shouldThrow<IllegalArgumentException> { BusinessOpsSettings(null) }.message shouldBe "paycore.admin.merchant-ops.business-reads-per-minute is required"
@@ -489,8 +496,9 @@ class BusinessHttpSpec(
             val migrations = File(System.getProperty("user.dir")).resolve("src/main/resources/db/migration/admin").list()!!.sorted()
             // BIZ-3 기준(HEAD 5dab2e7) ADMIN migration 8개 그대로(사업자 관리는 감사 action·targetRef 형식 변경이 없어 migration 불필요 — §1.4).
             // 기대값 변경(BIZ-CRIT-APPROVAL-001 S3 V17 — 추가형): 사업자 중요정보 변경 승인 migration 1개만 더해진다(BIZ-3 사업자 관리 자체는 여전히 migration 없음).
-            migrations.size shouldBe 9
-            migrations.filter { it.contains("business", ignoreCase = true) } shouldBe listOf("V17__business_critical_change_approval.sql")
+            // 기대값 변경(ADMIN-BIZ-UI-FB-001 B3 V19 — 추가형): 사업자 목록 감사 반환 키 표 migration 1개(D-GOV-029 ③). 그 밖 사업자 관리 migration은 여전히 없다.
+            migrations.size shouldBe 10
+            migrations.filter { it.contains("business", ignoreCase = true) } shouldBe listOf("V17__business_critical_change_approval.sql", "V19__business_list_audit_item.sql")
         }
     }
 })

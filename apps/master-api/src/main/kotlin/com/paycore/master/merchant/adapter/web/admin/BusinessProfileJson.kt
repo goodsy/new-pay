@@ -8,7 +8,7 @@ import com.paycore.master.merchant.application.provided.ContractIntakeSectionVie
 import com.paycore.master.merchant.domain.BusinessFieldError
 
 /**
- * 사업자 MASTER 내부 응답 모양(BUSINESS-PROFILE-001 §6.2~§6.7 — 골든 `business-profile-response-shapes-v2`). 필드 이름·순서 고정, 값 없는 필드는 `null`.
+ * 사업자 MASTER 내부 응답 모양(BUSINESS-PROFILE-001 §6.2~§6.7 — 골든 `business-profile-response-shapes-v3`; ADMIN-BIZ-UI-FB-001 B3: 목록 `representativeName` 원문 — D-GOV-028 ①, ADMIN과 같은 배포 단위). 필드 이름·순서 고정, 값 없는 필드는 `null`.
  * view에 없는 값(원문 사업자등록번호·이력 detail의 다른 키)은 여기서도 만들 수 없다. 시각은 `…T…Z` ms 3자리, 날짜는 `yyyy-MM-dd`.
  */
 object BusinessProfileJson {
@@ -18,7 +18,7 @@ object BusinessProfileJson {
             linkedMapOf(
                 "businessId" to it.businessId, "businessName" to it.businessName, "registrationNumber" to it.registrationNumber,
                 "businessType" to it.businessType, "registrationStatus" to it.registrationStatus, "verificationStatus" to it.verificationStatus,
-                "representativeNameMasked" to it.representativeNameMasked, "representativeCount" to it.representativeCount, "merchantCount" to it.merchantCount,
+                "representativeName" to it.representativeName, "representativeCount" to it.representativeCount, "merchantCount" to it.merchantCount,
                 "contractSummary" to linkedMapOf("kind" to it.contractSummary.kind.name, "status" to it.contractSummary.status),
                 "createdAt" to AdminChannelResponses.time(it.createdAt), "updatedAt" to AdminChannelResponses.time(it.updatedAt),
             )

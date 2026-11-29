@@ -9,6 +9,7 @@ import com.paycore.master.merchant.application.provided.BusinessHistoryPage
 import com.paycore.master.merchant.application.provided.BusinessSummary
 import com.paycore.master.merchant.domain.BusinessFieldError
 import com.paycore.master.merchant.domain.BusinessFieldErrorCode
+import io.kotest.assertions.withClue
 import io.kotest.core.spec.style.BehaviorSpec
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldNotContain
@@ -19,7 +20,7 @@ import java.time.LocalDate
 
 /**
  * BUSINESS-PROFILE-001 §6.8(BIZ-2 골든 — 교차 배치 계약): 고정 Demo 값 view를 응답 Map 생성기 [BusinessProfileJson]으로 만들고 기본 `JsonMapper`(관리 채널 `AdminChannelResponses`와 같은
- * 빌더 호출)로 직렬화한 **압축 JSON 문자열**이 골든 `business-profile-response-shapes-v2.golden.json`의 항목을 같은 mapper로 다시 직렬화한 문자열과 같다(키 순서·값 비교).
+ * 빌더 호출)로 직렬화한 **압축 JSON 문자열**이 골든 `business-profile-response-shapes-v3.golden.json`의 항목을 같은 mapper로 다시 직렬화한 문자열과 같다(키 순서·값 비교).
  * 항목: 목록·번호 조회 찾음/못 찾음·상세·이력·명령 성공·재생·중복 거절(existing)·다른 거절·400 fieldErrors(정확히 10개 — 값은 모두 Demo 값, 운영값 아님). 실제 HTTP 응답의 키 구조가 이 골든과 같음은 BusinessProfileApiSpec이 확인한다.
  * **ADMIN 사본은 BIZ-3에서 바이트 동일로 추가한다**(`apps/internal-admin/src/test/resources/contracts/` — ADMIN `MasterResponseShape` 해석, MERCHANT-CODE-001 §1.5 교훈). 이 골든을 바꾸면
  * 그 사본도 함께 바꾼다.
@@ -28,7 +29,7 @@ class BusinessProfileShapeGoldenSpec : BehaviorSpec({
 
     val mapper = JsonMapper.builder().build()
     val golden: JsonNode = mapper.readTree(
-        BusinessProfileShapeGoldenSpec::class.java.getResource("/contracts/business-profile-response-shapes-v2.golden.json")!!.readText(Charsets.UTF_8),
+        BusinessProfileShapeGoldenSpec::class.java.getResource("/contracts/business-profile-response-shapes-v3.golden.json")!!.readText(Charsets.UTF_8),
     )
     fun same(produced: Map<String, Any?>, key: String) = mapper.writeValueAsString(produced) shouldBe mapper.writeValueAsString(golden.get(key))
     fun at(text: String) = Instant.parse(text)
@@ -42,6 +43,14 @@ class BusinessProfileShapeGoldenSpec : BehaviorSpec({
             BusinessProfileShapeGoldenSpec::class.java.getResource("/contracts/business-profile-response-shapes-v1.golden.json") shouldBe null
             mapper.writeValueAsString(golden) shouldNotContain "registrationNumberMasked"
         }
+        Then("ADMIN-BIZ-UI-FB-001 B3 T3-02 (D-GOV-028 ①): the contract is v3 — list items carry representativeName (raw); the v2 file is kept unchanged (old key) and no longer read") {
+            val v2 = mapper.readTree(BusinessProfileShapeGoldenSpec::class.java.getResource("/contracts/business-profile-response-shapes-v2.golden.json")!!.readText(Charsets.UTF_8))
+            v2.get("list").get("items").get(0).has("representativeNameMasked") shouldBe true
+            mapper.writeValueAsString(golden) shouldNotContain "representativeNameMasked"
+            golden.get("list").get("items").get(0).get("representativeName").asString() shouldBe "DEMO 대표"
+            // v2 → v3은 목록 대표자 키 하나만 바뀐다(다른 모양 동일).
+            golden.propertyNames().toList().filter { it != "list" }.forEach { key -> withClue(key) { golden.get(key) shouldBe v2.get(key) } }
+        }
         Then("NIT-1 the golden holds exactly the ten §6.8 shapes (no extra or missing top-level key)") {
             golden.propertyNames().toList() shouldBe listOf(
                 "list", "lookupFound", "lookupNotFound", "detail", "history", "commandSucceeded", "commandReplayed", "duplicateRejected", "otherRejected", "validationFailed",
@@ -54,8 +63,9 @@ class BusinessProfileShapeGoldenSpec : BehaviorSpec({
                     BusinessDirectoryPage(
                         listOf(
                             // 기대값 변경(ADMIN-BIZ-UI-FB-001 B2 — 사용자 Demo 검토, 추가형·완화 아님): 항목에 '계약 상태' `contractSummary`(kind·status)와 '최초 저장일' `createdAt`.
+                            // 기대값 변경(ADMIN-BIZ-UI-FB-001 B3 — D-GOV-028 ①, v3): 목록 대표자 = 원문(`representativeName`).
                             BusinessDirectoryItem(
-                                id, name, "0000000000", "INDIVIDUAL", "REGISTERED", "NOT_CHECKED", "D******", 1, 1,
+                                id, name, "0000000000", "INDIVIDUAL", "REGISTERED", "NOT_CHECKED", "DEMO 대표", 1, 1,
                                 BusinessContractSummary(BusinessContractSummary.Kind.CONTRACT, "ACTIVE"), at("2026-11-17T00:30:00Z"), at("2026-11-17T01:00:00Z"),
                             ),
                             BusinessDirectoryItem(

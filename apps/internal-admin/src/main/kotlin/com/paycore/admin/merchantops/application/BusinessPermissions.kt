@@ -9,6 +9,12 @@ object BusinessPermissions {
     /** 목록·상세·이력·번호 조회(합친 BIZ-LOOKUP 포함 — D-BIZ-006 ①, MERCHANT-BIZ-LOOKUP-001 "권한 OPERATOR"를 사용자 결정으로 변경). */
     val VIEW: Set<String> = setOf("OPERATOR", "APPROVER")
 
+    /**
+     * ADMIN-BIZ-UI-FB-001 B3(D-GOV-028 ① — 사용자 결정 2026-11-29): 사업자 **목록** 대표자명 원문 조회 = OPERATOR·APPROVER, 그 밖 역할은 마스킹([BusinessListProjection]).
+     * 지금은 [VIEW]와 같은 집합이지만 공유하지 않는다(VIEW가 넓어져도 원문 범위가 따라 넓어지지 않게 — 위 분리 원칙). UNMASK는 관여하지 않는다(BR-BIZ-297 KYC 전용).
+     */
+    val LIST_REPRESENTATIVE_RAW: Set<String> = setOf("OPERATOR", "APPROVER")
+
     /** 생성(DRAFT·REGISTERED — D-BIZ-006 ①). */
     val CREATE: Set<String> = setOf("OPERATOR")
 

@@ -108,7 +108,9 @@ class AdminSchemaSpec(private val container: MySQLContainer, private val dataSou
             } shouldBe listOf(
                 // 기대값 변경(B2-2 MERCHANT-OPS-002 §9.5 V9): 가맹점 승인 명령 표 admin_merchant_ops_command 추가.
                 // 기대값 변경(BIZ-CRIT-APPROVAL-001 S3 V17 — 목록 증가, 완화 아님): 사업자 중요정보 변경 명령 표 admin_business_change_command 추가.
-                "admin_account", "admin_acquiring_ops_command", "admin_approval_request", "admin_audit_event", "admin_bootstrap", "admin_business_change_command", "admin_enrollment_code",
+                // 기대값 변경(ADMIN-BIZ-UI-FB-001 B3 V19 — 목록 증가, 완화 아님): 사업자 목록 감사 반환 키 표 admin_audit_business_list_item 추가(D-GOV-029 ③).
+                "admin_account", "admin_acquiring_ops_command", "admin_approval_request", "admin_audit_business_list_item", "admin_audit_event", "admin_bootstrap",
+                "admin_business_change_command", "admin_enrollment_code",
                 "admin_merchant_ops_command", "admin_operator_cancel_command", "admin_ops_reconciliation_checkpoint", "admin_ops_reconciliation_finding", "admin_owner_execution",
                 "admin_recovery_episode", "admin_role_event", "admin_session", "admin_session_attributes", "flyway_schema_history",
             )
@@ -765,6 +767,38 @@ class AdminSchemaSpec(private val container: MySQLContainer, private val dataSou
                 }
                 head + ":" + Regex("ALGORITHM=[A-Z]+(, LOCK=[A-Z]+)?$").find(s)?.value
             } shouldBe listOf("audit-columns:ALGORITHM=INSTANT", "audit-index:ALGORITHM=INPLACE, LOCK=NONE", "audit-checks:ALGORITHM=COPY", "approval-target:ALGORITHM=COPY")
+        }
+
+        Then("ADMIN-BIZ-UI-FB-001 B3 V19 (§3.5a — D-GOV-029 ③): admin_audit_business_list_item = (event_id FK, ordinal 1..50, business_id biz_<ULID>) PK (event_id, ordinal); no PII column") {
+            runtime().use { c ->
+                c.update(
+                    "INSERT INTO admin_audit_event (occurred_at, actor_kind, actor_id, action, result_code, correlation_id) " +
+                        "VALUES ('2026-11-29 01:00:00.000', 'ADMIN', 'adm_v19', 'BUSINESS_LIST_VIEWED', 'OK', 'v19-schema')",
+                ) shouldBe 1
+                val eventId = c.scalar("SELECT MAX(event_id) FROM admin_audit_event WHERE correlation_id = 'v19-schema'").toString().toLong()
+                fun insert(event: Long, ordinal: Int, business: String) =
+                    c.errorCodeOf("INSERT INTO admin_audit_business_list_item (event_id, ordinal, business_id) VALUES (?, ?, ?)", event, ordinal, business)
+                val biz = "biz_01JC0000000000000000000001"
+                listOf(
+                    insert(eventId, 1, biz), insert(eventId, 50, "biz_01JC0000000000000000000002"),
+                    insert(eventId, 1, "biz_01JC0000000000000000000003"), // PK 중복
+                    insert(eventId, 0, biz), insert(eventId, 51, biz), // ordinal 1..50
+                    insert(eventId, 2, "mer_01JC0000000000000000000001"), insert(eventId, 3, "biz_01jc0000000000000000000001"), insert(eventId, 4, "biz_01JC000000000000000000000U"),
+                    insert(eventId + 1_000_000, 1, biz), // FK
+                ) shouldBe listOf(null, null, 1062, 3819, 3819, 3819, 3819, 3819, 1452)
+            }
+            root().use { c ->
+                c.column(
+                    "SELECT CONCAT(column_name, ':', column_type, ':', is_nullable) FROM information_schema.columns WHERE table_schema = ? AND table_name = 'admin_audit_business_list_item' " +
+                        "ORDER BY ordinal_position",
+                    ADMIN_DATABASE,
+                ) shouldBe listOf("event_id:bigint:NO", "ordinal:smallint:NO", "business_id:varchar(30):NO")
+                c.column(
+                    "SELECT CONCAT(index_name, ':', GROUP_CONCAT(column_name ORDER BY seq_in_index)) FROM information_schema.statistics WHERE table_schema = ? " +
+                        "AND table_name = 'admin_audit_business_list_item' GROUP BY index_name ORDER BY index_name",
+                    ADMIN_DATABASE,
+                ).toSet() shouldBe setOf("PRIMARY:event_id,ordinal", "ix_admin_audit_business_list_item_business:business_id,event_id")
+            }
         }
 
         Then("V11 unresolved_key (C-35): one unresolved approval per target group per merchant — same group 1062, different groups coexist, B2 kinds keep MERCHANT:<id>") {

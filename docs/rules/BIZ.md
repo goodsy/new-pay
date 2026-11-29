@@ -3,7 +3,7 @@
 - 작성: 2026-11-25, RULE-GOV-001 2단계 추출(문서만 — 코드·DECISIONS·questions·명세 변경 없음). 사용자 확인 전 초안이며, `확정` 표시는 "근거 결정이 사용자 답(또는 baseline 확정 문서)"이라는 뜻이다.
 - 형식: `docs/rules/README.md`. 원천: `docs/DECISIONS.md`(D-MD·MS·MS2·MOPS·MCODE·BIZ·BIZLOOKUP·FLOW·ADMIN-UI 업무 의미 부분·PII-001), `harness/questions.json`, baseline(도메인구조-Seed-MID-Site 확정본 = "구조", 초기-확정사항 = "초기", 사업자관리 정책서 PC-BIZ-POL-001 = "POL", 개발지침서 PC-BIZ-DEV-001 = "DEV"), 명세, `apps/master-api`·`apps/internal-admin`·`apps/payment-api` 시험.
 - 검증 열: `시험파일::시험 요약`. 파일 위치는 각 앱 `src/test`(화면 시험은 `apps/internal-admin/frontend/src`). (M)=master-api, (A)=internal-admin, (P)=payment-api, (F)=frontend. 같은 이름 파일이 두 앱에 있으면 표시.
-- 번호(BIZ-CRIT-APPROVAL-001 S5 반영, 2026-11-29): 최대 사용 BR-BIZ-400(373~400 = BIZ-CRIT-APPROVAL-001 §14). **348~372는 SITE-CHANNEL-POL-001 예약**(대장 미반영 — 다른 작업이 쓰지 않음). **다음 사용 ID: BR-BIZ-401.**
+- 번호(BIZ-CRIT-APPROVAL-001 S5 반영, 2026-11-29): 최대 사용 BR-BIZ-400(373~400 = BIZ-CRIT-APPROVAL-001 §14). **348~372는 SITE-CHANNEL-POL-001 예약**(대장 미반영 — 다른 작업이 쓰지 않음). ADMIN-BIZ-UI-FB-001 B3 반영(2026-11-29): BR-BIZ-401·402·406·408~413(§15). **401~426은 ADMIN-BIZ-UI-FB-001 B3·B4 명세 예약 — 403~405·407·414~426은 B4가 옮긴다. 다음 사용 ID: BR-BIZ-427.**
 - 결제 허용 판정(§9)은 PAYMENT가 판정하지만 입력 조건이 D-MD/D-MS 결정이라 여기에 둔다. PAY 대장과 중복 정리는 진단 (b)-7 참고.
 
 ## 0. 용어 (사업자)
@@ -87,7 +87,7 @@
 | BR-BIZ-037 | 번호 검색은 oracle로 다룬다 — 찾음/못 찾음 같은 응답 모양, 호출 전 형식 검사, 오류·로그에 값 없음, 속도 제한 | 확정 | 사용자 | D-MOPS-003 | MERCHANT-OPS-001 §5.5 | MerchantOpsApiSpec(M)::찾음·못 찾음 같은 모양; BusinessReaderSpec(M)::번호 조회 0/1건 같은 모양 |
 | BR-BIZ-038 | 번호 검색·사업자 번호 조회·사업자 등록(중복 결과 포함)은 하나의 공유 횟수 제한 버킷을 쓴다 | 확정 | 사용자 | D-MOPS-006 ④, D-BIZ-003, D-BIZ-007 | BUSINESS-PROFILE-001 §7.3, MERCHANT-OPS-002 C-13 | BusinessQueryServiceSpec(A)::C-3 공유 버킷 — 조회·가맹점 번호 검색·사업자 등록이 같은 버킷 |
 | BR-BIZ-039 | 번호 검색 요청 본문 크기 상한(16 KiB)을 넘으면 해석 없이 거절하고 감사하지 않는다 | Demo값 | 사용자 | D-MOPS-003(Q-MOPS-08) | MERCHANT-OPS-001 §5.2 | MerchantLookupHttpSpec(A)::16 KiB 초과 413, 감사 없음 |
-| BR-BIZ-040 | 가맹점·사업자 상세 열람은 매번 감사하고(MERCHANT_VIEWED·BUSINESS_VIEWED, 감사 실패 시 결과 미반환), 목록·변경 이력 조회는 원문 번호가 보여도 감사하지 않는다 | 확정 | 사용자 | D-MOPS-002, D-BIZ-006 ②, D-PII-001 ② | MERCHANT-OPS-001 §5.1, BUSINESS-PROFILE-001 §7.4 | MerchantLookupServiceSpec(A)::FOUND·NOT_FOUND MERCHANT_VIEWED, 감사 실패 시 미반환; BusinessQueryServiceSpec(A)::BUSINESS_VIEWED 반환 전, 목록·이력 감사 없음 |
+| BR-BIZ-040 | 가맹점·사업자 상세 열람은 매번 감사하고(MERCHANT_VIEWED·BUSINESS_VIEWED, 감사 실패 시 결과 미반환), 목록·변경 이력 조회는 원문 번호가 보여도 감사하지 않는다 **[부분 대체: 사업자 목록은 BR-BIZ-402·408(D-GOV-028 ①·D-GOV-029 ③ — ADMIN-BIZ-UI-FB-001 B3). 상세 감사·가맹점 목록·변경 이력 '감사 없음'은 유지]** | 확정 | 사용자 | D-MOPS-002, D-BIZ-006 ②, D-PII-001 ② | MERCHANT-OPS-001 §5.1, BUSINESS-PROFILE-001 §7.4 | MerchantLookupServiceSpec(A)::FOUND·NOT_FOUND MERCHANT_VIEWED, 감사 실패 시 미반환; BusinessQueryServiceSpec(A)::BUSINESS_VIEWED 반환 전, 이력 감사 없음(사업자 목록 감사는 BR-BIZ-402) |
 | BR-BIZ-041 | 사업자 목록·상세·이력 조회는 OPERATOR·APPROVER, 사업자 등록·수정·등록 완료는 OPERATOR만 할 수 있다 | 확정 | 사용자 | D-BIZ-006 ①, D-ADMIN-UI-004 ④ | BUSINESS-PROFILE-001 §7 | BusinessProfileServiceSpec(A)::VIEW={OPERATOR,APPROVER}, CREATE=UPDATE=COMPLETE={OPERATOR}; BusinessHttpSpec(A)::APPROVER 조회 200·명령 403 |
 | BR-BIZ-042 | 사업자 상세는 조회 역할에 대표자·담당자 이름·전화·이메일·주소·법인등록번호를 원문 표시하고, 상세 열람마다 감사 + 속도 제한을 적용한다 | 확정 | 사용자 | D-BIZ-006 ② | BUSINESS-PROFILE-001 §9 | BusinessReaderSpec(M)::상세 원문 개인정보; BusinessHttpSpec(A)::31번째 상세 429 RATE_LIMITED 감사 |
 | BR-BIZ-043 | 사업자 개인정보는 로그·감사·변경 이력에 항상 마스킹 값만 남긴다 | 확정 | 사용자 | D-BIZ-006 ② | BUSINESS-PROFILE-001 §9 | BusinessProfileChangeSpec(M)::이력 값 마스킹; BusinessProfileServiceSpec(A)::canary 로그 0건 |
@@ -378,6 +378,22 @@ BIZ-CRIT-APPROVAL-001 §9.1(확정 행 — 사용자 결정 원문)·§9.2(제�
 | BR-BIZ-398 | 제안을 만든 요청자와 승인 요청자가 다르면 실행을 거절한다 | 제안 | 적용 | [구현 관례] M-6 | BIZ-CRIT-APPROVAL-001 §3.3(§9.2) | BusinessCriticalChangeSpec(M)::M-6 PROPOSAL_REQUESTER_MISMATCH; BusinessCriticalChangeServiceSpec(M)::M-6 REJECTED 근거 행; BusinessChangeApprovalServiceSpec(A)::NIT-5 응답 요청자 ≠ 세션 요청자 → 무결성 |
 | BR-BIZ-399 | 승인 실행 때 인원은 다시 판정하지 않고, 대기 중 계약·가맹점 이력이 생겨 차단 대상이 된 구분·법인번호 변경만 거절한다(대기 중 계약·가맹점 등록은 막지 않음) | 제안 | 적용 | [해석] D-GOV-026 ④, R2-m1 | BIZ-CRIT-APPROVAL-001 §3.6(§9.2) | BusinessCriticalChangeSpec(M)::R2-m1 인원 재판정 없음, 대기 중 차단된 정정만 거절; BusinessCriticalChangeConcurrencySpec(M)::② 정정 vs 계약 완료 잠금 직렬화 |
 | BR-BIZ-400 | 승인 대기 표시는 사업자 조회 권한(OPERATOR·APPROVER)에게 상태·요청 시각만 보인다 | 제안 | 적용 | [구현 관례] 가맹점 선례 | BIZ-CRIT-APPROVAL-001 §5.2(§9.2) | BusinessChangeApprovalServiceSpec(A)::대기 SPI OPERATOR·APPROVER만 {status, requestedAt}; BusinessesScreen.criticalChange.test.tsx(F)::대기 배지 상태·요청 시각만 |
+
+## 15. 사업자 목록 대표자 원문·목록 조회 감사(ADMIN-BIZ-UI-FB-001 B3)
+
+ADMIN-BIZ-UI-FB-001 B3·B4 명세 rev 0.3a §8.1(확정 행 — 사용자 결정 원문)·§8.2(제안 행 — Coordinator 해석·구현 관례, D-GOV-005 ④ 일괄 확인 대상) 중 **B3 범위 행**을 옮겼다. 규칙·상태·출처·근거 열은 명세 표 원문 그대로다. **BR-BIZ-403~405·407·414~426(담당자 구조 — B4)은 B4-S4에서 옮긴다(번호 예약).** BR-BIZ-040은 사업자 목록 범위에서 BR-BIZ-402·408로 부분 대체(§2 행 표기).
+
+| ID | 규칙 | 상태 | 출처 | 근거 | 적용 명세 | 검증 |
+|---|---|---|---|---|---|---|
+| BR-BIZ-401 | 사업자 목록에 대표자명 원문을 표시하며, 원문 조회 권한은 OPERATOR·APPROVER이고 다른 역할은 마스킹을 유지한다 | 확정 | 사용자 | D-GOV-028 ① | ADMIN-BIZ-UI-FB-001 B3 §3.1~§3.3 | BusinessReaderSpec(M)::T3-01 현재 첫 순서 대표자 원문; BusinessListProjectionSpec(A)::OPERATOR·APPROVER RAW, 그 밖 MASKED(BusinessPiiMask.name 벡터); BusinessQueryServiceSpec(A)::T3-04·T3-14 RAW; BusinessesScreen.listPii.test.tsx(F)::RAW·MASKED 표시 |
+| BR-BIZ-402 | 사업자 목록 조회 1회마다 조회자·조건·건수를 감사한다(BR-BIZ-040 '목록 감사 없음'을 이 범위에서 대체) | 확정 | 사용자 | D-GOV-028 ① | ADMIN-BIZ-UI-FB-001 B3 §3.4·§3.5 | BusinessQueryServiceSpec(A)::T3-05 OK 1행 detail·반환 전 기록; BusinessListAuditHttpSpec(A)::T3-10 호출마다 1행 |
+| BR-BIZ-406 | 목록 조회 감사의 상호 접두 조건은 유무·글자 수만 기록한다(원문·digest 없음) | 확정 | 사용자 | D-GOV-029 ① | ADMIN-BIZ-UI-FB-001 B3 §3.5 | BusinessQueryServiceSpec(A)::T3-05 name=Y;nameLen=n, 접두 원문 없음; BusinessListAuditHttpSpec(A)::T3-09 canary 0건 |
+| BR-BIZ-408 | 목록 조회 감사 행에 그 조회가 반환한 사업자 내부 키 목록(쪽당 최대 50)을 기록한다(원문 개인정보 없음) | 확정 | 사용자 | D-GOV-029 ③ | ADMIN-BIZ-UI-FB-001 B3 §3.5a | AdminSchemaSpec(A)::V19 자식 표; AdminAuditEventBusinessListTargetsSpec(A)::최대 50·형식·action 전용; BusinessListAuditHttpSpec(A)::T3-10 키 = 응답 순서 |
+| BR-BIZ-409 | 목록 감사 단위는 ADMIN 목록 조회 호출 1회이고('더 보기'·다시 읽기는 쪽마다), OK·권한 거절·한도 초과·MASTER 실패를 남기며 형식 오류는 남기지 않는다 | 제안 | 적용 | [해석] §3.4·§3.6 | ADMIN-BIZ-UI-FB-001 B3 §3.4·§3.6 | BusinessQueryServiceSpec(A)::T3-06 FORBIDDEN(MALFORMED)·400 감사 없음, T3-07 RATE_LIMITED·UNAVAILABLE; BusinessListAuditHttpSpec(A)::T3-10 더 보기 2행·다시 읽기 3행 |
+| BR-BIZ-410 | 목록 감사 detail은 고정 key=value이며 대표자 이름·번호·상호 원문을 담지 않는다 | 제안 | 적용 | [해석] §3.5, BR-BIZ-043, C-13 | ADMIN-BIZ-UI-FB-001 B3 §3.5 | BusinessQueryServiceSpec(A)::T3-05 고정 key 순서; BusinessListAuditHttpSpec(A)::T3-09 admin_audit_event 전 열 canary 0건 |
+| BR-BIZ-411 | 목록 감사 행 또는 반환 키 기록에 실패하면(같은 TX) 목록을 돌려주지 않는다(503) | 제안 | 적용 | [해석] BR-BIZ-040 상세 선례 | ADMIN-BIZ-UI-FB-001 B3 §3.4·§3.5a | BusinessListAuditHttpSpec(A)::T3-08 감사 행 실패·키 행 실패(권한 회수 1142) → 503, 두 표 0행; BusinessQueryServiceSpec(A)::T3-05 감사 실패 미반환 |
+| BR-BIZ-412 | MASTER 목록 응답은 대표자 원문을 ADMIN에 주고 역할별 마스킹은 ADMIN이 하며, 원문은 로그·toString·지표·오류에 남기지 않는다 | 제안 | 적용 | [해석] §3.1·§3.8 | ADMIN-BIZ-UI-FB-001 B3 §3.1·§3.3·§3.8 | BusinessProfileShapeGoldenSpec(M)::T3-02 v3; BusinessDirectoryLogTextSpec(M)::T3-03 toString 마스킹; BusinessShapeGoldenSpec(A)::T3-11 옛 키 해석 불가; BusinessListAuditHttpSpec(A)::T3-09 로그·오류 본문 0건; BusinessProfileApiSpec(M)::BIZ-2-8 로그·이력·Outbox 0건 |
+| BR-BIZ-413 | 목록 원문 반환 수를 지표로 남기고, 목록 전용 한도·경보는 LIVE Gate에서 정한다 | 제안 | 적용 | [구현 관례] §3.7 | ADMIN-BIZ-UI-FB-001 B3 §3.7 | BusinessListProjectionSpec(A)::rawNameCount RAW 역할 = 비null 원문 수, 그 밖 역할 0; BusinessListAuditHttpSpec(A)::T3-14 카운터 = 비null 원문 수, label 없음; BusinessQueryServiceSpec(A)::T3-14 RAW 카운트·403·감사 실패 시 증가 없음 |
 
 ## 진단
 

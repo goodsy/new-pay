@@ -33,6 +33,7 @@ class AdminAuditRecorderService(private val store: AdminAuditStore) : AdminAudit
                 reason = record.reason,
                 targetRef = record.targetRef,
                 targetMerchantId = record.targetMerchantId,
+                businessListTargets = record.businessListTargets,
             ),
         )
     }

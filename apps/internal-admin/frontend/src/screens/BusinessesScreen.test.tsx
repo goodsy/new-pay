@@ -47,7 +47,8 @@ const pageOf = (details: BusinessDetail[], next: string | null = null) => ({ ite
 const rows = () => within(screen.getByRole('table', { name: '사업자 목록' })).getAllByRole('row').slice(1)
 
 describe('BusinessesScreen — 목록·검색 (BIZ-4-3, §8.2)', () => {
-  it('lists with the raw number (hyphenated — D-BIZ-007), name, masked representative + "외 N명", 구분 (미입력), status, merchant count — no Business ID or 진위확인 column; "더 보기" pages by cursor', async () => {
+  // 기대값 변경(ADMIN-BIZ-UI-FB-001 B3 — D-GOV-028 ①, 정책 반영): 목록 대표자는 ADMIN 투영 값 그대로(원문 역할 = 원문). 마스킹 표시는 BusinessesScreen.listPii.test.tsx.
+  it('lists with the raw number (hyphenated — D-BIZ-007), name, representative (ADMIN projection) + "외 N명", 구분 (미입력), status, merchant count — no Business ID or 진위확인 column; "더 보기" pages by cursor', async () => {
     const search = vi.fn()
       .mockResolvedValueOnce(pageOf([REG, JOINT, LEGACY], bizId(3)))
       .mockResolvedValueOnce(pageOf([DRAFT]))
@@ -63,11 +64,11 @@ describe('BusinessesScreen — 목록·검색 (BIZ-4-3, §8.2)', () => {
     await vi.waitFor(() => expect(rows()).toHaveLength(3))
     expect(rows()[0]).toHaveTextContent('778-12-34567')
     expect(rows()[0]).toHaveTextContent('데모 사업자')
-    expect(rows()[0]).toHaveTextContent('홍**')
+    expect(rows()[0]).toHaveTextContent('홍길동')
     expect(rows()[0]).toHaveTextContent('개인')
     expect(rows()[0]).toHaveTextContent('등록 완료')
     expect(rows()[0]).not.toHaveTextContent('미검증')
-    expect(rows()[1]).toHaveTextContent('홍** 외 1명')
+    expect(rows()[1]).toHaveTextContent('홍길동 외 1명')
     expect(rows()[2]).toHaveTextContent('미입력')
     expect(rows()[2]).toHaveTextContent('임시저장')
     await press('더 보기')

@@ -5,15 +5,19 @@ import com.paycore.admin.account.application.provided.AdminRequestContext
 /**
  * 화면 사업자 조회(BUSINESS-PROFILE-001 §7.1·§7.2 — BIZ-3). 판정 = 계정 현재 행 ACTIVE + 업무 조회 역할(앞단 — 아니면 403, 감사 없음) → 사업자 조회 권한
  * (`BusinessPermissions.VIEW` = OPERATOR·APPROVER — D-BIZ-006 ①) → 사업자 조회 창(`business-reads-per-minute` — 목록·상세·이력·번호 조회 공용, m-2) → MASTER(DB TX 밖).
- * - 목록·이력: 감사 없음(D-MOPS-002), 창 초과는 지표만.
+ * - 목록(ADMIN-BIZ-UI-FB-001 B3 — D-GOV-028 ①): 호출마다 감사 `BUSINESS_LIST_VIEWED`(조회자·조건·건수 + 반환 키 — D-GOV-029 ①③, 반환 전, 실패하면 결과 미반환), 대표자 역할 투영.
+ * - 이력: 감사 없음(D-MOPS-002), 창 초과는 지표만.
  * - 상세: 열람마다 감사 `BUSINESS_VIEWED`(D-BIZ-006 ② — 개인정보 원문을 돌려주므로 **반환 전** 기록, 실패하면 결과를 돌려주지 않는다), 역할 부족·창 초과도 감사.
  * 결과는 값([BusinessQueryResult]). 입력 원문·개인정보를 로그·감사에 남기지 않는다.
  */
 interface BusinessQueryUseCase {
     fun search(actorId: String, criteria: BusinessSearchCriteria, context: AdminRequestContext): BusinessQueryResult
 
-    /** 검색 본문이 엄격 해석에 실패했다(본문 원문은 받지 않는다). 앞단 → 권한 순서로 403을 먼저 판정하고, 통과하면 InvalidInput(감사 없음 — 목록은 감사 대상이 아니다). */
-    fun rejectMalformedSearch(actorId: String): BusinessQueryResult
+    /**
+     * 검색 본문이 엄격 해석에 실패했다(본문 원문은 받지 않는다). 앞단(403 감사 없음) → 권한(VIEW 밖 403 + 감사 `FORBIDDEN` `body=MALFORMED` — ADMIN-BIZ-UI-FB-001 B3) 순서로 판정하고,
+     * 통과하면 InvalidInput(형식 오류는 감사 없음 — 상세 선례).
+     */
+    fun rejectMalformedSearch(actorId: String, context: AdminRequestContext): BusinessQueryResult
 
     fun detail(actorId: String, businessId: String, context: AdminRequestContext): BusinessQueryResult
 

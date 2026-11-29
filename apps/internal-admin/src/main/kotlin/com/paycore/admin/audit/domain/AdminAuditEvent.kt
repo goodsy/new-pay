@@ -28,6 +28,11 @@ data class AdminAuditEvent(
      * V15 CHECK ①~③과 같은 규칙 + ②가 막지 못하는 "내부 키는 있는데 표기 없음"을 여기서 막는다.
      */
     val targetMerchantId: String? = null,
+    /**
+     * ADMIN-BIZ-UI-FB-001 B3 §3.5a(D-GOV-029 ③): 사업자 목록 감사 행(`BUSINESS_LIST_VIEWED`)이 반환한 사업자 내부 키(응답 순서, 최대 50 — 자식 표 `admin_audit_business_list_item`).
+     * 다른 action에는 없다(사업자 목록 감사 전용). 원문 개인정보·상호 없음(키만).
+     */
+    val businessListTargets: List<String> = emptyList(),
 ) {
     init {
         require(targetRef == null || (targetActorId == null && TARGET_REF.matches(targetRef))) { "a target reference is a fixed-format id and excludes an account target" }
@@ -42,6 +47,9 @@ data class AdminAuditEvent(
         require(loginNameHmac == null || loginNameHmac.size == HMAC_BYTES) { "login name HMAC is 32 bytes" }
         require(detail == null || (detail.length <= DETAIL_MAX && DETAIL.matches(detail))) { "audit detail is a fixed key=value summary" }
         require(remoteIp == null || remoteIp.length <= IP_MAX) { "remote ip is at most 45 characters" }
+        require(businessListTargets.isEmpty() || (action == BUSINESS_LIST_ACTION && resultCode == OK)) { "business list targets exist only on OK business list audit rows" }
+        require(businessListTargets.size <= BUSINESS_LIST_MAX) { "a business list audit row keeps at most 50 business keys" }
+        require(businessListTargets.all { BUSINESS_ID.matches(it) }) { "a business list target is biz_ + ULID" }
         require(reason == null || (action == UNMASK_ACTION && reason.isNotBlank() && reason.length <= DETAIL_MAX && reason.none { it.isISOControl() })) {
             "a free-text reason exists only on UNMASK rows (1-500 characters, no control characters)"
         }
@@ -50,7 +58,7 @@ data class AdminAuditEvent(
     override fun equals(other: Any?): Boolean =
         other is AdminAuditEvent && occurredAt == other.occurredAt && actorKind == other.actorKind && actorId == other.actorId && action == other.action &&
             resultCode == other.resultCode && correlationId == other.correlationId && targetActorId == other.targetActorId && targetRef == other.targetRef &&
-            targetMerchantId == other.targetMerchantId && detail == other.detail &&
+            targetMerchantId == other.targetMerchantId && detail == other.detail && businessListTargets == other.businessListTargets &&
             (loginNameHmac?.contentEquals(other.loginNameHmac ?: ByteArray(0)) ?: (other.loginNameHmac == null))
 
     override fun hashCode(): Int = listOf(occurredAt, actorKind, actorId, action, resultCode, correlationId).hashCode()
@@ -70,6 +78,10 @@ data class AdminAuditEvent(
         const val DETAIL_MAX = 500
         const val IP_MAX = 45
         const val UNMASK_ACTION = "UNMASK_REQUESTED"
+        const val BUSINESS_LIST_ACTION = "BUSINESS_LIST_VIEWED"
+        const val BUSINESS_LIST_MAX = 50
+        const val OK = "OK"
+        val BUSINESS_ID = Regex("^biz_[0-9A-HJKMNP-TV-Z]{26}$")
     }
 }
 

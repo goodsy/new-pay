@@ -23,18 +23,23 @@ internal class BusinessAudit(transactionManager: PlatformTransactionManager, pri
         sessions.current(actorId)?.takeIf { it.isActive && it.roles.any { role -> role in BusinessPermissions.FRONT } }
 
     /**
-     * 감사 1행. 성공하면 true, 실패하면 false(로그 = action·분류만).
+     * 감사 1행. 성공하면 true, 실패하면 false(로그 = action·분류만). ADMIN-BIZ-UI-FB-001 B3: [businessListTargets]는 사업자 목록 감사의 반환 키 — 감사 모듈이 같은 TX에서 자식 표에 쓴다
+     * (감사 행 + 키 행 한 TX, 하나라도 실패하면 둘 다 rollback → false).
      * 대상 열은 사업자 ID(`biz_<ULID>`)나 null만 — 가맹점·승인 대상 표기(`mer_`·코드)는 이 경로로 쓰지 않는다(ApprovalAuditTargetSourceSpec 허용 목록의 조건).
      * 다른 형식이면 쓰지 않고 감사 실패(false)로 닫는다(fail-closed — 호출자는 결과를 돌려주지 않는다).
      */
     @Suppress("LongParameterList")
-    fun record(view: AdminSessionView, context: AdminRequestContext, correlationId: String, action: String, resultCode: String, detail: String?, targetRef: String?): Boolean = try {
+    fun record(
+        view: AdminSessionView, context: AdminRequestContext, correlationId: String, action: String, resultCode: String, detail: String?, targetRef: String?,
+        businessListTargets: List<String> = emptyList(),
+    ): Boolean = try {
         require(targetRef == null || BUSINESS_ID.matches(targetRef)) { "business audit target must be a business id" }
         transactions.execute({ false }) {
             recorder.record(
                 AuditRecord(
                     occurredAt = Instant.now().truncatedTo(ChronoUnit.MILLIS), actorKind = "ADMIN", actorId = view.actorId, actorDisplayName = view.displayName,
                     action = action, resultCode = resultCode, correlationId = correlationId, remoteIp = context.remoteIp, detail = detail, targetRef = targetRef,
+                    businessListTargets = businessListTargets,
                 ),
             )
         }

@@ -198,7 +198,8 @@ export function BusinessesScreen({
   /**
    * ⑤ 저장·등록 뒤 목록 다시 읽기: 같은 조건으로 첫 쪽부터, 전에 읽은 쪽 수까지만(리뷰 m-1 — 더 읽지 않는다). 빈 쪽이 오거나 다음 쪽이 없으면 멈춘다.
    * 번호 조회 결과는 번호를 다시 보내지 않는다(그대로). 실패하면 낡은 목록을 그대로 두고 list.stale을 남긴다(리뷰 m-2 — 오류 줄 '다시 읽기', 다음에 목록으로 돌아올 때 다시).
-   * 다시 읽기 한 번의 목록 조회 감사 단위(쪽마다/한 번)는 B3(D-GOV-028 ① 목록 조회 감사)가 정한다 — 지금은 쪽마다 일반 목록 조회와 같다.
+   * 감사 단위(ADMIN-BIZ-UI-FB-001 B3 — D-GOV-028 ① 목록 조회 감사, 명세 §3.6): 쪽마다 API 1회 = 목록 조회 감사 1행(다시 읽기 N쪽 = N행, 화면이 보내는 표시는 서버가 믿지 않으므로 보내지 않는다).
+   * 상세에서 돌아와 메모리 목록을 다시 그리는 것은 서버 호출이 없어 감사도 없다.
    */
   const reloadList = async (criteria: BusinessSearchInput, pages: number) => {
     reloading.current = true
@@ -769,7 +770,11 @@ export function BusinessesScreen({
                     <TableRow key={item.businessId}>
                       <TableCell className="font-mono">{displayRegistrationNumber(item.registrationNumber)}</TableCell>
                       <TableCell className="font-medium">{item.businessName}</TableCell>
-                      <TableCell>{representativeSummary(item.representativeNameMasked, item.representativeCount)}</TableCell>
+                      <TableCell>
+                        <span data-name-view={item.representativeNameView} title={item.representativeNameView === 'MASKED' ? '권한에 따라 가린 이름' : undefined}>
+                          {representativeSummary(item.representativeName, item.representativeCount)}
+                        </span>
+                      </TableCell>
                       <TableCell>{labelIn(BUSINESS_TYPE_LABELS, item.businessType)}</TableCell>
                       <TableCell>{labelIn(REGISTRATION_STATUS_LABELS, item.registrationStatus)}</TableCell>
                       <TableCell>{contractSummaryLabel(item.contractSummary)}</TableCell>

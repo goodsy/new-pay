@@ -10,4 +10,10 @@ interface BusinessOpsMetrics {
 
     /** MASTER 400 `BUSINESS_VALIDATION_FAILED` — ADMIN 복제 규칙이 통과시킨 값을 MASTER가 거절했다(복제 규칙 불일치 신호 `paycore.admin.merchant_ops.business_rule_drift{operation}`). */
     fun ruleDrift(operation: String)
+
+    /**
+     * ADMIN-BIZ-UI-FB-001 B3(명세 §3.7 — 대량 수집 관찰): 사업자 목록이 원문(RAW)으로 돌려준 대표자 이름 수(비null만, MASKED 투영은 0) — 카운터
+     * `paycore.admin.ops.business_list_raw_names_returned`(**label 없음** — actor label은 cardinality 때문에 두지 않는다; 운영자별 집계는 감사 자식 표). 목록 전용 한도·경보 값은 LIVE Gate.
+     */
+    fun listRawNamesReturned(count: Int)
 }

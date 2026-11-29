@@ -148,7 +148,7 @@
 
 ### 3.5 감사 detail(조건·건수) [결정 P-4a + 구현 관례]
 
-고정 `key=value`, `,` 구분, 값 문자 `[A-Za-z0-9_:.,*-]`, 최대 500자:
+고정 `key=value`, `;` 구분(B3 구현 때 정정 — 기존 `AdminAuditEvent.DETAIL` 문법, `,`는 값 문자), 값 문자 `[A-Za-z0-9_:.,*-]`, 최대 500자:
 
 | key | 값 |
 |---|---|
@@ -160,7 +160,7 @@
 | `count` | 반환 항목 수(`OK` 외 0) |
 | `more` | `Y`/`N` |
 
-예: `name=Y,nameLen=2,type=-,status=REGISTERED,from=-,to=-,after=-,limit=20,count=20,more=Y`. 대표자 이름·번호·상호 원문 없음.
+예: `name=Y;nameLen=2;type=-;status=REGISTERED;from=-;to=-;after=-;limit=20;count=20;more=Y`(구분자 `;` — 기존 `AdminAuditEvent.DETAIL` 문법 `key=value(;key=value)*`, B3 구현 때 정정). 대표자 이름·번호·상호 원문 없음.
 
 ### 3.5a 반환 사업자 키 기록 [결정 P-4b + 해석]
 
@@ -403,7 +403,7 @@ V29(DDL): `business_sales_manager` — `business_id`, `assignment_seq INT`(사�
 | T3-06 | ADMIN 서비스 | VIEWER·SECURITY_ADMIN 403 + `FORBIDDEN`(MALFORMED 포함), 앞단 밖 403 감사 없음, 400 감사 없음 |
 | T3-07 | ADMIN 서비스 | 429 `RATE_LIMITED`, 503 `UNAVAILABLE`, 둘 다 키 행 없음 |
 | T3-08 | ADMIN 실제 DB | 감사 행 쓰기 실패 / **키 행 쓰기 실패(51번째 키·형식 위반·표 권한 거부 주입)** → 503 `AUDIT_UNAVAILABLE`, 감사 행·키 행 모두 0(같은 TX rollback), 응답에 대표자 없음 |
-| T3-09 | ADMIN HTTP + MASTER | canary 대표자·상호 접두: 목록 응답에만, 로그·`admin_audit_event` 전 열·자식 표·오류 본문 0건, detail `name=Y,nameLen=n` |
+| T3-09 | ADMIN HTTP + MASTER | canary 대표자·상호 접두: 목록 응답에만, 로그·`admin_audit_event` 전 열·자식 표·오류 본문 0건, detail `name=Y;nameLen=n` |
 | T3-10 | ADMIN HTTP | '더 보기' 2쪽 → 2행(두 번째 `after`), 다시 읽기 3쪽 → 3행, 각 행 키 = 그 쪽 키 |
 | T3-11 | ADMIN 모양 | MASTER 옛 키 → 503 |
 | T3-12 | 화면 | 원문 + "외 N명", view 사용, URL·localStorage·sessionStorage에 원문 없음, `:201` 주석 |
@@ -598,3 +598,14 @@ Fixture: 업무 조건이 드러나는 Named Fixture(예 `contactsWithPrimaryAt(
 | MINOR-E 근거·담당자 지문 충돌 | §4.6 명령 본문(등록 완료는 근거 자리 먼저 `~`, 생성은 담당자만), T4-19 충돌 벡터 |
 | NIT-E 생성·등록 완료 ADMIN 거절 코드 집합 | §4.5 ADMIN 응답 모양 문장 |
 
+
+
+## 15. B3 구현 뒤 Coordinator 정정(2026-11-29, 가역)
+
+| 항목 | 처리 |
+|---|---|
+| 감사 detail 구분자 | `,` → `;`(기존 Domain DETAIL 문법, `,`는 값 문자) — §3.5 예시·T3-09 정정 |
+| `limit` 생략 | MASTER 기본값 20으로 기록 |
+| 형식 검증 전 FORBIDDEN 행 | 잘못된 값은 `INVALID`로 기록(원문 입력을 감사에 넣지 않음) |
+| v2 golden | 두 앱에 보존, 읽지 않음(v3와 목록만 다름을 시험으로 고정) |
+| T3-08 51개·형식 위반 | ADMIN 모양이 HTTP 경로에서 막으므로 감사 모듈 수준(실제 recorder + TX)에서 시험 |

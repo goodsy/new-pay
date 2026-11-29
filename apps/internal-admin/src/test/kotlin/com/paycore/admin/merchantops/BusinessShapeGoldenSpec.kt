@@ -11,14 +11,14 @@ import tools.jackson.databind.node.ObjectNode
 import java.io.File
 
 /**
- * BUSINESS-PROFILE-001 BIZ-3 인계 ①(BIZ-2 리뷰 MINOR-3·E-16): MASTER `BusinessProfileApiSpec`이 실제 응답 생성기로 고정한 골든 `business-profile-response-shapes-v2.golden.json`의
+ * BUSINESS-PROFILE-001 BIZ-3 인계 ①(BIZ-2 리뷰 MINOR-3·E-16): MASTER `BusinessProfileApiSpec`이 실제 응답 생성기로 고정한 골든 `business-profile-response-shapes-v3.golden.json`(ADMIN-BIZ-UI-FB-001 B3 — 목록 `representativeName` 원문, v2 파일은 보존만)의
  * **ADMIN 바이트 동일 사본**을 `MasterResponseShape`의 사업자 모양으로 읽는다(10개 모양 — 키 집합 정확 일치, MERCHANT-CODE-001 §1.5 교훈: 배포 경계에서 두 앱이 갈라지지 않게).
  * 골든 값은 Demo 값이다(운영값 아님). 대조군: 키 추가·누락, 옛 v1 키 `registrationNumberMasked`(M-1), 진위확인 VERIFIED, 다른 거절의 existing, 중복 거절의 existing 누락, fieldErrors 문법·code 밖.
  */
 class BusinessShapeGoldenSpec : BehaviorSpec({
 
     val mapper = JsonMapper.builder().build()
-    val resource = BusinessShapeGoldenSpec::class.java.getResource("/contracts/business-profile-response-shapes-v2.golden.json")!!
+    val resource = BusinessShapeGoldenSpec::class.java.getResource("/contracts/business-profile-response-shapes-v3.golden.json")!!
     val golden: JsonNode = mapper.readTree(resource.readText(Charsets.UTF_8))
     fun copy(name: String): ObjectNode = golden.get(name).deepCopy() as ObjectNode
     fun parses(shape: MasterResponseShape, node: JsonNode): Boolean = runCatching { shape.read(node) }.isSuccess
@@ -33,7 +33,7 @@ class BusinessShapeGoldenSpec : BehaviorSpec({
 
     Given("BIZ-3 인계 ① the golden produced by MASTER (BIZ-2)") {
         Then("the ADMIN copy is byte-identical to the MASTER golden (no silent drift between the two apps)") {
-            val master = File(System.getProperty("user.dir")).resolve("../master-api/src/test/resources/contracts/business-profile-response-shapes-v2.golden.json")
+            val master = File(System.getProperty("user.dir")).resolve("../master-api/src/test/resources/contracts/business-profile-response-shapes-v3.golden.json")
             master.isFile shouldBe true
             resource.readBytes().toList() shouldBe master.readBytes().toList()
         }
@@ -72,6 +72,27 @@ class BusinessShapeGoldenSpec : BehaviorSpec({
             parses(MasterResponseShape.BUSINESS_LOOKUP, copy("lookupFound").also { renamed(firstItem(it)) }) shouldBe false
             parses(MasterResponseShape.BUSINESS_DETAIL, copy("detail").also { renamed(it.get("business") as ObjectNode) }) shouldBe false
             parses(MasterResponseShape.BUSINESS_DUPLICATE_REJECTED, copy("duplicateRejected").also { renamed(it.get("existing") as ObjectNode) }) shouldBe false
+        }
+
+        Then("ADMIN-BIZ-UI-FB-001 B3 T3-11 (D-GOV-028 ①, same deploy unit): list items carry representativeName; the old MASTER key representativeNameMasked fails (in place of or next to the new key) → 503 upstream") {
+            golden.get("list").get("items").get(0).get("representativeName").asString() shouldBe "DEMO 대표"
+            parses(MasterResponseShape.BUSINESS_LIST, copy("list").also { firstItem(it).put("representativeNameMasked", "D******") }) shouldBe false
+            parses(
+                MasterResponseShape.BUSINESS_LIST,
+                copy("list").also { firstItem(it).let { item -> item.put("representativeNameMasked", item.get("representativeName").asString()); item.remove("representativeName") } },
+            ) shouldBe false
+            parses(MasterResponseShape.BUSINESS_LIST, copy("list").also { firstItem(it).remove("representativeName") }) shouldBe false
+            // ADMIN이 붙이는 화면용 키는 MASTER 문서에 오면 해석 불가(MASTER는 역할을 모른다 — 투영은 ADMIN만).
+            parses(MasterResponseShape.BUSINESS_LIST, copy("list").also { firstItem(it).put("representativeNameView", "RAW") }) shouldBe false
+            // 값 규칙(PERSON_NAME = plain(50)): 원문 이름·null 통과, 앞뒤 공백·제어문자·51자 거부.
+            parses(MasterResponseShape.BUSINESS_LIST, copy("list").also { firstItem(it).put("representativeName", "홍길동") }) shouldBe true
+            parses(MasterResponseShape.BUSINESS_LIST, copy("list").also { firstItem(it).putNull("representativeName") }) shouldBe true
+            listOf(" 홍길동", "홍길동 ", "홍\u0000동", "가".repeat(51)).forEach { v ->
+                withClue(v) { parses(MasterResponseShape.BUSINESS_LIST, copy("list").also { firstItem(it).put("representativeName", v) }) shouldBe false }
+            }
+            // v2 사본(옛 키)은 이제 해석 불가 — 한쪽만 배포되면 목록이 fail-closed.
+            val v2 = mapper.readTree(BusinessShapeGoldenSpec::class.java.getResource("/contracts/business-profile-response-shapes-v2.golden.json")!!.readText(Charsets.UTF_8))
+            parses(MasterResponseShape.BUSINESS_LIST, v2.get("list")) shouldBe false
         }
 
         Then("BRN-UNMASK-001 registrationNumber carries the raw 10 digits (D-BIZ-007·D-PII-001 ①): the old masked value, hyphens, 9/11 digits fail in every business shape") {

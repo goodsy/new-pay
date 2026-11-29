@@ -68,6 +68,9 @@ class BusinessQueryServiceSpec : BehaviorSpec({
         var failAudit = false
         var detailReply: MasterCallResult = MasterCallResult.Found(linkedMapOf("business" to linkedMapOf("businessId" to "biz_01JC0000000000000000000001")))
         var lookupReply: MasterCallResult = MasterCallResult.Found(linkedMapOf("items" to emptyList<Any>()))
+        var searchReply: MasterCallResult = MasterCallResult.Found(linkedMapOf("items" to emptyList<Any>(), "next" to null))
+        /** ADMIN-BIZ-UI-FB-001 B3 T3-05: 감사 기록 시점에 반환 문서가 아직 호출자에게 가지 않았음을 보이려고, 감사 직전 마지막 MASTER 호출 순서를 남긴다. */
+        val rawNames: MutableList<Int> = Collections.synchronizedList(mutableListOf())
         val view = AdminSessionView("adm_01JC00000000000000000000V1", "Viewer", status, 1, 1, roles)
         val tx = object : AbstractPlatformTransactionManager() {
             override fun doGetTransaction(): Any = Any()
@@ -102,9 +105,12 @@ class BusinessQueryServiceSpec : BehaviorSpec({
                 metrics += "lookup:$result"
             }
             override fun ruleDrift(operation: String) = Unit
+            override fun listRawNamesReturned(count: Int) {
+                rawNames += count
+            }
         }
         val gateway = object : MasterBusinessGateway {
-            override fun search(criteria: BusinessSearchCriteria): MasterCallResult = MasterCallResult.Found(linkedMapOf("items" to emptyList<Any>(), "next" to null)).also { calls += "search" }
+            override fun search(criteria: BusinessSearchCriteria): MasterCallResult = searchReply.also { calls += "search" }
             override fun lookup(registrationNumber: String): MasterCallResult = lookupReply.also { calls += "lookup" }
             override fun detail(businessId: String): MasterCallResult = detailReply.also { calls += "detail" }
             // MERCHANT-FLOW-001 FLOW-1: 상세가 섹션도 함께 부른다 — 이 Spec의 기존 호출 순서 기대값은 섹션을 세지 않는다(섹션 동작은 BusinessContractProgressSpec).
@@ -132,7 +138,8 @@ class BusinessQueryServiceSpec : BehaviorSpec({
             override val businessReadsPerMinute = businessReads
         }) { 0L }
         // BIZ-CRIT-APPROVAL-001 S3: 대기 SPI 인자 보강(이 Spec은 대기 승인 없음).
-        val query = BusinessQueryService(tx, sessions, recorder, gateway, window, opsMetrics, object : com.paycore.admin.merchantops.application.provided.BusinessPendingApprovals {
+        // ADMIN-BIZ-UI-FB-001 B3: 목록 원문 반환 지표(T3-14)용 BusinessOpsMetrics 인자.
+        val query = BusinessQueryService(tx, sessions, recorder, gateway, window, opsMetrics, businessMetrics, object : com.paycore.admin.merchantops.application.provided.BusinessPendingApprovals {
             override fun pendingFor(viewerActorId: String, businessId: String) = null
             override fun hasUnresolved(businessId: String) = false
         })
@@ -154,11 +161,15 @@ class BusinessQueryServiceSpec : BehaviorSpec({
                     f.query.detail(actorId, biz, ctx) shouldBe BusinessQueryResult.Forbidden
                     f.query.history(actorId, biz, null) shouldBe BusinessQueryResult.Forbidden
                     f.lookup.lookup(actorId, "9120000001", ctx) shouldBe BusinessQueryResult.Forbidden
-                    f.query.rejectMalformedSearch(actorId) shouldBe BusinessQueryResult.Forbidden
+                    f.query.rejectMalformedSearch(actorId, ctx) shouldBe BusinessQueryResult.Forbidden
                     f.calls.shouldBeEmpty()
-                    // 감사 대상 action(상세·번호 조회)만 FORBIDDEN 1행씩 — 앞단 밖(UNMASK 단독)은 감사 없음.
-                    f.audits.map { "${it.action}|${it.resultCode}" } shouldBe
-                        if (roles == setOf("UNMASK")) emptyList() else listOf("BUSINESS_VIEWED|FORBIDDEN", "BUSINESS_BRN_LOOKUP|FORBIDDEN")
+                    // 감사 대상 action(상세·번호 조회 + B3 목록)만 FORBIDDEN 1행씩 — 앞단 밖(UNMASK 단독)은 감사 없음.
+                    // 기대값 변경(ADMIN-BIZ-UI-FB-001 B3 T3-06 — D-GOV-028 ① 목록 조회 1회마다 감사, 정책 반영): 목록 FORBIDDEN 행, 해석 실패 본문은 detail `body=MALFORMED`.
+                    f.audits.map { "${it.action}|${it.resultCode}|${it.detail}" } shouldBe
+                        if (roles == setOf("UNMASK")) emptyList() else listOf(
+                            "BUSINESS_LIST_VIEWED|FORBIDDEN|name=N;type=-;status=-;from=-;to=-;after=-;limit=20;count=0;more=N",
+                            "BUSINESS_VIEWED|FORBIDDEN|null", "BUSINESS_BRN_LOOKUP|FORBIDDEN|brn=912*******", "BUSINESS_LIST_VIEWED|FORBIDDEN|body=MALFORMED",
+                        )
                 }
             }
         }
@@ -192,8 +203,10 @@ class BusinessQueryServiceSpec : BehaviorSpec({
             f.query.detail(actorId, biz, ctx).shouldBeInstanceOf<BusinessQueryResult.Unavailable>()
             f.query.search(actorId, BusinessSearchCriteria(), ctx)
             f.query.history(actorId, biz, null)
+            // 기대값 변경(ADMIN-BIZ-UI-FB-001 B3 — D-GOV-028 ①, 정책 반영): 목록은 이제 감사한다(BUSINESS_LIST_VIEWED — 상세 감사와 별개 action). 이력은 그대로 감사 없음.
             f.audits.map { "${it.action}|${it.resultCode}|${it.detail}|${it.targetRef}|${it.correlationId}" } shouldBe listOf(
                 "BUSINESS_VIEWED|OK|null|$biz|req-q", "BUSINESS_VIEWED|NOT_FOUND|null|$biz|req-q", "BUSINESS_VIEWED|UNAVAILABLE|null|$biz|req-q",
+                "BUSINESS_LIST_VIEWED|OK|name=N;type=-;status=-;from=-;to=-;after=-;limit=20;count=0;more=N|null|req-q",
             )
         }
         Then("audit failure → AUDIT_UNAVAILABLE and the document is not returned") {
@@ -232,7 +245,9 @@ class BusinessQueryServiceSpec : BehaviorSpec({
             f.query.detail(actorId, biz, ctx) shouldBe BusinessQueryResult.RateLimited
             f.lookup.lookup(actorId, "9120000001", ctx) shouldBe BusinessQueryResult.RateLimited
             f.calls.size shouldBe 30
-            f.audits.drop(audited).map { "${it.action}|${it.resultCode}" } shouldBe listOf("BUSINESS_VIEWED|RATE_LIMITED", "BUSINESS_BRN_LOOKUP|RATE_LIMITED")
+            // 기대값 변경(ADMIN-BIZ-UI-FB-001 B3 T3-07 — D-GOV-028 ①): 목록 창 초과도 RATE_LIMITED 1행.
+            f.audits.drop(audited).map { "${it.action}|${it.resultCode}" } shouldBe
+                listOf("BUSINESS_LIST_VIEWED|RATE_LIMITED", "BUSINESS_VIEWED|RATE_LIMITED", "BUSINESS_BRN_LOOKUP|RATE_LIMITED")
             f.metrics.count { it == "rate:BUSINESS_READ" } shouldBe 4
             // 별개 대조: 가맹점 조회 창(1/분)은 그대로 — 같은 분 가맹점 검색 1회 통과.
             f.merchants.search(actorId, MerchantSearchCriteria(limit = 5), ctx).shouldBeInstanceOf<MerchantLookupResult.Found>()
@@ -244,6 +259,141 @@ class BusinessQueryServiceSpec : BehaviorSpec({
             f.query.search(actorId, BusinessSearchCriteria(), ctx).shouldBeInstanceOf<BusinessQueryResult.Found>()
             f.query.history(actorId, biz, null).shouldBeInstanceOf<BusinessQueryResult.Found>()
             f.query.search(actorId, BusinessSearchCriteria(), ctx) shouldBe BusinessQueryResult.RateLimited
+        }
+    }
+
+    Given("ADMIN-BIZ-UI-FB-001 B3 list audit and representative projection (D-GOV-028 ①·D-GOV-029 ①③ — 명세 §3.4~§3.7)") {
+        fun key(i: Int) = "biz_01JD" + i.toString().padStart(22, '0')
+        fun item(i: Int, name: String?) = linkedMapOf<String, Any?>(
+            "businessId" to key(i), "businessName" to "DEMO 상호 $i", "registrationNumber" to "9120000001", "businessType" to "INDIVIDUAL", "registrationStatus" to "REGISTERED",
+            "verificationStatus" to "NOT_CHECKED", "representativeName" to name, "representativeCount" to (if (name == null) 0L else 2L), "merchantCount" to 0L,
+            "contractSummary" to linkedMapOf("kind" to "NONE", "status" to null), "createdAt" to "2026-11-17T00:30:00.000Z", "updatedAt" to "2026-11-17T01:00:00.000Z",
+        )
+        fun page(vararg items: Map<String, Any?>, next: String? = null) = MasterCallResult.Found(linkedMapOf("items" to items.toList(), "next" to next))
+
+        Then("T3-05 OK → one BUSINESS_LIST_VIEWED OK row (fixed key order, name=Y with code point length, count, more) + the returned keys in response order; targetRef null") {
+            val f = Fixture(roles = setOf("APPROVER"))
+            f.searchReply = page(item(3, "이공동"), item(2, null), item(1, "😀대표"), next = key(1))
+            val criteria = BusinessSearchCriteria(
+                displayNamePrefix = "캐너리😀", businessType = "INDIVIDUAL", registrationStatus = "REGISTERED", createdFrom = "2026-11-01", createdTo = "2026-11-29",
+                after = key(9), limit = 3,
+            )
+            val result = f.query.search(actorId, criteria, ctx)
+            result.shouldBeInstanceOf<BusinessQueryResult.Found>()
+            f.audits.size shouldBe 1
+            f.audits.single().let {
+                "${it.action}|${it.resultCode}|${it.detail}|${it.targetRef}|${it.correlationId}" shouldBe
+                    "BUSINESS_LIST_VIEWED|OK|name=Y;nameLen=4;type=INDIVIDUAL;status=REGISTERED;from=2026-11-01;to=2026-11-29;after=${key(9)};limit=3;count=3;more=Y|null|req-q"
+                it.businessListTargets shouldBe listOf(key(3), key(2), key(1))
+                it.actorId shouldBe actorId
+            }
+            // 감사 detail에 상호 접두·대표자 이름 원문 없음(P-4a·C-13).
+            listOf("캐너리", "이공동", "😀").forEach { c -> withClue(c) { f.audits.single().detail!!.contains(c) shouldBe false } }
+        }
+        Then("T3-05 the audit row is written before the result is returned: audit failure → AUDIT_UNAVAILABLE and no document (MASTER was called once)") {
+            val f = Fixture()
+            f.searchReply = page(item(1, "이공동"))
+            f.failAudit = true
+            f.query.search(actorId, BusinessSearchCriteria(), ctx) shouldBe BusinessQueryResult.AuditUnavailable
+            f.calls shouldBe listOf("search")
+            f.rawNames.shouldBeEmpty()
+        }
+        Then("T3-05 0 items → OK row count=0 more=N without keys; the first page without limit records the MASTER default limit 20") {
+            val f = Fixture()
+            f.query.search(actorId, BusinessSearchCriteria(), ctx).shouldBeInstanceOf<BusinessQueryResult.Found>()
+            f.audits.single().let {
+                it.detail shouldBe "name=N;type=-;status=-;from=-;to=-;after=-;limit=20;count=0;more=N"
+                it.businessListTargets shouldBe emptyList()
+            }
+        }
+        Then("T3-04·T3-14 OPERATOR/APPROVER get raw names with view RAW and the raw counter counts non-null names; the document keeps MASTER order and other keys") {
+            listOf(setOf("OPERATOR"), setOf("APPROVER")).forEach { roles ->
+                val f = Fixture(roles = roles)
+                f.searchReply = page(item(3, "이공동"), item(2, null), item(1, "김"))
+                val doc = (f.query.search(actorId, BusinessSearchCriteria(), ctx) as BusinessQueryResult.Found).document
+                @Suppress("UNCHECKED_CAST")
+                val items = doc["items"] as List<Map<String, Any?>>
+                items.map { "${it["businessId"]}|${it["representativeName"]}|${it["representativeNameView"]}" } shouldBe
+                    listOf("${key(3)}|이공동|RAW", "${key(2)}|null|RAW", "${key(1)}|김|RAW")
+                doc.keys.toList() shouldBe listOf("items", "next")
+                items[0].keys.toList() shouldBe listOf(
+                    "businessId", "businessName", "registrationNumber", "businessType", "registrationStatus", "verificationStatus", "representativeName", "representativeNameView",
+                    "representativeCount", "merchantCount", "contractSummary", "createdAt", "updatedAt",
+                )
+                f.rawNames shouldBe listOf(2)
+            }
+        }
+        Then("T3-04·T3-14 a role outside the raw constant (VIEW widened in future — simulated through the projection) gets MASKED and the counter does not move") {
+            // 지금 목록에 도달하는 역할은 OPERATOR·APPROVER뿐(§2.2 — VIEW 밖은 403). MASKED 분기는 BusinessListProjectionSpec이 순수 함수로 덮는다; 여기서는 403 경로에서 지표가 움직이지 않음을 본다.
+            val f = Fixture(roles = setOf("VIEWER"))
+            f.searchReply = page(item(1, "이공동"))
+            f.query.search(actorId, BusinessSearchCriteria(), ctx) shouldBe BusinessQueryResult.Forbidden
+            f.rawNames.shouldBeEmpty()
+        }
+        Then("T3-06 VIEWER and SECURITY_ADMIN → 403 + FORBIDDEN (malformed body: body=MALFORMED); outside the front gate → 403 without audit; a malformed filter for a viewer → 400 without audit") {
+            listOf(setOf("VIEWER"), setOf("SECURITY_ADMIN")).forEach { roles ->
+                val f = Fixture(roles = roles)
+                withClue(roles) {
+                    // 형식이 틀린 조건도 403이 먼저 — detail 값은 형식 검사 전이라 `INVALID`로만 남긴다(입력 원문 없음).
+                    f.query.search(actorId, BusinessSearchCriteria(displayNamePrefix = "앞 ", businessType = "x y", after = "biz_x", limit = 99, createdFrom = "2026-02-30"), ctx) shouldBe
+                        BusinessQueryResult.Forbidden
+                    f.query.rejectMalformedSearch(actorId, ctx) shouldBe BusinessQueryResult.Forbidden
+                    f.audits.map { "${it.action}|${it.resultCode}|${it.detail}|${it.targetRef}|${it.businessListTargets}" } shouldBe listOf(
+                        "BUSINESS_LIST_VIEWED|FORBIDDEN|name=Y;nameLen=2;type=INVALID;status=-;from=INVALID;to=-;after=INVALID;limit=INVALID;count=0;more=N|null|[]",
+                        "BUSINESS_LIST_VIEWED|FORBIDDEN|body=MALFORMED|null|[]",
+                    )
+                    f.calls.shouldBeEmpty()
+                }
+            }
+            Fixture(roles = setOf("UNMASK")).let { f ->
+                f.query.search(actorId, BusinessSearchCriteria(), ctx) shouldBe BusinessQueryResult.Forbidden
+                f.query.rejectMalformedSearch(actorId, ctx) shouldBe BusinessQueryResult.Forbidden
+                f.audits.shouldBeEmpty()
+            }
+            Fixture(status = "LOCKED").let { f ->
+                f.query.search(actorId, BusinessSearchCriteria(), ctx) shouldBe BusinessQueryResult.Forbidden
+                f.audits.shouldBeEmpty()
+            }
+            Fixture().let { f ->
+                f.query.search(actorId, BusinessSearchCriteria(limit = 51), ctx) shouldBe BusinessQueryResult.InvalidInput
+                f.query.rejectMalformedSearch(actorId, ctx) shouldBe BusinessQueryResult.InvalidInput
+                f.audits.shouldBeEmpty()
+                f.calls.shouldBeEmpty()
+            }
+        }
+        Then("T3-07 rate limited → 429 + RATE_LIMITED row (no keys) + metric; MASTER failure or shape violation → 503 + UNAVAILABLE row (no keys); MASTER 404 is UNAVAILABLE") {
+            val f = Fixture(businessReads = 1)
+            f.searchReply = MasterCallResult.Unavailable("RESPONSE_UNREADABLE")
+            f.query.search(actorId, BusinessSearchCriteria(registrationStatus = "DRAFT"), ctx).shouldBeInstanceOf<BusinessQueryResult.Unavailable>()
+            f.query.search(actorId, BusinessSearchCriteria(registrationStatus = "DRAFT"), ctx) shouldBe BusinessQueryResult.RateLimited
+            f.audits.map { "${it.resultCode}|${it.detail}|${it.businessListTargets}" } shouldBe listOf(
+                "UNAVAILABLE|name=N;type=-;status=DRAFT;from=-;to=-;after=-;limit=20;count=0;more=N|[]",
+                "RATE_LIMITED|name=N;type=-;status=DRAFT;from=-;to=-;after=-;limit=20;count=0;more=N|[]",
+            )
+            f.metrics shouldContain "rate:BUSINESS_READ"
+            val g = Fixture()
+            g.searchReply = MasterCallResult.NotFound
+            g.query.search(actorId, BusinessSearchCriteria(), ctx).shouldBeInstanceOf<BusinessQueryResult.Unavailable>()
+            g.audits.single().resultCode shouldBe "UNAVAILABLE"
+            g.rawNames.shouldBeEmpty()
+        }
+        Then("T3-07 UNAVAILABLE / RATE_LIMITED audit failure → AUDIT_UNAVAILABLE (fail-closed like the detail)") {
+            val f = Fixture()
+            f.failAudit = true
+            f.searchReply = MasterCallResult.Unavailable("TIMEOUT")
+            f.query.search(actorId, BusinessSearchCriteria(), ctx) shouldBe BusinessQueryResult.AuditUnavailable
+        }
+        Then("§3.6 audit unit = one row per call: first page, 'more' and three reload pages → five rows, each with its own page keys and after") {
+            val f = Fixture()
+            f.searchReply = page(item(4, "가"), item(3, "나"), next = key(3))
+            f.query.search(actorId, BusinessSearchCriteria(limit = 2), ctx)
+            f.searchReply = page(item(2, "다"), item(1, "라"), next = null)
+            f.query.search(actorId, BusinessSearchCriteria(limit = 2, after = key(3)), ctx)
+            f.audits.map { "${it.detail}|${it.businessListTargets}" } shouldBe listOf(
+                "name=N;type=-;status=-;from=-;to=-;after=-;limit=2;count=2;more=Y|[${key(4)}, ${key(3)}]",
+                "name=N;type=-;status=-;from=-;to=-;after=${key(3)};limit=2;count=2;more=N|[${key(2)}, ${key(1)}]",
+            )
+            f.rawNames shouldBe listOf(2, 2)
         }
     }
 

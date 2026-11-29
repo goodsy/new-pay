@@ -145,6 +145,7 @@ class BusinessProfileServiceSpec : BehaviorSpec({
                 override fun ruleDrift(operation: String) {
                     metrics += "drift:$operation"
                 }
+                override fun listRawNamesReturned(count: Int) = Unit
             },
             budget,
             // BIZ-CRIT-APPROVAL-001 S3: 대기 SPI(기본 미해결 없음 — [unresolved]가 켜지면 그 사업자에 미해결 승인이 있다, S3 리뷰 ⑨).

@@ -22,7 +22,7 @@ import java.util.UUID
  * 화면 사업자 조회(BUSINESS-PROFILE-001 §7.1 — BIZ-3). 세션 + CSRF(보안 체인), 모두 `no-store`, 오류 본문 `{"error":"<CODE>"}`만(입력 값 없음).
  * 검색·번호 조회는 POST 본문(번호·상호 접두가 URL·접근 로그·브라우저 기록에 남지 않게 — C-6). 읽기 전 거절(감사 없음 — Q-MOPS-08): JSON이 아닌 Content-Type 415
  * `UNSUPPORTED_MEDIA_TYPE`(본문을 읽지 않는다), 16 KiB 초과 413 `REQUEST_TOO_LARGE`(상한 + 1바이트까지만 읽는다).
- * 200 = MASTER 문서(모양 검사 통과분 — 화면은 `businessId`를 그리지 않는다) / 400 `INVALID_INPUT` / 403 `FORBIDDEN` / 404 `BUSINESS_NOT_FOUND` / 429 `RATE_LIMITED` /
+ * 200 = MASTER 문서(모양 검사 통과분 — 화면은 `businessId`를 그리지 않는다; 목록은 ADMIN-BIZ-UI-FB-001 B3 대표자 역할 투영 `representativeName`·`representativeNameView`) / 400 `INVALID_INPUT` / 403 `FORBIDDEN` / 404 `BUSINESS_NOT_FOUND` / 429 `RATE_LIMITED` /
  * 503 `MASTER_UNAVAILABLE`·`AUDIT_UNAVAILABLE`(원인 분류는 응답에 넣지 않는다).
  */
 @RestController
@@ -31,7 +31,7 @@ class BusinessQueryController(private val query: BusinessQueryUseCase, private v
     @PostMapping("/api/businesses/searches")
     fun search(authentication: Authentication, request: HttpServletRequest): ResponseEntity<out Any> {
         val body = readBody(request) ?: return rejectedBody(request)
-        val criteria = BusinessSearchBodyParser.parse(body) ?: return respond(query.rejectMalformedSearch(authentication.name))
+        val criteria = BusinessSearchBodyParser.parse(body) ?: return respond(query.rejectMalformedSearch(authentication.name, context(request)))
         return respond(query.search(authentication.name, criteria, context(request)))
     }
 

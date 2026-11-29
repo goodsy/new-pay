@@ -1070,7 +1070,7 @@ describe('App wiring (MERCHANT-OPS-002 §5.1 + BUSINESS-PROFILE-001 §8.1 — �
   it('ADMIN-BIZ-UI-FB-001 m-3: a successful 사업자 등록 marks the 사업자 list stale — 목록으로 re-reads it with the same criteria', async () => {
     let created = false
     const searchBusinesses = vi.fn(async (_input: BusinessSearchInput) => ({ items: created ? [{ businessId: BIZ, businessName: '데모 사업자', registrationNumber: BRN, businessType: 'INDIVIDUAL' as const,
-      registrationStatus: 'REGISTERED' as const, verificationStatus: 'NOT_CHECKED', representativeNameMasked: '홍**', representativeCount: 1, merchantCount: 0,
+      registrationStatus: 'REGISTERED' as const, verificationStatus: 'NOT_CHECKED', representativeName: '홍길동', representativeNameView: 'RAW' as const, representativeCount: 1, merchantCount: 0,
       contractSummary: { kind: 'NONE' as const, status: null }, createdAt: '2026-11-29T00:00:00.000Z', updatedAt: '2026-11-29T00:00:00.000Z' }] : [], next: null }))
     signedInWithApi(['OPERATOR'], { searchBusinesses, createBusiness: vi.fn(async () => { created = true; return succeeded(BIZ) }) })
     await openMerchants()
