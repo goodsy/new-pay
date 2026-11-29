@@ -29,7 +29,7 @@ object BusinessPermissions {
 
     /**
      * ADMIN-BIZ-UI-FB-001 B4(§4.5 [구현 관례] — BR-BIZ-419): 영업 담당자 지정·변경·해제와 그 후보 목록 = OPERATOR 1인(APPROVER는 상세에서 보기만). [CONTRACT_INTAKE]와 같은 집합이지만
-     * 공유하지 않는다(위 분리 원칙).
+     * 공유하지 않는다(위 분리 원칙). BIZ-GUIDE-ALIGN-001 S3-3(D-GOV-032 ④): 사업자 **목록 조건** 후보(`LIST_FILTER`)는 이 상수가 아니라 목록 조회 범위([BusinessListViewScope] — [VIEW])로 판정한다.
      */
     val SALES_MANAGER: Set<String> = setOf("OPERATOR")
 

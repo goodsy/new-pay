@@ -293,6 +293,90 @@ class BusinessSalesManagerHttpSpec(
         }
     }
 
+    Given("BIZ-GUIDE-ALIGN-001 S3-3 APPROVER list filter by a specific sales manager (D-GOV-032 — 조회 범위 안 후보만, 등록·배정 권한 분리, 서버 검증)") {
+        val searches = "$masterBase/searches"
+        fun listAudits(actorId: String) = AdminDbAccounts.root(container).use {
+            it.column("SELECT CONCAT(result_code, '|', COALESCE(detail, '-')) FROM admin_audit_event WHERE actor_id = ? AND action = 'BUSINESS_LIST_VIEWED' ORDER BY event_id", actorId)
+        }
+        Then("APPROVER: LIST_FILTER candidates 200 (display names + smg_ refs, no account key); REGISTRATION/ASSIGN 403; roles outside list VIEW get 403 for LIST_FILTER") {
+            val approver = withRole(AdminRole.APPROVER)
+            val manager = withRole(AdminRole.OPERATOR)
+            val client = loggedIn(approver)
+            val res = client.perform(get("/api/sales-managers?purpose=LIST_FILTER"), false)
+            res.status shouldBe 200
+            res.getHeader("Cache-Control")!! shouldContain "no-store"
+            res.contentAsString shouldNotContain "adm_"
+            res.contentAsString shouldNotContain "admin:"
+            val items = json.readTree(res.contentAsString).get("items")
+            (0 until items.size()).map { items.get(it) }.forEach { item ->
+                item.propertyNames().toList() shouldBe listOf("ref", "displayName", "self")
+                item.get("ref").asString() shouldMatch Regex("^smg_[A-Za-z0-9_-]{22}$")
+            }
+            // 후보 = 활성 OPERATOR(전체 목록 조회 범위) — APPROVER 자신은 배정 대상이 아니므로 후보에 없다.
+            (0 until items.size()).map { items.get(it).get("displayName").asString() }.let { names ->
+                names.contains(displayName(manager)) shouldBe true
+                names.contains(displayName(approver)) shouldBe false
+            }
+            listOf("REGISTRATION", "ASSIGN").forEach { purpose ->
+                withClue(purpose) { client.perform(get("/api/sales-managers?purpose=$purpose"), false).let { r -> listOf(r.status, r.contentAsString) shouldBe listOf(403, """{"error":"FORBIDDEN"}""") } }
+            }
+            listOf(AdminRole.VIEWER, AdminRole.SECURITY_ADMIN).forEach { role ->
+                withClue(role) {
+                    val other = loggedIn(withRole(role))
+                    listOf("LIST_FILTER", "REGISTRATION", "ASSIGN").forEach { purpose -> other.perform(get("/api/sales-managers?purpose=$purpose"), false).status shouldBe 403 }
+                }
+            }
+        }
+        Then("APPROVER search with a LIST_FILTER ref → MASTER body admin:<id>, audit sm=<id>; a forged ref, another session's ref → 400 without MASTER call or audit; MINE stays the session account") {
+            val approver = withRole(AdminRole.APPROVER)
+            val manager = withRole(AdminRole.OPERATOR)
+            val operator = withRole(AdminRole.OPERATOR)
+            val client = loggedIn(approver)
+            val operatorClient = loggedIn(operator)
+            replyMaster(searches, 200, json.writeValueAsString(golden.get("list")))
+            val listRef = salesRef(client, manager, "LIST_FILTER")
+            val before = StubMasterOpsServer.requestsForPath(searches).size
+            send(client, post("/api/businesses/searches"), """{"contractStatus":"CONTRACT_ACTIVE","salesManager":"$listRef"}""").status shouldBe 200
+            StubMasterOpsServer.requestsForPath(searches).drop(before).single().let { r ->
+                val body = json.readTree(r.body)
+                body.get("salesManager").asString() shouldBe "admin:${manager.account.id.value}"
+                body.get("contractStatus").asString() shouldBe "CONTRACT_ACTIVE"
+            }
+            listAudits(approver.account.id.value).single().let { row ->
+                row shouldContain "OK|"
+                row shouldContain "sm=${manager.account.id.value}"
+            }
+            // 화면이 만들 수 있는 다른 값: 위조 참조·다른 세션(OPERATOR)의 LIST_FILTER·REGISTRATION·ASSIGN 참조·계정 키·`admin:` 값 그대로 → 400(MASTER 미호출, 감사 없음).
+            val forged = listOf(
+                "smg_AAAAAAAAAAAAAAAAAAAAAA",
+                salesRef(operatorClient, manager, "LIST_FILTER"),
+                salesRef(operatorClient, manager, "REGISTRATION"),
+                salesRef(operatorClient, manager, "ASSIGN"),
+                manager.account.id.value,
+                "admin:${manager.account.id.value}",
+            )
+            forged.forEach { value ->
+                withClue(value.take(6)) {
+                    send(client, post("/api/businesses/searches"), """{"salesManager":"$value"}""").let { r -> listOf(r.status, r.contentAsString) shouldBe listOf(400, """{"error":"INVALID_INPUT"}""") }
+                }
+            }
+            StubMasterOpsServer.requestsForPath(searches).size shouldBe before + 1
+            listAudits(approver.account.id.value).size shouldBe 1
+            // 앞의 참조는 그대로 유효, '내 담당'은 세션 계정.
+            send(client, post("/api/businesses/searches"), """{"salesManager":"$listRef"}""").status shouldBe 200
+            send(client, post("/api/businesses/searches"), """{"salesManager":"MINE"}""").status shouldBe 200
+            json.readTree(StubMasterOpsServer.requestsForPath(searches).last().body).get("salesManager").asString() shouldBe "admin:${approver.account.id.value}"
+        }
+        Then("list VIEW first: a VIEWER posting any salesManager value gets 403 + FORBIDDEN list audit, MASTER not called") {
+            val viewer = withRole(AdminRole.VIEWER)
+            val client = loggedIn(viewer)
+            val before = StubMasterOpsServer.requestsForPath(searches).size
+            send(client, post("/api/businesses/searches"), """{"salesManager":"smg_AAAAAAAAAAAAAAAAAAAAAA"}""").status shouldBe 403
+            StubMasterOpsServer.requestsForPath(searches).size shouldBe before
+            listAudits(viewer.account.id.value).single() shouldContain "FORBIDDEN|"
+        }
+    }
+
     Given("T4-07 detail projection with real ADMIN accounts") {
         Then("registrant and sales manager show the ADMIN display names (active, operator); the response carries no adm_ key; registeredBy is gone") {
             val viewer = withRole(AdminRole.OPERATOR)

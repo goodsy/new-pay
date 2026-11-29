@@ -12,6 +12,12 @@ import com.paycore.admin.account.application.provided.AdminRequestContext
 interface BusinessSalesManagerUseCase {
     fun candidates(viewerActorId: String): SalesManagerCandidates?
 
+    /**
+     * BIZ-GUIDE-ALIGN-001 S3-3(D-GOV-032): 사업자 목록 '영업 담당자' 조건 후보(`LIST_FILTER`). [candidates](등록·배정 — OPERATOR 전용)와 권한이 **따로**다 — 조회자의 사업자 목록 조회 범위
+     * (목록 VIEW = OPERATOR·APPROVER)에서 보이는 사업자의 담당자가 될 수 있는 활성 OPERATOR만. 범위 밖(VIEW 없음·비활성)이면 null(웹 403). 조회자 자신은 배정 대상(활성 OPERATOR)일 때만 표시된다.
+     */
+    fun listFilterCandidates(viewerActorId: String): SalesManagerCandidates?
+
     fun assign(actorId: String, request: SalesManagerAssignRequest, context: AdminRequestContext): BusinessProfileResult
 
     /** 본문이 엄격 해석에 실패했다(구조 위반). 권한 밖이면 403 + 감사 `FORBIDDEN`, 아니면 400(감사 없음 — 사업자 수정 관례). */

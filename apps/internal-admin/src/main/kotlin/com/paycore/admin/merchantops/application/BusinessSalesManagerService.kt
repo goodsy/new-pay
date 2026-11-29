@@ -3,6 +3,7 @@ package com.paycore.admin.merchantops.application
 import com.paycore.admin.account.application.provided.ActiveOperatorQuery
 import com.paycore.admin.account.application.provided.AdminRequestContext
 import com.paycore.admin.account.application.provided.AdminSessionQuery
+import com.paycore.admin.account.application.provided.AdminSessionView
 import com.paycore.admin.audit.application.provided.AdminAuditRecorder
 import com.paycore.admin.merchantops.application.provided.BusinessFieldError
 import com.paycore.admin.merchantops.application.provided.BusinessProfileResult
@@ -48,10 +49,25 @@ class BusinessSalesManagerService(
     override fun candidates(viewerActorId: String): SalesManagerCandidates? {
         val viewer = sessions.current(viewerActorId) ?: return null
         if (!viewer.isActive || viewer.roles.none { it in BusinessPermissions.SALES_MANAGER }) return null
+        return activeOperatorsFor(viewer) { true }
+    }
+
+    override fun listFilterCandidates(viewerActorId: String): SalesManagerCandidates? {
+        val viewer = sessions.current(viewerActorId) ?: return null
+        // D-GOV-032 ②④: 목록 조회 범위의 함수(역할 분기 아님) — 범위 밖이면 403, 범위가 담당자를 거르면 후보도 거른다.
+        val scope = BusinessListViewScope.of(viewer) ?: return null
+        return activeOperatorsFor(viewer, scope::admitsManager)
+    }
+
+    /**
+     * 활성 OPERATOR 후보(본인 표시). 잘려서 본인이 빠진 경우에만 본인을 맨 앞에 더한다(계약 담당자 후보와 같은 규칙) — 단, 본인이 배정 대상(OPERATOR)이고 [admits]가 받을 때만
+     * (APPROVER는 영업 담당자가 될 수 없다 — 본인 담당은 '내 담당'으로 고른다).
+     */
+    private fun activeOperatorsFor(viewer: AdminSessionView, admits: (String) -> Boolean): SalesManagerCandidates {
         val page = operators.activeOperators()
-        val listed = page.operators.map { SalesManagerCandidate(it.actorId, it.displayName, it.actorId == viewer.actorId) }
-        // 잘려서 본인이 빠진 경우에만 본인을 맨 앞에 더한다(계약 담당자 후보와 같은 규칙).
-        val withSelf = if (listed.any { it.self }) listed else listOf(SalesManagerCandidate(viewer.actorId, viewer.displayName, true)) + listed
+        val listed = page.operators.filter { admits(it.actorId) }.map { SalesManagerCandidate(it.actorId, it.displayName, it.actorId == viewer.actorId) }
+        val selfEligible = OPERATOR in viewer.roles && admits(viewer.actorId)
+        val withSelf = if (listed.any { it.self } || !selfEligible) listed else listOf(SalesManagerCandidate(viewer.actorId, viewer.displayName, true)) + listed
         return SalesManagerCandidates(withSelf, page.truncated)
     }
 
@@ -180,5 +196,7 @@ class BusinessSalesManagerService(
         const val REJECTED = "REJECTED"
         const val RATE_KIND = "SALES_MANAGER"
         const val SUB_PREFIX = 8
+        /** 영업 담당자가 될 수 있는 역할(BR-BIZ-418 — [SalesManagerEligibility]와 같은 판정). */
+        const val OPERATOR = "OPERATOR"
     }
 }

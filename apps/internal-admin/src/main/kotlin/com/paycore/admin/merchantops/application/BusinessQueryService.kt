@@ -70,8 +70,11 @@ class BusinessQueryService internal constructor(
             if (audit.record(view, context, context.correlationId, LIST_VIEWED, resultCode, listDetail(criteria, count, more), null, targets)) outcome
             else BusinessQueryResult.AuditUnavailable
 
-        if (view.roles.none { it in BusinessPermissions.VIEW }) return audited("FORBIDDEN", BusinessQueryResult.Forbidden)
+        // BIZ-GUIDE-ALIGN-001 S3-3(D-GOV-032 ⑤): 목록 VIEW(= 조회 범위)를 조건보다 먼저 본다 — 범위 밖이면 조건 값과 무관하게 403 + 감사.
+        val scope = BusinessListViewScope.of(view) ?: return audited("FORBIDDEN", BusinessQueryResult.Forbidden)
         if (!wellFormed(criteria)) return BusinessQueryResult.InvalidInput
+        // 풀린 담당자 계정이 조회 범위 밖이면(지금 범위는 전체라 없음 — 범위가 좁아질 때의 방어) 못 푼 참조와 같이 400(MASTER 미호출·감사 없음). 조건은 좁히기만 한다(D-GOV-032 ③).
+        if ((criteria.salesManager as? BusinessListSalesManagerFilter.Account)?.let { scope.admitsManager(it.actorId) } == false) return BusinessQueryResult.InvalidInput
         if (!window.admit(actorId)) {
             metrics.rateLimited(BUSINESS_READ)
             return audited("RATE_LIMITED", BusinessQueryResult.RateLimited)
@@ -93,7 +96,8 @@ class BusinessQueryService internal constructor(
 
     override fun rejectMalformedSearch(actorId: String, context: AdminRequestContext): BusinessQueryResult {
         val view = audit.frontGate(actorId) ?: return BusinessQueryResult.Forbidden
-        if (view.roles.any { it in BusinessPermissions.VIEW }) return BusinessQueryResult.InvalidInput
+        // S3-3 리뷰 NIT-1: 목록 판정은 조회 범위 함수 하나로(search와 같은 기준).
+        if (BusinessListViewScope.of(view) != null) return BusinessQueryResult.InvalidInput
         return if (audit.record(view, context, context.correlationId, LIST_VIEWED, "FORBIDDEN", MALFORMED_BODY, null)) BusinessQueryResult.Forbidden
         else BusinessQueryResult.AuditUnavailable
     }

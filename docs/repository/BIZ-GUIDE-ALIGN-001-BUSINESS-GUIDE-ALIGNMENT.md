@@ -242,7 +242,7 @@
 
 - '수정일' = `business.updated_at` [해석 — 제안 BR-BIZ-447]: 기본정보 저장·등록 완료·중요정보 변경 반영 때 바뀐다. **영업 담당자 배정(사업자 version 불변 — BR-BIZ-419)·계약 접수/계약 사건은 '수정일'을 바꾸지 않는다**(목록 '수정일' 칸·상세 '수정'과 같은 값). 화면 필터 이름 '수정일'은 칸 이름과 같게 둔다.
 - '내 담당' [해석]: ADMIN이 조회자 세션 계정으로 `admin:<actorId>`를 만든다(화면은 계정 키를 모른다 — D-GOV-024 ②). APPROVER도 쓸 수 있다(영업 담당자는 OPERATOR만 배정되므로 결과가 대개 0건 — 막지 않음).
-- 다른 운영자 선택 [구현 관례 — 제안 BR-BIZ-448]: 영업 담당자 후보 API(활성 OPERATOR 표시명)의 불투명 참조를 쓴다. 대응표는 **새 쓰임새 `SalesManagerReferences.Purpose.LIST_FILTER`(별도 세션 속성)** — 등록 폼의 `REGISTRATION` 참조를 무효화하지 않게(B4 BR-BIZ-421 '별도 대응표' 선례). 참조를 풀 수 없으면 400(MASTER 미호출, 감사 없음 — 형식 오류 규칙).
+- 다른 운영자 선택 [구현 관례 — 제안 BR-BIZ-448]: 영업 담당자 후보 API(활성 OPERATOR 표시명)의 불투명 참조를 쓴다. 목록 조회 역할(OPERATOR·APPROVER) 모두 쓸 수 있다(D-GOV-032 — S3-3 구현 기록, BR-BIZ-469). 대응표는 **새 쓰임새 `SalesManagerReferences.Purpose.LIST_FILTER`(별도 세션 속성)** — 등록 폼의 `REGISTRATION` 참조를 무효화하지 않게(B4 BR-BIZ-421 '별도 대응표' 선례). 참조를 풀 수 없으면 400(MASTER 미호출, 감사 없음 — 형식 오류 규칙).
 - 참조 수명(r1 MINOR-7): 공용 규칙 TTL 30분(`SalesManagerReferences.kt:9` — `OperatorReferenceTable`), 후보를 다시 받으면 옛 참조 무효. 그래서 같은 조건으로 '더 보기'·다시 읽기를 하는 중에도 400이 날 수 있다 → 화면 처리는 §4.2 '더 보기 400 처리'(후보 다시 받기 + 조건 재선택 안내). 첫 검색에서 400이면 같은 안내로 후보를 다시 받게 한다. 비활성이 된 옛 담당자·'Demo seed'로는 거를 수 없다(후보에 없음 — §11 후속 후보).
 - 대표자명 검색은 없다(P-8).
 - 기존 '사업자등록번호 필드 없음'(C-6) 유지.
@@ -455,7 +455,7 @@ S3의 MASTER(요약 `merchantCount`)·ADMIN(모양)·화면은 **S2와 같은 �
 - F/`screens/BusinessesScreen.tsx` 목록 필터 줄 끝(정렬 선택 옆)에 **'엑셀 내려받기'** 버튼 — **OPERATOR·APPROVER에게만** 보인다(세션 역할 — 서버가 다시 판정).
 - 기준 조건: **마지막으로 검색해 목록에 보이는 결과의 조건·정렬**(입력 중인 조건이 아님 — 화면 목록 메모리의 '적용된 조건'). 번호 조회 결과를 보고 있을 때·목록을 아직 읽지 않았을 때는 버튼 비활성(번호 조회는 목록이 아니다 — C-6).
 - 누르면 대화상자: 안내("현재 목록 조건으로 최대 행 수(Demo 값)까지 내려받습니다. 파일에는 사업자등록번호 앞 5자리·대표자 마스킹 값이 들어가고 상호는 원문입니다. 파일은 **내려받는 시점의 데이터**로 다시 만들어지므로 지금 화면에 보이는 목록과 다를 수 있습니다. 내려받기는 감사 기록에 남습니다.")(rev 0.3a NIT-B9), **'내려받는 사유'** 입력(필수, 1~200자 — 글자 수 표시), '내려받기'·'취소'. 사유가 비면 화면 오류 '내려받는 사유를 입력하세요.'(API 미호출). 서버 400 `reason` fieldErrors도 같은 칸에 표시.
-- 영업 담당자 조건: 대화상자는 목록 조건을 그대로 쓰므로 **BR-BIZ-448 비고의 APPROVER 제한(후보 API OPERATOR 전용 — APPROVER는 '전체'·'내 담당'만)을 그대로 물려받는다**. 내보내기가 이 제한을 넓히지 않는다.
+- 영업 담당자 조건: 대화상자는 목록 조건을 그대로 쓰므로 **목록의 영업 담당자 조건 규칙을 그대로 물려받는다** — S3-3(D-GOV-032, BR-BIZ-469)부터 APPROVER도 조회 권한 범위 안의 특정 영업 담당자를 고를 수 있다(이전 판의 'BR-BIZ-448 비고 — APPROVER는 전체·내 담당만'은 대체). 내보내기가 목록 조회 범위를 넓히지 않는다.
 - 사유는 **대화상자 메모리에만** — URL·브라우저 저장소·콘솔 로그 없음, 대화상자를 닫거나 성공하면 지운다.
 - 성공: 응답 Blob → `URL.createObjectURL` → 임시 `<a download>` 클릭 → **다음 tick(`setTimeout(…, 0)`)에** `revokeObjectURL`·요소 제거(같은 tick에 해제하면 일부 브라우저에서 다운로드가 시작되기 전에 끊긴다 — NIT-B8). 파일명은 응답 `Content-Disposition`의 값(서버 값 그대로 — 화면이 조건으로 이름을 만들지 않음).
 - 422 `EXPORT_TOO_LARGE` → 대화상자 안에 '조건을 좁혀 주세요. 한 번에 최대 {maxRows}행(Demo 값)까지 내려받을 수 있습니다.' 429 → `window = EXPORT`면 '내려받기는 분당 {perMinute}회(Demo 값)까지입니다.', `BUSINESS_READ`면 기존 사업자 조회 한도 문구(분당 {perMinute}회 — rev 0.3b NIT-R3) — **숫자는 응답 본문 값**(화면 상수 없음 — NIT-B7; 대화상자 안내의 '최대 1,000행'도 같은 이유로 숫자 없이 '최대 행 수(Demo 값)'로 쓰거나, 화면 설정 응답이 생기면 그 값) 503·`AUDIT_UNAVAILABLE` → 기존 오류 문구(파일 없음). 400 영업 담당자 참조 만료 → '선택한 영업 담당자를 다시 골라 주세요.'(목록 '다시 읽기' 처리와 같은 후보 다시 받기 — §4.2 ⑦ 규칙 재사용).
@@ -590,7 +590,7 @@ S3의 MASTER(요약 `merchantCount`)·ADMIN(모양)·화면은 **S2와 같은 �
 | T4-06 | MASTER parser | export 본문: 조건·정렬 규칙 = 목록 parser(같은 거절 벡터 재사용), `limit` 필수·1..1,000·정수, `after`·모르는 필드 400. **관리 채널 보호**: 서명 없음·위조 서명(`AdminCallSignature`) → 401·Reader 미호출, 16 KiB 초과 → 413 (NIT-B10) |
 | T4-07 | MASTER 계약 | 골든 `business-export-response-shape-v1`(정확히 9키·`more` — **고정은 Q-GUIDE-18 답 뒤**, 그 전에는 잠정 모양 시험만 — rev 0.3b MINOR-R1), 목록 v4 파일 바이트 불변. **최악 직렬화 크기**(MINOR-B3): 1,000행 × 모든 필드 최대 길이(4바이트 문자 상호 100 code point·최장 대표자 마스크·최장 열거·시각) 직렬화 바이트를 측정해 보고서에 기록하고, ADMIN 읽기 상한이 §6.2 규칙(실측 × 1.25, 64 KiB 올림) 이상임을 단언. 원문 번호·대표자 원문이 응답에 0건 |
 | T4-08 | ADMIN 모양 | `BUSINESS_EXPORT`: 정확한 9키 — **추가 키(`businessId`·`registrationNumber`·`representativeName`·`salesManager…` 등) 거부 503**, 마스크 모양 위반(10자리 원문·`*` 없는 이름) 503, **대표자 마스크 경계(NIT-R2)**: `**`(이름 `*`)·`*****`(이름 `*가나다라` — 첫 글자 `*`)·4바이트 첫 글자 + `*` 통과, `*`(1 code point)·`*김`·`김*김`·51 code point 거절, items ≤ max-rows·`more` 불리언·`more = true`면 items 빈 배열(아니면 503), T4-07 최악 크기 응답 통과·상한 + 1바이트 → 해석 불가 503 |
-| T4-09 | ADMIN 서비스 | 판정 순서: 앞단 403 감사 없음 → **해석 실패 본문: 내보내기 역할 밖 403 `FORBIDDEN` `body=MALFORMED;reason=-`, 안 400 감사 없음**(MINOR-B6) → VIEWER·SECURITY_ADMIN 403 `FORBIDDEN` 감사(**사유 없이 → `reason=N`, 201자 사유 → `reason=INVALID`, 유효 사유 → `reason=Y`** — MAJOR-B1) → 조건·사유 형식 400 감사 없음·MASTER 미호출 → 내보내기 창(3/분 Demo)·조회 창 초과 429 감사(본문 `window`·`perMinute` — 각 창 `EXPORT`·`BUSINESS_READ`) → MASTER 실패 503 감사 → `more` 422 `LIMIT_EXCEEDED` 감사 파일 없음(본문 `maxRows`) → OK |
+| T4-09 | ADMIN 서비스 | 판정 순서: 앞단 403 감사 없음 → **해석 실패 본문: 내보내기 역할 밖 403 `FORBIDDEN` `body=MALFORMED;reason=-`, 안 400 감사 없음**(MINOR-B6) → VIEWER·SECURITY_ADMIN 403 `FORBIDDEN` 감사(**사유 없이 → `reason=N`, 201자 사유 → `reason=INVALID`, 유효 사유 → `reason=Y`** — MAJOR-B1) → 조건·사유 형식 400 감사 없음·MASTER 미호출 → 내보내기 창(3/분 Demo)·조회 창 초과 429 감사(본문 `window`·`perMinute` — 각 창 `EXPORT`·`BUSINESS_READ`) → MASTER 실패 503 감사 → `more` 422 `LIMIT_EXCEEDED` 감사 파일 없음(본문 `maxRows`) → OK S3-3(D-GOV-032 — 리뷰 NIT-5): 내보내기 Use Case도 목록 조회 범위를 `BusinessListViewScope`로 **다시 판정**한다 — 범위 밖 역할 403(조건 값 무관), 풀린 영업 담당자 계정이 범위 밖이면 400(MASTER 미호출·감사 없음) 단언. |
 | T4-10 | ADMIN 서비스 | 사유: 없음·null·공백만 → `REQUIRED`, 201 code point → `TOO_LONG`, 줄바꿈·제어문자·짝 없는 서로게이트 → `FORMAT`, 앞뒤 공백은 제거 뒤 길이 판정. 모두 400·MASTER 미호출·감사 0행 |
 | T4-11 | ADMIN 감사 | detail 키 순서·값(§6.4) — `reason`은 `Y`·`N`·`INVALID`·`-`만(사유 canary 문자열·그 길이 숫자가 `admin_audit_event` 전 열·로그·지표·오류 본문에 0건), 조건 값 규칙은 목록과 같음, 500자 이하(최장 조합 — Q-GUIDE-18 ⓒ면 `keys` 64자 포함), **파일 키 기록 = Q-GUIDE-18 답에 따름**(ⓐ 자식 표 0행 / ⓑ 키 = 파일 행 순서 / ⓒ digest = 파일 키 순서의 SHA-256) |
 | T4-12 | ADMIN HTTP(MySQL) | 감사 행 쓰기 실패(권한 회수 주입) → 503 `AUDIT_UNAVAILABLE`, 응답 본문에 xlsx 바이트 없음 |
@@ -599,7 +599,7 @@ S3의 MASTER(요약 `merchantCount`)·ADMIN(모양)·화면은 **S2와 같은 �
 | T4-15 | ADMIN 파일 | 원문 canary(MASTER 대역이 아닌 실제 MASTER 응답 경로 HTTP 시험 포함): 대표자 원문·번호 원문 10자리·번호 앞 6자리 이상 연속이 파일 바이트(압축 해제 XML 포함)에 0건. 서버 `java.io.tmpdir` 새 파일 0건 |
 | T4-16 | ADMIN 표기 | 구분·등록 상태·계약 상태 표기 ADMIN 복제 목록 SHA-256 = 화면 목록 SHA-256(같은 상수 — 한쪽만 바뀌면 RED), 모르는 열거 값 → 503(빈 칸 아님) |
 | T4-17 | ADMIN 소스 | `setCellFormula`·POI 읽기 API(`WorkbookFactory.create`·`XSSFWorkbook(InputStream)`·`OPCPackage.open`)·`SXSSFWorkbook`이 main 소스에 0건, POI import는 `adapter/export` 패키지에만(Application·Domain에 POI 타입 없음 — ArchUnit/소스 검사) |
-| T4-18 | 화면 | 버튼 OPERATOR·APPROVER만, 번호 조회 결과·목록 미조회 시 비활성, 대화상자 사유 필수(빈 값 API 미호출·안내), 보낸 본문 = 마지막 검색 조건·정렬 + 사유(입력 중 조건 아님, 빈 조건 키 생략), 성공 시 Blob 다운로드·revoke·사유 지움, 422/429 문구의 숫자 = 응답 `maxRows`·`perMinute`(대역에 다른 값을 주어 확인 — NIT-B7), 429 문구는 `window`(`EXPORT`·`BUSINESS_READ`)로 고름(NIT-R3), 503/참조 만료 문구, `revokeObjectURL`은 다음 tick, 안내에 '내려받는 시점의 데이터' 문구, APPROVER는 영업 담당자 '전체'·'내 담당'만, 진행 중 중복 클릭 1회, URL·저장소·콘솔에 사유·조건 0건 |
+| T4-18 | 화면 | 버튼 OPERATOR·APPROVER만, 번호 조회 결과·목록 미조회 시 비활성, 대화상자 사유 필수(빈 값 API 미호출·안내), 보낸 본문 = 마지막 검색 조건·정렬 + 사유(입력 중 조건 아님, 빈 조건 키 생략), 성공 시 Blob 다운로드·revoke·사유 지움, 422/429 문구의 숫자 = 응답 `maxRows`·`perMinute`(대역에 다른 값을 주어 확인 — NIT-B7), 429 문구는 `window`(`EXPORT`·`BUSINESS_READ`)로 고름(NIT-R3), 503/참조 만료 문구, `revokeObjectURL`은 다음 tick, 안내에 '내려받는 시점의 데이터' 문구, 영업 담당자 조건은 목록 규칙 그대로(S3-3 — APPROVER도 특정 담당자 참조, D-GOV-032), 진행 중 중복 클릭 1회, URL·저장소·콘솔에 사유·조건 0건 S3-3(리뷰 NIT-5): 내보내기 controller는 영업 담당자 참조를 **이 세션의 `LIST_FILTER` 대응표로만** 푼다(목록 검색과 같은 대응표 — 다른 쓰임새·다른 세션·위조 참조 → 400, MASTER 미호출) — HTTP 단언. |
 | T4-19 | Demo | Demo에서 OPERATOR로 조건 1개 내려받기 → 파일 열기(마스킹·`'` 접두 확인용 상호를 가진 Demo 사업자 — 명시 Demo fixture), 1,000행 초과 조건(Demo 사업자 수가 부족하면 `max-rows`를 시험 설정에서만 낮춰 HTTP 시험으로 대신 — Demo 설정은 1,000 유지) |
 
 ### 8.4 8대 원칙 증거 (S1~S3 — S4는 §6.9)
@@ -639,7 +639,7 @@ S3의 MASTER(요약 `merchantCount`)·ADMIN(모양)·화면은 **S2와 같은 �
 | S3-2 | 화면 4가지(T3-01·02·06~08) | 없음 |
 | S4-1 | POI 버전 확정·고정, 의존성·보안 검토 보고(§6.6), ADMIN 순수 함수(번호 마스크·수식 방어·표기 복제 목록)·workbook writer(T4-01~03·14~17) | 없음 |
 | S4-2 | MASTER export endpoint·parser 조건 공유·Reader `limit + 1`·잠정 모양 시험(T4-04~07) | **골든 v1 고정만 Q-GUIDE-18 답 뒤**(ⓑ·ⓒ면 `businessId` 또는 `keysDigest` 추가 — §6.4 rev 0.3b MINOR-R1) |
-| S4-3 | ADMIN Use Case·controller·gateway(전용 상한·timeout)·모양·감사 action·창 설정(T4-08~13) | **감사 파일 키 기록 부분과 `BUSINESS_EXPORT` 정확 키 집합 고정만 WAITING_DECISION(Q-GUIDE-18)** — 나머지(판정 순서·detail 다른 키·마스크 모양·헤더)는 진행 |
+| S4-3 | ADMIN Use Case·controller·gateway(전용 상한·timeout)·모양·감사 action·창 설정(T4-08~13) | **감사 파일 키 기록 부분과 `BUSINESS_EXPORT` 정확 키 집합 고정만 WAITING_DECISION(Q-GUIDE-18)** — 나머지(판정 순서·detail 다른 키·마스크 모양·헤더)는 진행 S3-3(리뷰 NIT-5): 내보내기 controller의 영업 담당자 참조 = 이 세션 `LIST_FILTER` 대응표만, Use Case는 `BusinessListViewScope`로 범위 재판정(T4-09·T4-18). |
 | S4-4 | 화면 버튼·대화상자·다운로드(T4-18) | 없음 |
 | S4-5 | 대장 BR-BIZ-438·456~468 반영·BR-BIZ-031 갱신, PII-MASKING-POLICY §8 Q-PII-10 사업자 목록 부분 표기, Demo 반영(T4-19) | 없음 |
 
@@ -708,6 +708,7 @@ S4-1·S4-2·S4-4와 S4-3의 Q-GUIDE-18 밖 부분은 진행한다. **S4 배포(D
 | BR-BIZ-446 | 계약 상태 검색 조건은 목록 '계약 상태' 칸 값 하나(계약 없음·접수 4상태·사업자 계약 5상태)이고, 조회 시각 MASTER 시계로 판정하며 SQL 판정은 Domain 판정과 같음을 시험으로 고정한다 | 제안 | 적용 | [해석] §4.4 |
 | BR-BIZ-447 | 목록 '수정일'(칸·검색 조건)은 사업자 기본정보 반영 시각이며 영업 담당자 배정·계약 접수/계약 사건은 포함하지 않는다 | 제안 | 적용 | [해석] §4.3 |
 | BR-BIZ-448 | 영업 담당자 검색 조건은 현재 배정만 보고, '내 담당'은 조회자 계정, 다른 운영자는 영업 담당자 후보(활성 OPERATOR)의 별도 불투명 참조로 고르며 계정 키를 화면에 보내지 않는다 | 제안 | 적용 | [해석] + [구현 관례] §4.3, BR-BIZ-421 |
+| BR-BIZ-469 | APPROVER도 사업자 목록에서 영업 담당자별 검색(전체·내 담당·특정)을 할 수 있고, 선택 가능한 담당자는 조회 권한 범위로 제한되며, 검색 조건이 조회 권한을 넓히지 않고, 조회·검색 조건·수정/승인 권한은 분리되며(목록 조건 후보만 APPROVER, 등록·배정 후보는 OPERATOR 전용) 서버가 조회 권한을 검증한다 | 확정 | 사용자 | D-GOV-032 |
 | BR-BIZ-449 | 목록 감사 detail에 수정일 기간·계약 상태·영업 담당자(`MINE` 또는 계정 키)·정렬·방향을 더하고, `after`는 커서의 사업자 키만 기록한다(상호 원문 없음) | 제안 | 적용 | [해석] §4.6, BR-BIZ-410 |
 | BR-BIZ-450 | 중복 안내의 가맹점 수는 종료된 가맹점을 포함한 전체 수이며(목록 기준), 번호 조회 결과와 저장 시 중복 거절 모두에 보인다 | 제안 | 적용 | [해석] §5.3, BR-BIZ-312 |
 | BR-BIZ-451 | 중복 안내의 '이 사업자로 가맹점 등록'은 기존 사업자가 등록 완료이고 조회자가 OPERATOR일 때만 보이며, 상세 화면과 같은 이관 경로를 쓰고 자격 판정은 MASTER 등록 관문이 한다 | 제안 | 적용 | [해석] §5.3, BR-BIZ-022·320 |
@@ -724,6 +725,8 @@ S4-1·S4-2·S4-4와 S4-3의 Q-GUIDE-18 밖 부분은 진행한다. **S4 배포(D
 | BR-BIZ-466 | 수식 주입 방어는 모든 문자열 셀에 적용하고(`=`·`+`·`-`·`@`·탭·CR·전각 `＝＋－＠` 시작 → 앞에 `'`), 수식 셀은 만들지 않는다 | 제안 | 적용 | [구현 관례] §6.5, D-GOV-031 ④ |
 | BR-BIZ-467 | 파일의 구분·등록 상태·계약 상태 표기는 화면 표기와 같고(복제 목록 해시 대조), 모르는 값이면 파일을 만들지 않는다 | 제안 | 적용 | [구현 관례] §6.5 |
 | BR-BIZ-468 | 내보내기 버튼은 OPERATOR·APPROVER에게만 보이고, 마지막으로 검색한 목록 조건으로 내려받으며(번호 조회 결과에는 없음), 사유는 대화상자 메모리에만 둔다 | 제안 | 적용 | [구현 관례] §6.7 |
+
+> S3-3 정정(2026-11-30): BR-BIZ-469는 사용자 결정 D-GOV-032 확정 행이지만 S4 예약 456~468 뒤 번호라 §11.1이 아니라 BR-BIZ-448 옆에 둔다. BR-BIZ-448은 비고(APPROVER 제한)를 지우고 D-GOV-032를 근거에 더했다(대장 §18).
 
 ### 11.3 그 밖
 
@@ -820,7 +823,7 @@ S4-1·S4-2·S4-4와 S4-3의 Q-GUIDE-18 밖 부분은 진행한다. **S4 배포(D
 
 ### S2·S3 구현 기록 (2026-11-30, MASTER 리뷰 APPROVED·ADMIN/화면 리뷰 CHANGES_REQUESTED 반영)
 
-- ① **APPROVER는 다른 운영자를 고를 수 없다**: 영업 담당자 후보 API(`/api/sales-managers`)는 OPERATOR 전용 그대로다(권한 변경은 하지 않았다 — 보안 의미). APPROVER 화면의 '영업 담당자' 조건은 '전체'·'내 담당'만. **사용자 확인 대상**(BR-BIZ-448 비고).
+- ① ~~**APPROVER는 다른 운영자를 고를 수 없다**: 영업 담당자 후보 API(`/api/sales-managers`)는 OPERATOR 전용 그대로다(권한 변경은 하지 않았다 — 보안 의미). APPROVER 화면의 '영업 담당자' 조건은 '전체'·'내 담당'만. **사용자 확인 대상**(BR-BIZ-448 비고).~~ → **사용자 결정 D-GOV-032(2026-11-30)로 대체 — 아래 'S3-3 구현 기록'.**
 - ② **MASTER만 거르는 커서 거절은 ADMIN에서 503**: ADMIN은 커서 모양만 본다(§4.2). 모양은 맞지만 MASTER가 해독·정렬 일치에서 거절하는 커서(다른 정렬의 커서·값 규칙 위반)는 MASTER 400 → ADMIN 결과 불명이 아닌 조회 실패 503(fail-closed)으로 보인다. 화면의 '400 → 첫 쪽 다시 읽기'는 ADMIN 400(옛 모양·만료 참조)에만 걸린다. 정상 경로(MASTER가 준 커서를 같은 정렬로 그대로 보냄)에서는 나오지 않는다.
 - ③ 계약 상태 조건 이름은 목록 칸 이름을 그대로 쓴다(§4.7 예시 정정 — 접수 상태 = '계약 진행 · 상담 중' 등).
 - ④ `INTAKE_COMPLETED`는 공식 경로로 만들 수 없다(접수 완료 = 계약 생성) — T2-06은 '아무 사업자도 걸리지 않음'으로만 확인한다.
@@ -828,6 +831,23 @@ S4-1·S4-2·S4-4와 S4-3의 Q-GUIDE-18 밖 부분은 진행한다. **S4 배포(D
 - ⑥ 영업 담당자 현재 배정 조건은 `effective_to IS NULL`과 같은 뜻인 V29 생성 열 `current_key = business_id`(V31 색인 `(manager_ref, current_key)` 등치 조회).
 - ⑦ '더 보기'·저장 뒤 다시 읽기의 ADMIN 400은 같은 처리(후보 다시 받기 → 첫 쪽 1회 + 안내). 참조를 다시 고를 때의 표시명은 **그 목록 조건이 검색될 때의 이름**(입력칸의 지금 값 아님). 후보를 받을 때마다 입력칸·목록 조건의 참조를 같은 규칙(같은 표시명 정확히 1명 → 새 참조, 아니면 '전체' + 안내)으로 옮긴다.
 - ⑧ 리뷰 반영: T2-06 사례 추가(버전 2 종료일, 해지 계약 1 뒤 계약 2, 정지 중 만료, 해지 + 종료일 지남), V31 inspect 열 목록 대조(같은 이름 다른 정의 = MISMATCH), HTTP 배선·커서 canary 시험, 법인번호가 빈 칸이면 '지웠습니다' 안내 없음, 다른 탭으로 가면 다음 업무 안내 지움.
+
+### S3-3 구현 기록 (2026-11-30 — D-GOV-032 반영, 구현자 작성·리뷰·검증 전)
+
+- **결정**: D-GOV-032 ①~⑤(APPROVER 영업 담당자 검색 — 전체·내 담당·특정, 후보는 조회 권한 범위, 조건이 조회 권한을 넓히지 않음, 조회·검색 조건·수정/승인 권한 분리, 서버 검증). 대장 BR-BIZ-469(확정, S4 예약 456~468 뒤 번호)·BR-BIZ-448 비고 삭제.
+- **조회 범위 조사 [사실]**: 사업자 목록 VIEW = `BusinessPermissions.VIEW`(OPERATOR·APPROVER — D-BIZ-006 ①), 앞단 = 활성 계정 + FRONT 역할. 목록 Use Case(`BusinessQueryService.search`)·ADMIN gateway·MASTER 목록 조회 어디에도 조회자별 범위 조건(팀·담당·조직)이 없다 — **두 역할 모두 전체 사업자 목록**. 그래서 '조회 범위 안 사업자의 담당자가 될 수 있는 사람' = 모든 활성 OPERATOR(BR-BIZ-418)이고, OPERATOR·APPROVER의 후보 계정 집합이 같다.
+- **구현 [구현 관례]**: 새 `application/BusinessListViewScope`(범위 함수 — 지금 `AllBusinesses` 하나, `admitsManager`). 목록 `search`의 VIEW 판정을 이 범위로 하고(같은 결과 — 범위 밖 403 + 감사 `FORBIDDEN`), 형식 검사 뒤 풀린 계정이 범위 밖이면 400(MASTER 미호출·감사 없음 — 지금 범위는 전체라 걸리는 값 없음, 범위가 좁아질 때의 방어). Use Case `listFilterCandidates`(같은 범위 함수로 활성 OPERATOR를 거름 — 역할 분기 아님)를 새로 두고, `GET /api/sales-managers?purpose=LIST_FILTER`만 이 메서드로 판정한다. `REGISTRATION`·`ASSIGN`은 기존 `candidates`(`SALES_MANAGER` = OPERATOR 전용) 그대로.
+  - 목록 조건 후보의 '본인': 본인이 배정 대상(OPERATOR)일 때만 표시·잘린 목록 앞에 더함(OPERATOR는 기존과 같은 결과 — 시험으로 고정). APPROVER 본인은 후보에 넣지 않는다(영업 담당자가 될 수 없다 — 본인 담당은 '내 담당' `MINE`).
+  - 참조 풀기는 그대로 **이 세션의 `LIST_FILTER` 대응표만** — 다른 쓰임새(REGISTRATION·ASSIGN)·다른 세션 참조·위조 값·계정 키·`admin:` 값 그대로 → Unresolved → 400. 대응표는 그 세션의 후보 응답(조회 범위 함수 결과)으로만 채워지므로 범위 밖 담당자는 MASTER에 닿지 않는다.
+  - 감사 불변(`BUSINESS_LIST_VIEWED` detail `sm=<계정>` — 행의 actor가 APPROVER일 수 있게 된 것뿐). 후보 조회는 기존처럼 감사 없음.
+  - 화면: `BusinessesScreen`의 후보 읽기에서 `canEdit` 조건을 뺐다(이 화면은 VIEW 역할에게만 보임 — `navigation.ts`). 실패하면 '전체'·'내 담당'만 + 고른 참조는 '전체'로(기존 fail-safe). 편집·배정 UI는 `canEdit` 그대로.
+- **조건은 좁히기만**: ADMIN은 받은 조건에 담당자 키만 더해 MASTER에 보낸다(BusinessQueryServiceSpec — 무조건 조건 + 계정), MASTER SQL은 AND EXISTS(BusinessDirectoryFilterSortSpec T2-05에 '담당자 조건 결과 ⊆ 무조건 결과' 단언 추가).
+- **기대값 변경(사용자 결정 반영, 완화 아님)**: 화면 시험 'APPROVER does not load candidates (전체·내 담당 only)' → D-GOV-032에 따라 'APPROVER loads LIST_FILTER candidates'로 바꿈(번호 입력 시 비활성 단언은 별도 시험으로 유지).
+- **RED**: Kotlin — 새 Use Case 메서드 미구현으로 시험 컴파일 실패. 화면 — APPROVER 드롭다운 `['전체','내 담당']`(기대 4개)·후보 API 0회 호출로 2개 실패. HTTP 민감도는 변이로 확인: controller가 LIST_FILTER도 `candidates`로 판정하게 되돌리면 `BusinessSalesManagerHttpSpec` 2개 실패(복원 뒤 통과).
+- **8대 원칙**: 금융 효과 없음(조회 조건·후보 목록 — Financial Consistency·Transaction Safety·Idempotency·Concurrency·Recoverability·Reconciliation 해당 없음, 기존 목록 읽기 경로·창·DB TX 밖 MASTER 호출 그대로). Auditability — 목록 감사 1행 규칙 불변(APPROVER 행 포함). Observability — 기존 지표·로그(값 없음) 그대로. 보안 — 서버 판정(쓰임새별 권한·세션 대응표·범위 재확인), 계정 키 화면·DOM 0건.
+- **남은 것**: 조회 범위가 좁아지는 정책(팀·조직 등)이 생기면 `BusinessListViewScope`에 범위를 더하고 MASTER 목록 조회에도 같은 범위 조건을 넣어야 한다(지금은 없음 — 정책 미정, 질문 아님).
+- **후속(리뷰 NIT-5)**: 좁은 범위를 도입할 때 함께 더할 시험 — ① `admitsManager` 거절 분기(목록 `search`·내보내기·`listFilterCandidates`: 범위 밖 담당자 → 후보에서 빠짐·조건 400·MASTER 미호출), ② MASTER 목록·내보내기 조회의 범위 조건(SQL — 범위 밖 사업자 0건, 조건 결과 ⊆ 범위 결과). 지금은 범위가 `AllBusinesses` 하나라 ①은 도달할 수 없는 분기다.
+- **리뷰(APPROVED) 반영**: MINOR-2 비활성 OPERATOR `listFilterCandidates` null 시험, NIT-1 `rejectMalformedSearch`도 `BusinessListViewScope.of`로 판정, NIT-3 화면 시험 이름에서 편집 UI 주장 제거(APPROVER 보기 전용은 `BusinessesScreen.salesManager.test.tsx` T4-07이 단언), NIT-4 §11.2에 BR-BIZ-469 행·정정 메모, NIT-5 T4-09·T4-18·S4-3 문구와 위 후속.
 
 ## 17. rev 0.3 기록 (2026-11-30 — D-GOV-031 반영, 구현자 작성·리뷰 전)
 
@@ -864,6 +884,7 @@ S4-1·S4-2·S4-4와 S4-3의 Q-GUIDE-18 밖 부분은 진행한다. **S4 배포(D
 | S4-1 | §6.6 확인 결과(POI 5.5.1, BOM 정렬, log4j-core 0, 다른 앱 0, OSV 0). 관문 `verifyRuntimeDependencyPolicy`, 소스 검사 `PoiUsageSourceSpec`(T4-17 — 읽기 API·SXSSF·수식 0건, POI import는 `merchantops.adapter.export`만) |
 | S4-2 | MASTER `BusinessRegistrationNumber.exportMasked`(T4-02), `BusinessListCriteria`(목록·내보내기 공용 조건·정렬)·`BusinessListCriteriaParser`(조건 해석 한 곳)·`BusinessExportRequestParser`(T4-06), `JooqBusinessListQuery`(조건·정렬·행 SELECT 공용)·`JooqBusinessExportReader`(한 TX `limit + 1` — T4-04·T4-05), `POST …/exports`(T4-06 401·413·400), 잠정 모양·최악 크기(T4-07 — 실측 789,024바이트 → 규칙 상한 1 MiB 유지) |
 | S4 ADMIN 순수 | `SpreadsheetCellText.guard`(T4-03), `BusinessExportRows`·`BusinessExportLabels`(T4-08 마스크 모양 일부·T4-16 SHA-256 = 화면 시험 상수), port `BusinessListWorkbookWriter` |
+| S3-3(D-GOV-032) | APPROVER 영업 담당자 특정 선택 — 목록 조회 범위 함수(`BusinessListViewScope`)·`listFilterCandidates`·LIST_FILTER만 APPROVER 허용, 등록·배정 OPERATOR 전용 유지, §4.3·§6.7·T4-18 문구 갱신, 대장 BR-BIZ-448 비고 삭제·BR-BIZ-469 추가(§16 'S3-3 구현 기록') |
 
 - 편차 ① **MASTER 질의 시간 상한**(리뷰 MINOR-2 반영): 설정 키 대신 상수 — 처음 구현(문장마다 10s × 최대 7문장)은 ADMIN read timeout 15s를 넘을 수 있었다. 지금은 전체 예산 `READ_BUDGET_MILLIS = 12_000`을 남은 시간 기준으로 문장마다 건다(`JooqStatementBudget` — 예산 소진은 값 없는 예외 → 503). `JooqStatementBudgetSpec`이 예산 + 1초 < 15s를, `BusinessExportApiSpec`이 내보내기 문장 timeout 1..12초·목록 문장 0을 고정. LIVE Gate 항목.
 - 결정 ② **`adapter.export` 계층**(Coordinator 결정 (a) — 가역적 구현 관례): 공통 규칙 `PayCoreArchitectureRules.classesResideInKnownLayers`에 `adapter.export`를 알려진 adapter 계층으로 더했다. domain·application은 이 계층에 의존하지 않는다(기존 `domainIsPure`·`applicationDependsOnlyOnPorts` — meta-test fixture `knownlayers.ok…adapter.export`·`domainpurity.badexport`·`appports.badexport`). `docs/repository/ARCHITECTURE-CONVENTIONS.md` 계층 소속·Export adapter 행에 기록. writer = `merchantops.adapter.export.PoiBusinessListWorkbookWriter`(port `BusinessListWorkbookWriter`).

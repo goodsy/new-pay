@@ -432,6 +432,27 @@ class BusinessQueryServiceSpec : BehaviorSpec({
             }
         }
 
+        Then("S3-3 (D-GOV-032) an APPROVER filters by a specific manager: MASTER gets exactly the unfiltered conditions plus that account (the filter only narrows); audit sm = the account") {
+            val f = Fixture(roles = setOf("APPROVER"))
+            val base = BusinessSearchCriteria(registrationStatus = "REGISTERED", contractStatus = "CONTRACT_ACTIVE", sort = "UPDATED_AT", direction = "DESC")
+            f.query.search(actorId, base, ctx).shouldBeInstanceOf<BusinessQueryResult.Found>()
+            f.query.search(actorId, base.copy(salesManager = BusinessListSalesManagerFilter.Account(other)), ctx).shouldBeInstanceOf<BusinessQueryResult.Found>()
+            f.searchCriteria shouldBe listOf(base, base.copy(salesManager = BusinessListSalesManagerFilter.Account(other)))
+            f.audits.map { it.detail!!.substringAfter("sm=").substringBefore(';') } shouldBe listOf("-", other)
+            // 못 푼 참조(변조·다른 쓰임새·다른 세션)는 APPROVER도 400 — MASTER 미호출·감사 없음.
+            Fixture(roles = setOf("APPROVER")).let { g ->
+                g.query.search(actorId, base.copy(salesManager = BusinessListSalesManagerFilter.Unresolved), ctx) shouldBe BusinessQueryResult.InvalidInput
+                g.calls.shouldBeEmpty()
+                g.audits.shouldBeEmpty()
+            }
+            // 목록 VIEW 판정이 조건보다 먼저다: VIEW 밖 역할은 풀린 계정 조건이 와도 403 + 감사 FORBIDDEN(MASTER 미호출).
+            Fixture(roles = setOf("VIEWER")).let { g ->
+                g.query.search(actorId, base.copy(salesManager = BusinessListSalesManagerFilter.Account(other)), ctx) shouldBe BusinessQueryResult.Forbidden
+                g.calls.shouldBeEmpty()
+                g.audits.single().resultCode shouldBe "FORBIDDEN"
+            }
+        }
+
         Then("T2-09 malformed conditions → 400 without audit and MASTER not called: one of sort/direction, unknown values, bad or reversed updated dates, an unresolved reference, an old or oversized cursor") {
             listOf(
                 BusinessSearchCriteria(sort = "CREATED_AT"), BusinessSearchCriteria(direction = "DESC"), BusinessSearchCriteria(sort = "NAME", direction = "ASC"),

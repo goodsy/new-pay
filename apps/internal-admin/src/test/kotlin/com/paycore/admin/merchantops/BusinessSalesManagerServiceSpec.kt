@@ -151,6 +151,44 @@ class BusinessSalesManagerServiceSpec : BehaviorSpec({
         }
     }
 
+    Given("BIZ-GUIDE-ALIGN-001 S3-3 list-filter candidates (D-GOV-032 — 조회 권한 범위의 함수, 등록·배정 후보와 분리)") {
+        Then("an active APPROVER gets the list-filter candidates = the active operators (all self=false — APPROVER is not a sales manager, '내 담당' is MINE); REGISTRATION/ASSIGN candidates stay null") {
+            val f = Fixture()
+            f.service.listFilterCandidates(approverId)!!.let {
+                it.candidates.map { c -> "${c.actorId}|${c.displayName}|${c.self}" } shouldBe listOf("$operatorId|운영 담당|false", "$managerId|영업 김|false")
+                it.truncated shouldBe false
+            }
+            f.service.candidates(approverId).shouldBeNull()
+            // 잘린 목록에도 APPROVER 자신은 더하지 않는다(배정 대상이 아니다).
+            f.operators = listOf(ActiveOperatorView(managerId, "영업 김"))
+            f.truncated = true
+            f.service.listFilterCandidates(approverId)!!.let {
+                it.candidates.map { c -> c.actorId } shouldBe listOf(managerId)
+                it.truncated shouldBe true
+            }
+        }
+        Then("the list view scope is global for OPERATOR and APPROVER today → the same candidate accounts; an OPERATOR's list-filter candidates equal its assignment candidates") {
+            val f = Fixture()
+            f.service.listFilterCandidates(operatorId) shouldBe f.service.candidates(operatorId)
+            f.service.listFilterCandidates(approverId)!!.candidates.map { it.actorId }.toSet() shouldBe f.service.listFilterCandidates(operatorId)!!.candidates.map { it.actorId }.toSet()
+            // 잘려서 OPERATOR 자신이 빠지면 자신을 맨 앞에 더하는 규칙도 배정 후보와 같다.
+            f.operators = listOf(ActiveOperatorView(managerId, "영업 김"))
+            f.truncated = true
+            f.service.listFilterCandidates(operatorId) shouldBe f.service.candidates(operatorId)
+        }
+        Then("roles outside the business-list VIEW (VIEWER·SECURITY_ADMIN·UNMASK), an inactive APPROVER or an unknown session → null (web 403) — the same rule as the list") {
+            listOf(setOf("VIEWER"), setOf("SECURITY_ADMIN"), setOf("UNMASK")).forEach { roles ->
+                withClue(roles) { Fixture(roles = roles).service.listFilterCandidates(operatorId).shouldBeNull() }
+            }
+            Fixture(roles = setOf("APPROVER"), status = "SUSPENDED").service.listFilterCandidates(operatorId).shouldBeNull()
+            // 리뷰 MINOR-2: 비활성(정지·잠김 등 ACTIVE 아님) OPERATOR도 목록 조회 범위 밖 → null.
+            listOf("SUSPENDED", "LOCKED").forEach { status -> withClue(status) { Fixture(status = status).service.listFilterCandidates(operatorId).shouldBeNull() } }
+            Fixture().service.listFilterCandidates("adm_01JC00000000000000000000ZZ").shouldBeNull()
+            BusinessPermissions.VIEW shouldBe setOf("OPERATOR", "APPROVER")
+            BusinessPermissions.SALES_MANAGER shouldBe setOf("OPERATOR")
+        }
+    }
+
     Given("T4-11·T4-12 manager eligibility before MASTER (D-GOV-024 ② — ADMIN이 명령 직전 다시 판정)") {
         Then("unresolved reference, unknown account, inactive account and a non-OPERATOR → 400 salesManager NOT_ALLOWED; MASTER not called; no audit row") {
             val f = Fixture()

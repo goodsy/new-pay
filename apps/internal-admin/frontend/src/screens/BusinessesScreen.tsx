@@ -207,7 +207,7 @@ export function BusinessesScreen({
   const [view, setView] = useRemembered<View>(memory, 'view', LIST)
   const [filters, setFilters] = useRemembered<Filters>(memory, 'filters', NO_FILTERS)
   const [list, setList] = useRemembered<ListState | null>(memory, 'list', null)
-  /** BIZ-GUIDE-ALIGN-001 §4.3: 영업 담당자 후보(목록 조건 전용 참조 — 처음 열 때 한 번, OPERATOR만). 화면 상태(메모리 아님 — 참조는 세션 대응표와 함께 만료된다). */
+  /** BIZ-GUIDE-ALIGN-001 §4.3: 영업 담당자 후보(목록 조건 전용 참조 — 처음 열 때 한 번, OPERATOR·APPROVER — S3-3 D-GOV-032). 화면 상태(메모리 아님 — 참조는 세션 대응표와 함께 만료된다). */
   const [managers, setManagers] = useState<SalesManagerCandidate[] | null>(null)
   /** '더 보기' 400 → 첫 쪽 다시 읽기 안내(§4.2 — 화면 상태만). */
   const [listNotices, setListNotices] = useState<string[]>([])
@@ -305,7 +305,8 @@ export function BusinessesScreen({
   }
   const managersRequested = useRef(false)
   const openManagers = () => {
-    if (!canEdit || managers !== null || managersRequested.current) return
+    // S3-3(D-GOV-032): 목록 조건 후보는 이 화면에 들어오는 조회 역할(OPERATOR·APPROVER) 모두가 받는다 — 후보 범위·권한은 서버가 조회 권한 범위로 판정(편집 권한 canEdit과 분리).
+    if (managers !== null || managersRequested.current) return
     managersRequested.current = true
     void loadManagers()
   }

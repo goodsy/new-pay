@@ -88,19 +88,52 @@ describe('BIZ-GUIDE-ALIGN-001 S2-3 — 새 검색 조건(§4.3·§4.7)', () => {
     expect(storageIsEmpty()).toBe(true)
   })
 
-  it('a registration number in the search box disables the new conditions and the sort (existing rule); APPROVER does not load candidates (전체·내 담당 only)', async () => {
-    const listSalesManagers = vi.fn(async () => ({ items: [], truncated: false }))
-    renderList({ listSalesManagers }, false)
+  it('a registration number in the search box disables the new conditions and the sort (existing rule)', async () => {
+    renderList({}, false)
     await screen.findByRole('button', { name: '가 사업자 상세' })
     await user.type(screen.getByLabelText('사업자등록번호'), '1')
     for (const name of ['계약 상태', '영업 담당자', '정렬']) expect(screen.getByRole('combobox', { name })).toBeDisabled()
     expect(screen.getByLabelText('수정일 시작')).toBeDisabled()
     expect(screen.getByLabelText('수정일 끝')).toBeDisabled()
-    await user.clear(screen.getByLabelText('사업자등록번호'))
+  })
+
+  it('S3-3 (D-GOV-032) APPROVER loads the LIST_FILTER candidates once on first open: 전체·내 담당·specific managers; a chosen manager is sent as its opaque ref; no account key in the DOM', async () => {
+    const listSalesManagers = vi.fn(async () => ({
+      items: [{ ref: 'smg_AAAAAAAAAAAAAAAAAAAAAA', displayName: '영업 김', self: false }, { ref: 'smg_BBBBBBBBBBBBBBBBBBBBBB', displayName: '영업 박', self: false }],
+      truncated: false,
+    }))
+    const { api, view } = renderList({ listSalesManagers }, false)
+    await screen.findByRole('button', { name: '가 사업자 상세' })
     const manager = screen.getByRole('combobox', { name: '영업 담당자' })
-    manager.focus()
-    expect(within(manager).getAllByRole('option').map((o) => o.textContent)).toEqual(['전체', '내 담당'])
     expect(listSalesManagers).not.toHaveBeenCalled()
+    await user.click(manager)
+    await vi.waitFor(() => expect(within(manager).getAllByRole('option').map((o) => o.textContent)).toEqual(['전체', '내 담당', '영업 김', '영업 박']))
+    expect(listSalesManagers).toHaveBeenCalledTimes(1)
+    expect(listSalesManagers).toHaveBeenCalledWith('LIST_FILTER')
+    await user.selectOptions(manager, '영업 박')
+    await user.click(screen.getByRole('button', { name: '검색' }))
+    await vi.waitFor(() => expect(sent(api)).toHaveLength(2))
+    expect(sent(api)[1]).toEqual({ salesManager: 'smg_BBBBBBBBBBBBBBBBBBBBBB' })
+    expect(listSalesManagers).toHaveBeenCalledTimes(1)
+    expect(vi.mocked(api.listSalesManagers).mock.calls.map((c) => c[0])).toEqual(['LIST_FILTER'])
+    expect(domOccurrences(view.container, 'adm_')).toEqual([])
+    expect(storageIsEmpty()).toBe(true)
+  })
+
+  it('S3-3 APPROVER: a failed candidate load leaves 전체·내 담당 only and resets a chosen manager to 전체 with the reselect notice (fail-safe)', async () => {
+    const memory = createScreenMemory()
+    memory.write('filters', { displayNamePrefix: '', businessType: '', registrationStatus: '', createdFrom: '', createdTo: '', salesManager: 'smg_OLDOLDOLDOLDOLDOLDOLD', salesManagerName: '영업 김' })
+    const listSalesManagers = vi.fn(async () => { throw apiError(403, 'FORBIDDEN') })
+    const searchBusinesses = vi.fn(async (): Promise<BusinessSearchPage> => ({ items: [listItemOf(individualRegisteredDetail(1, '가 사업자'))], next: null }))
+    const api = fakeApi({ listSalesManagers, searchBusinesses })
+    render(<BusinessesScreen api={api} memory={memory} canEdit={false} onContinue={vi.fn()} handoffState={() => 'empty'} />)
+    await screen.findByRole('button', { name: '가 사업자 상세' })
+    const manager = screen.getByRole('combobox', { name: '영업 담당자' })
+    await user.click(manager)
+    await vi.waitFor(() => expect(listSalesManagers).toHaveBeenCalledTimes(1))
+    await vi.waitFor(() => expect(within(manager).getAllByRole('option').map((o) => o.textContent)).toEqual(['전체', '내 담당']))
+    expect((manager as HTMLSelectElement).value).toBe('')
+    expect(await screen.findByText(RESELECT_SALES_MANAGER)).toBeInTheDocument()
   })
 })
 

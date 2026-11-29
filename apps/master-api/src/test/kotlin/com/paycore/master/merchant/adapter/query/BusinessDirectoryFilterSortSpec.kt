@@ -217,6 +217,9 @@ class BusinessDirectoryFilterSortSpec(
             by(b).shouldBeEmpty()
             by(c) shouldBe listOf(changed.value)
             (released.value in by(a)) shouldBe false
+            // BIZ-GUIDE-ALIGN-001 S3-3(D-GOV-032 ③): 영업 담당자 조건은 좁히기만 한다 — 같은 다른 조건의 무조건 결과의 부분집합.
+            val unfiltered = walk(BusinessSearchFilter(displayNamePrefix = DisplayName(p))).toSet()
+            listOf(a, b, c).forEach { ref -> unfiltered.containsAll(by(ref)) shouldBe true }
         }
     }
 
