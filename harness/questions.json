@@ -7053,7 +7053,7 @@
     },
     {
       "id": "Q-GUIDE-18",
-      "status": "PROPOSED",
+      "status": "ANSWERED",
       "question": "S4 엑셀 내려받기 감사에 파일에 담긴 사업자 키(최대 1,000건)도 남길지 — 목록 조회는 D-GOV-029 ③으로 반환 키를 남김",
       "recommended": "키는 남기지 않음 — 조건·정렬·시각·행 수만",
       "alternative": "ⓑ 반환 키를 자식 표에 최대 1,000건 / ⓒ 순서 고정 키 목록 SHA-256 digest + 행 수(파일 검증 가능, 목록 재구성 불가)",
@@ -7063,9 +7063,9 @@
       ],
       "askedAt": "2026-11-30",
       "origin": "docs/repository/BIZ-GUIDE-ALIGN-001-BUSINESS-GUIDE-ALIGNMENT.md §10 (rev 0.3, 리뷰 MAJOR-B2)",
-      "humanAnswer": null,
-      "humanEvidence": null,
-      "appliedSpec": null
+      "humanAnswer": "권장안 — 내려받기 감사에 사업자 키를 남기지 않음(조건·정렬·시각·행 수·사유 입력 여부만). 9키 export 항목 유지, businessId·keysDigest 추가 없음",
+      "humanEvidence": "AskUserQuestion 답 (2026-11-30)",
+      "appliedSpec": "D-GOV-035"
     },
     {
       "id": "Q-GUIDE-19",
@@ -7089,15 +7089,15 @@
       "recommended": "같음 — 영업대행사 목록을 Agency 도메인 첫 단계로 만들고 접수 건은 유입 대리점 AgencyId 참조(수수료·정산 없음 유지, SALES_AGENCY 값 유지)",
       "alternative": "B 별도 목록 / C FLOW-4 착수 때 결정",
       "impact": "FLOW-4 migration 열 이름(agency_id vs sales_agency_id), 대리점 도메인 경계",
-      "status": "PROPOSED",
+      "status": "ANSWERED",
       "dependentTasks": [
         "STD-NAMING-001"
       ],
       "askedAt": "2026-11-30",
       "origin": "docs/governance/AGENCY-AID-NAMING-ANALYSIS.md (D-GOV-034)",
-      "humanAnswer": null,
-      "humanEvidence": null,
-      "appliedSpec": null
+      "humanAnswer": "권장안 — 영업대행사(SALES_AGENCY)와 대리점(Agency)은 같은 대상. 영업대행사 목록을 Agency 도메인 첫 단계로, 접수 건은 유입 대리점 AgencyId 참조(수수료·정산 없음 유지, SALES_AGENCY 값 유지)",
+      "humanEvidence": "AskUserQuestion 답 (2026-11-30)",
+      "appliedSpec": "D-GOV-036"
     },
     {
       "id": "Q-AID-2",
@@ -7105,15 +7105,15 @@
       "recommended": "체인 채택 안 함 — BR-FIN-070 유지, 대리점 수수료는 별도 정산 대상(AgencyFeePolicy·AgencySettlement)으로 후속 결정",
       "alternative": "B Assignment 범위에 AID 포함(정확히 하나 규칙 유지) / C 체인 채택(BR-FIN-070·SCP §28 대체)",
       "impact": "수수료·정산 정책 적용 규칙(금융)",
-      "status": "PROPOSED",
+      "status": "ANSWERED",
       "dependentTasks": [
         "STD-NAMING-001"
       ],
       "askedAt": "2026-11-30",
       "origin": "docs/governance/AGENCY-AID-NAMING-ANALYSIS.md (D-GOV-034)",
-      "humanAnswer": null,
-      "humanEvidence": null,
-      "appliedSpec": null
+      "humanAnswer": "권장안 — MID→GID→AID→사업자 우선순위 체인 채택 안 함. BR-FIN-070·SCP §28 유지, 대리점 수수료는 별도 정산 대상(AgencyFeePolicy·AgencySettlement)으로 후속 결정",
+      "humanEvidence": "AskUserQuestion 답 (2026-11-30)",
+      "appliedSpec": "D-GOV-036"
     },
     {
       "id": "Q-AID-3",
@@ -7121,15 +7121,63 @@
       "recommended": "지금 — ARCHITECTURE-CONVENTIONS §14 명명 행, 앱별 소스 검사 가드(대리점 뜻 VID/Vendor 금지, vendorCode 허용 목록), uiref 샘플 VID→AID(시험 3곳), DB·API 변경 없음",
       "alternative": "B 문서 규칙만, 가드는 대리점 도메인 작업 때 / C 가드는 넣되 uiref 제외",
       "impact": "소스 검사 가드·화면 샘플",
-      "status": "PROPOSED",
+      "status": "ANSWERED",
       "dependentTasks": [
         "STD-NAMING-001"
       ],
       "askedAt": "2026-11-30",
       "origin": "docs/governance/AGENCY-AID-NAMING-ANALYSIS.md (D-GOV-034)",
-      "humanAnswer": null,
-      "humanEvidence": null,
-      "appliedSpec": null
+      "humanAnswer": "권장안 — 지금 넣음: ARCHITECTURE-CONVENTIONS §14 명명 행, 앱별 소스 검사 가드(대리점 뜻 VID/Vendor 금지, vendorCode 허용 목록), uiref 샘플 VID→AID(시험 3곳), DB·API 변경 없음",
+      "humanEvidence": "AskUserQuestion 답 (2026-11-30)",
+      "appliedSpec": "D-GOV-036"
+    },
+    {
+      "id": "Q-STYLE-1",
+      "status": "ANSWERED",
+      "question": "pg-lab 코드 스타일 채택 범위",
+      "recommended": "새 코드·손대는 코드 + 일괄 리팩토링은 Clock·runCatching·리터럴 3개 작업만",
+      "alternative": "(나) 기법별 전면 리팩토링 / (다) 문서만",
+      "impact": "작업량, 금융 흐름 파일 diff 위험",
+      "dependentTasks": [
+        "STYLE-PGLAB-001"
+      ],
+      "askedAt": "2026-11-30",
+      "origin": "docs/governance/CODE-STYLE-PGLAB-ANALYSIS.md §2.4",
+      "humanAnswer": "대안 (나) — pg-lab처럼 기법별 전면 리팩토링. 기능 커밋과 분리한 기법별 작은 작업, 동작·테스트 기대값 불변",
+      "humanEvidence": "AskUserQuestion 답 (2026-11-30)",
+      "appliedSpec": "D-STYLE-001"
+    },
+    {
+      "id": "Q-STYLE-2",
+      "status": "ANSWERED",
+      "question": "주석 정책",
+      "recommended": "기존 근거 ID·약속 중심 KDoc 유지, 새 코드는 태그 없는 KDoc·\"무엇\" 주석 금지",
+      "alternative": "(나) 기존 KDoc도 pg-lab 기준으로 점진 축소",
+      "impact": "추적성 대 간결성",
+      "dependentTasks": [
+        "STYLE-PGLAB-001"
+      ],
+      "askedAt": "2026-11-30",
+      "origin": "docs/governance/CODE-STYLE-PGLAB-ANALYSIS.md §2.4",
+      "humanAnswer": "대안 (나) — 기존 KDoc도 pg-lab 기준으로 점진 축소",
+      "humanEvidence": "AskUserQuestion 답 (2026-11-30)",
+      "appliedSpec": "D-STYLE-001"
+    },
+    {
+      "id": "Q-STYLE-3",
+      "status": "ANSWERED",
+      "question": "포매터·린터(ktlint/detekt) 도입",
+      "recommended": "지금은 도입하지 않음",
+      "alternative": "(나) 전면 적용 1회 / (다) detekt 일부 규칙",
+      "impact": "빌드 게이트, blame, 진행 중 작업 충돌",
+      "dependentTasks": [
+        "STYLE-PGLAB-001"
+      ],
+      "askedAt": "2026-11-30",
+      "origin": "docs/governance/CODE-STYLE-PGLAB-ANALYSIS.md §2.4",
+      "humanAnswer": "전면 도입은 지금 안 함. 신규·수정 파일에는 적용. 전체 적용이 적합한 시점이 되면 사용자에게 알림",
+      "humanEvidence": "AskUserQuestion 답 (2026-11-30) — 원문 '지금은 안하지만 신규 또는 수정 파일은 적용해줘 또한 추후 전부 적용하가 적합할때 알려줘'",
+      "appliedSpec": "D-STYLE-001"
     }
   ]
 }
