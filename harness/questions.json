@@ -7258,6 +7258,134 @@
       "humanAnswer": "권장안",
       "humanEvidence": "AskUserQuestion 답 (2026-11-30)",
       "appliedSpec": "D-GOV-042"
+    },
+    {
+      "id": "Q-KYC-1",
+      "status": "ANSWERED",
+      "question": "2인 승인 중요정보 변경과 KYC 변경이 한 저장에 섞이면",
+      "recommended": "거절하고 KYC는 따로 저장",
+      "alternative": "docs/repository/BIZ-KYC-CONTACT-001-BUSINESS-INFO-KYC-CONTACTS.md 미결 질문 표",
+      "impact": "BIZ-KYC-CONTACT-001 S2~S5",
+      "dependentTasks": [
+        "BIZ-KYC-CONTACT-001"
+      ],
+      "askedAt": "2026-11-30",
+      "origin": "BIZ-KYC-CONTACT-001 spec rev 0.1",
+      "humanAnswer": "권장안",
+      "humanEvidence": "AskUserQuestion 답 (2026-11-30)",
+      "appliedSpec": "D-GOV-043"
+    },
+    {
+      "id": "Q-KYC-2",
+      "status": "ANSWERED",
+      "question": "새 항목 중 2인 승인 대상",
+      "recommended": "없음(1인+사유)",
+      "alternative": "docs/repository/BIZ-KYC-CONTACT-001-BUSINESS-INFO-KYC-CONTACTS.md 미결 질문 표",
+      "impact": "BIZ-KYC-CONTACT-001 S2~S5",
+      "dependentTasks": [
+        "BIZ-KYC-CONTACT-001"
+      ],
+      "askedAt": "2026-11-30",
+      "origin": "BIZ-KYC-CONTACT-001 spec rev 0.1",
+      "humanAnswer": "대안 — 실소유자 변경은 2인 승인. 대표자 추가 정보·업종은 1인+사유, 업무 담당자는 일반",
+      "humanEvidence": "AskUserQuestion 답 (2026-11-30)",
+      "appliedSpec": "D-GOV-043"
+    },
+    {
+      "id": "Q-KYC-3",
+      "status": "ANSWERED",
+      "question": "사유 필수 범위",
+      "recommended": "등록 완료 사업자는 첫 입력 포함 필수, 임시저장은 선택",
+      "alternative": "docs/repository/BIZ-KYC-CONTACT-001-BUSINESS-INFO-KYC-CONTACTS.md 미결 질문 표",
+      "impact": "BIZ-KYC-CONTACT-001 S2~S5",
+      "dependentTasks": [
+        "BIZ-KYC-CONTACT-001"
+      ],
+      "askedAt": "2026-11-30",
+      "origin": "BIZ-KYC-CONTACT-001 spec rev 0.1",
+      "humanAnswer": "권장안",
+      "humanEvidence": "AskUserQuestion 답 (2026-11-30)",
+      "appliedSpec": "D-GOV-043"
+    },
+    {
+      "id": "Q-KYC-4",
+      "status": "ANSWERED",
+      "question": "성별 값 집합",
+      "recommended": "MALE·FEMALE",
+      "alternative": "docs/repository/BIZ-KYC-CONTACT-001-BUSINESS-INFO-KYC-CONTACTS.md 미결 질문 표",
+      "impact": "BIZ-KYC-CONTACT-001 S2~S5",
+      "dependentTasks": [
+        "BIZ-KYC-CONTACT-001"
+      ],
+      "askedAt": "2026-11-30",
+      "origin": "BIZ-KYC-CONTACT-001 spec rev 0.1",
+      "humanAnswer": "권장안",
+      "humanEvidence": "AskUserQuestion 답 (2026-11-30)",
+      "appliedSpec": "D-GOV-043"
+    },
+    {
+      "id": "Q-KYC-5",
+      "status": "ANSWERED",
+      "question": "국적 코드 목록·표시",
+      "recommended": "ISO 3166-1 alpha-2 전체, 원문 표시",
+      "alternative": "docs/repository/BIZ-KYC-CONTACT-001-BUSINESS-INFO-KYC-CONTACTS.md 미결 질문 표",
+      "impact": "BIZ-KYC-CONTACT-001 S2~S5",
+      "dependentTasks": [
+        "BIZ-KYC-CONTACT-001"
+      ],
+      "askedAt": "2026-11-30",
+      "origin": "BIZ-KYC-CONTACT-001 spec rev 0.1",
+      "humanAnswer": "권장안",
+      "humanEvidence": "AskUserQuestion 답 (2026-11-30)",
+      "appliedSpec": "D-GOV-043"
+    },
+    {
+      "id": "Q-KYC-6",
+      "status": "ANSWERED",
+      "question": "대표자와 동일 실소유자의 지분율 출처",
+      "recommended": "대표자 지분율 사용",
+      "alternative": "docs/repository/BIZ-KYC-CONTACT-001-BUSINESS-INFO-KYC-CONTACTS.md 미결 질문 표",
+      "impact": "BIZ-KYC-CONTACT-001 S2~S5",
+      "dependentTasks": [
+        "BIZ-KYC-CONTACT-001"
+      ],
+      "askedAt": "2026-11-30",
+      "origin": "BIZ-KYC-CONTACT-001 spec rev 0.1",
+      "humanAnswer": "권장안",
+      "humanEvidence": "AskUserQuestion 답 (2026-11-30)",
+      "appliedSpec": "D-GOV-043"
+    },
+    {
+      "id": "Q-KYC-7",
+      "status": "ANSWERED",
+      "question": "전화 형식",
+      "recommended": "업무 담당자 현행(숫자 8~12), 대표자 휴대전화 01[016789]+7~8자리",
+      "alternative": "docs/repository/BIZ-KYC-CONTACT-001-BUSINESS-INFO-KYC-CONTACTS.md 미결 질문 표",
+      "impact": "BIZ-KYC-CONTACT-001 S2~S5",
+      "dependentTasks": [
+        "BIZ-KYC-CONTACT-001"
+      ],
+      "askedAt": "2026-11-30",
+      "origin": "BIZ-KYC-CONTACT-001 spec rev 0.1",
+      "humanAnswer": "권장안",
+      "humanEvidence": "AskUserQuestion 답 (2026-11-30)",
+      "appliedSpec": "D-GOV-043"
+    },
+    {
+      "id": "Q-KYC-8",
+      "status": "ANSWERED",
+      "question": "인원 제한 없음과 본문 한도",
+      "recommended": "기술 상한 20명",
+      "alternative": "docs/repository/BIZ-KYC-CONTACT-001-BUSINESS-INFO-KYC-CONTACTS.md 미결 질문 표",
+      "impact": "BIZ-KYC-CONTACT-001 S2~S5",
+      "dependentTasks": [
+        "BIZ-KYC-CONTACT-001"
+      ],
+      "askedAt": "2026-11-30",
+      "origin": "BIZ-KYC-CONTACT-001 spec rev 0.1",
+      "humanAnswer": "권장안",
+      "humanEvidence": "AskUserQuestion 답 (2026-11-30)",
+      "appliedSpec": "D-GOV-043"
     }
   ]
 }
