@@ -1227,13 +1227,13 @@
     {
       "id": "BIZ-KYC-CONTACT-001",
       "title": "사업자 정보 화면 정리·업종분류 코드·대표자/실소유자 KYC·업무 담당자 복수 역할 (D-GOV-038~042)",
-      "status": "READY",
-      "phase": "SPEC",
+      "status": "IN_PROGRESS",
+      "phase": "IMPLEMENT",
       "owner": "coordinator",
       "dependsOn": [
         "BIZ-GUIDE-ALIGN-001"
       ],
-      "spec": "docs/repository/BIZ-KYC-CONTACT-001-*.md (작성 예정)",
+      "spec": "docs/repository/BIZ-KYC-CONTACT-001-BUSINESS-INFO-KYC-CONTACTS.md rev 0.3a",
       "allowedWritePaths": [
         "apps/internal-admin/**",
         "apps/master-api/**",
@@ -1250,12 +1250,14 @@
       "maxRepairAttempts": 3,
       "lastGate": null,
       "openItems": [
-        "명세 초안·리뷰",
-        "MASTER migration(담당자 역할·대표자 항목·실소유자·업종 코드)",
-        "PII 가림·원문 조회 권한"
+        "S3 업종분류(V35~V37)",
+        "S4 대표자 key·추가 정보·KYC(V38~V41)",
+        "S5 실소유자 2인(V42~V43, ADMIN V21~V22) — Q-KYC-12 답 필요(답 전 연결 대표자 이름 변경 막음)",
+        "S2 리뷰 MINOR-1 revert 권한 회수, MINOR-2 PII-MASKING-POLICY §3 업무 담당자(복수)",
+        "NIT: 골든 v6에서 validationFailed 예시 PRIMARY_CONTACT_REQUIRED, CONTACT_ROLES_TEXT 정규 순서, 화면 † 표기"
       ],
-      "nextResumeAction": "BIZ-GUIDE-ALIGN-001 S4-5 커밋 뒤 명세 초안 작성(구현 전 리뷰)",
-      "detail": "사용자 요청 2026-11-30"
+      "nextResumeAction": "S3 업종분류 착수(V35 DDL·V36 Demo seed 19개·V37 권한, 화면 업종분류 선택 + HelpTip)",
+      "detail": "S1 0f4964a(화면), S2 bdcb108(업무 담당자 역할, SCOPED PASS, 리뷰 APPROVED). Demo 2026-11-30 15:5x KST master+admin 재빌드: flyway V32·V33·V34 success, business_contact_role 5행 = 현재 담당자 5행, 화면 업무 담당자·역할 체크·사업체 전화(선택) 캡처 확인, 조회 기간 빠른 선택 한 줄(732762d) 캡처 확인"
     }
   ]
 }
