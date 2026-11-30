@@ -1185,7 +1185,7 @@
     {
       "id": "BIZ-GUIDE-ALIGN-001",
       "title": "사업자 관리 지침서 대조 반영 — 번호 정규화·체크섬·목록 정렬/검색·마스킹 엑셀·등록 화면 보완 (D-GOV-030)",
-      "status": "IN_PROGRESS",
+      "status": "DONE",
       "phase": "IMPLEMENT",
       "owner": "coordinator",
       "dependsOn": [
@@ -1207,13 +1207,12 @@
       ],
       "maxRepairAttempts": 3,
       "lastGate": {
-        "kind": "SCOPED",
-        "batch": "S2+S3(S2-1~S3-2, 배포 단위 하나·골든 v4)",
         "verdict": "PASS",
-        "fingerprint": "sha256:aeb63640c4b5a5aa40cea1b4986b5a37903f08bf0e2e409c5f8c0ef924a1c6ca",
-        "evidence": "build/harness-evidence/BIZ-GUIDE-ALIGN-001-2026-11-29T192052Z.json",
-        "units": "MASTER-API,INTERNAL-ADMIN,ADMIN-FRONTEND",
-        "review": "MASTER APPROVED, ADMIN·화면 재리뷰 APPROVED(MINOR-5 반영)"
+        "mode": "FULL",
+        "revision": "f27da13",
+        "codeFingerprint": "sha256:6c68bfd6f4f1a6bfe4ebe8a1fe9399581be6d021cb4a9f01adb2430451760a36",
+        "evidence": "build/harness-evidence/BIZ-GUIDE-ALIGN-001-2026-11-30T043406Z.json",
+        "at": "2026-11-30T04:41:05Z"
       },
       "openItems": [
         "Q-GUIDE-14(조회 체크섬) 아침 질문",
@@ -1222,7 +1221,7 @@
         "harness/e2e/merchant_code_e2e.py: 사업자 계약 발효 관문 이후 단계 갱신 필요(가맹점 등록 BUSINESS_CONTRACT_NOT_EFFECTIVE) — 별도 정리",
         "APPROVER 영업 담당자 후보 API 권한(현재 OPERATOR 전용 — APPROVER는 '전체·내 담당'만) 사용자 확인"
       ],
-      "nextResumeAction": "S4-5(화면 내려받기 버튼·사유 대화상자 — Accept xlsx+json, UNAVAILABLE 문구, 사유 공백 규칙 서버와 같게; BR-BIZ-438·456~468 대장 반영) → 공유 FULL → DONE. 화면 검토 목록: 조회 기간 토글·등록 폼 통일·설명 말풍선",
+      "nextResumeAction": "없음 — DONE(FULL PASS f27da13). 후속 조회 기간 CSS 수정은 SCOPED PASS로 별도 커밋. LIVE Gate 항목(다중 인스턴스 창·MASTER 상한·조회 permit 공유)은 명세 기록 참조",
       "detail": "Demo 반영 기록 — S1: 2026-11-30 03:15 KST master+admin 재빌드(9048318). §3.7 점검: ADMIN 미해결 BUSINESS_CREATE 0건(전 기간, 생성 감사 11건, Demo 정지 상태 = 직전 재점검 충족). HTTP: 하이픈 번호 조회 200(정규화), 체크섬 불일치 조회 200(Q-GUIDE-14 전 형식만). T1-15 e2e: 사업자 생성 SUCCEEDED(체크섬 유효 번호+영업 담당자). 이후 가맹점 등록 BUSINESS_CONTRACT_NOT_EFFECTIVE — e2e 스크립트가 사업자 계약 발효 관문(MERCHANT-FLOW) 이전 작성이라 후속 단계 미갱신(S1 무관) / S2+S3: 2026-11-30 04:30 KST master+admin 재빌드(50bf426), MASTER flyway V31 success. HTTP: 상호 오름차순 limit 2 → 값 커서(biz_….1.N.A.…)로 2쪽 연속·중복 없음, contractStatus=CONTRACT_ACTIVE 3건, salesManager=MINE 1건, 수정일 오늘 1건, 번호 조회 응답 merchantCount 포함 / S1-3b: 2026-11-30 KST master+admin 재빌드(d7394e5). HTTP: 체크섬 불일치 저장 번호 9043712406을 하이픈 입력으로 번호 조회(POST /api/businesses/registration-number-lookups) → 200·1건(찾기 경로 형식만, D-GOV-031 ①) / S3-3: 2026-11-30 KST master+admin 재빌드(a68c32b). demo-approver HTTP: 후보 LIST_FILTER 200(1명, 계정 키 0)·ASSIGN 403·REGISTRATION 403; 목록 검색 전체 7건 → 특정 담당자 참조 1건, 위조 참조 400 / S4-3+화면: 2026-11-30 13:00 KST master+admin 재빌드(7f1a692). HTTP: demo-operator 내려받기 200 xlsx(Content-Disposition businesses-20261130-125936.xlsx, no-store), 시트 머리 9칸·번호 앞 5자리·대표자 마스킹·계약 상태 접두 없음, 사유 공백(U+0020/U+3000) 400 REQUIRED, 감사 BUSINESS_LIST_EXPORTED reason=Y·at=evaluatedAt·rows=7·file=OK(사업자 키 없음)"
     },
     {
