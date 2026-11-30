@@ -1,9 +1,10 @@
-# BIZ-KYC-CONTACT-001 사업자 정보 화면 정리·업종분류 코드·대표자/실소유자 KYC·업무 담당자 복수 역할 명세 (초안 rev 0.2)
+# BIZ-KYC-CONTACT-001 사업자 정보 화면 정리·업종분류 코드·대표자/실소유자 KYC·업무 담당자 복수 역할 명세 (초안 rev 0.3)
 
 - rev 0.1(2026-11-30): 첫 초안(질문 Q-KYC-1~8).
-- **rev 0.2(2026-11-30)**: 사용자 답 **D-GOV-043**(Q-KYC-1~8 — ① 실소유자 변경 2인 승인, ②~⑧ 권장안) + rev 0.1 독립 리뷰 CHANGES_REQUIRED(MAJOR 4·MINOR 10·NIT 5) 반영. 대응표 §19. **문서만** — 소스·시험·migration·대장·`docs/DECISIONS.md`·`harness/*.json`·PII 문서 변경 없음, 커밋 없음. 구현자 자기 완료 판정 아님.
-- 기준 revision: `main` `e61e120`(작업 트리에 다른 작업 BIZ-GUIDE-ALIGN-001 S4-5 변경 있음 — 이 문서는 그 파일들을 바꾸지 않았다). file:line은 이 revision 기준이며 각 단계 S-1에서 다시 확인한다.
-- 근거 결정(원문 `docs/DECISIONS.md:294-299`): **D-GOV-038**(화면), **D-GOV-039**(대표자 항목), **D-GOV-040**(연락처 구조), **D-GOV-041**(실소유자), **D-GOV-042**(업종분류), **D-GOV-043**(Q-KYC-1~8 답). 조사: `docs/governance/INDUSTRY-CLASSIFICATION-RESEARCH.md` §4.1·§5·§6.
+- rev 0.2(2026-11-30, **커밋 `f42dd86`**): 사용자 답 D-GOV-043 + rev 0.1 리뷰(MAJOR 4·MINOR 10·NIT 5) 반영. 대응표 §19.
+- **rev 0.3(2026-11-30, 미커밋)**: 사용자 답 **D-GOV-044**(Q-KYC-9~11 — 실소유자 2인은 모든 상태, '대표자와 동일' = 실시간 참조·연결 대표자 지분율·생년월일·삭제는 실소유자 2인 경로로만, 근거 원문) + rev 0.2 재리뷰 CHANGES_REQUIRED(MAJOR 3·MINOR 8·NIT 4)와 Coordinator 결정 반영. 대응표 §20. **문서만** — 소스·시험·migration·대장·DECISIONS·`harness/*.json`·PII 문서 변경 없음, 커밋 없음. 구현자 자기 완료 판정 아님.
+- 기준 revision: `main` `9a787e2`(BIZ-GUIDE-ALIGN-001 DONE. 작업 트리에 S1 화면 작업 `BusinessProfileFormScreen*` 미커밋 — 이 문서는 그 파일을 바꾸지 않았다). §3 file:line은 rev 0.1 조사(`e61e120`) 값이며 그 뒤 커밋은 문서·화면만이라 MASTER·ADMIN 서버 줄 번호는 그대로다. 각 단계 S-1에서 다시 확인한다.
+- 근거 결정(원문 `docs/DECISIONS.md:294-300`): **D-GOV-038**(화면), **D-GOV-039**(대표자 항목), **D-GOV-040**(연락처 구조), **D-GOV-041**(실소유자), **D-GOV-042**(업종분류), **D-GOV-043**(Q-KYC-1~8 답), **D-GOV-044**(Q-KYC-9~11 답). 조사: `docs/governance/INDUSTRY-CLASSIFICATION-RESEARCH.md` §4.1·§5·§6.
 - 관련: BR-BIZ-010·042·292·294~302·306·307·309·373~395·403·407·414, BUSINESS-PROFILE-001, MERCHANT-FLOW-001 §4A.10~§4A.15(FLOW-7·FLOW-10 — **미구현**), BIZ-CRIT-APPROVAL-001, ADMIN-BIZ-UI-FB-001 B4, PII-MASKING-POLICY, ARCHITECTURE-CONVENTIONS §14, `docs/TECHNOLOGY-AND-PRINCIPLES.md`.
 - 표기: **[결정]** 사용자 답 원문, **[사실]** 저장소 확인, **[해석]** Coordinator/작성자 해석(D-GOV-005 ④ 일괄 확인 대상), **[해석 ← D-x]** 그 결정에서 끌어낸 해석, **[Coordinator 결정]** 리뷰 지시로 정한 가역 결정, **[구현 관례]** 가역 구현 세부, **[Demo]** Demo 값(운영값 아님).
 - 경로 약칭: M/ = `apps/master-api/src/main/kotlin/com/paycore/master/merchant/`, MT/ = `apps/master-api/src/test/kotlin/com/paycore/master/merchant/`, MSQL/ = `apps/master-api/src/main/resources/db/migration/master/`, MPRIV/ = `apps/master-api/src/main/resources/db/runtime-privilege/master/`, A/ = `apps/internal-admin/src/main/kotlin/com/paycore/admin/`, AT/ = `apps/internal-admin/src/test/kotlin/com/paycore/admin/`, ASQL/ = `apps/internal-admin/src/main/resources/db/migration/admin/`, F/ = `apps/internal-admin/frontend/src/`.
@@ -46,6 +47,9 @@
 | G-11 | '대표자와 동일' 실소유자 지분율 = 대표자 지분율 | D-GOV-043 ⑥ | §4.4 |
 | G-12 | 업무 담당자 전화 = 현행 형식(숫자 8~12자리), 대표자 휴대전화 = `01[016789]` + 7~8자리 | D-GOV-043 ⑦ | §4.2, §4.3 |
 | G-13 | 실소유자 업무 제한 없음, 기술 상한 20명(본문 한도) | D-GOV-043 ⑧ | §6.6 |
+| G-13a | 실소유자 2인 승인은 임시저장을 포함한 **모든 상태**(BIZ-CRIT-APPROVAL-001 '이력 없는 DRAFT 1인' 관례를 따르지 않음) | D-GOV-044 ① | §4.4, §8 |
+| G-13b | '대표자와 동일' = 대표자 현재 값 **실시간 참조**. 연결된 대표자의 지분율·생년월일 변경과 그 대표자 삭제는 실소유자 2인 경로로만 | D-GOV-044 ② | §4.3, §8.2 |
+| G-13c | 실소유자 확인 근거 원문 표시(성명·생년월일 가림 유지 — BR-BIZ-297 부분 완화) | D-GOV-044 ③ | §9.1 |
 | G-14 | (유지) 가림 형식·원문 조회 단위·UNMASK Demo 미부여·마스킹 칸 편집·대표자 안정 식별자·종료 대표자 비응답·파기 없음 | BR-BIZ-297~302 | §4.3, §9 |
 | G-15 | (유지) 업종 변경 = 운영자 1인 + 사유 + 이력 | BR-BIZ-292 | §8 |
 
@@ -155,7 +159,10 @@ enum class Gender { MALE, FEMALE }                                              
 - 대표자 지분율 합 ≤ 100.00 [해석].
 - 가림 칸(생년월일·성별) 편집 = 칸마다 KEEP / SET / CLEAR(BR-BIZ-299 — 수정 화면 원문 채움 없음, CLEAR는 사유 필수, 과거 값은 이력 저장만).
 - 원문 칸(영문 이름·휴대전화·지분율)은 상세·수정 화면 원문, 일반 칸처럼 편집.
-- **실소유자 연결 대표자 보호** [해석 ← D-GOV-043 ①⑥]: 현재 실소유자 행이 '대표자와 동일'로 가리키는 대표자의 **지분율·생년월일**은 실소유자 정보이기도 하다(성명·생년월일·지분율을 대표자 값으로 씀). 1인 프로필 저장에서 이 두 칸을 바꾸면 실소유자 2인 승인을 우회하므로 `REPRESENTATIVE_LINKED_TO_OWNER`로 거절하고, 바꾸려면 실소유자 명령(§4.4 `linkedRepresentativeUpdates`)으로 한다. 연결된 대표자 삭제도 같은 code로 거절(먼저 실소유자 명령으로 연결을 푼다). 연결된 대표자의 **이름** 변경은 REGISTERED에서 이미 2인(대표자 행 중요 변경)이라 그대로 둔다. — Coordinator 확인 항목 C-1(§15).
+- **실소유자 연결 대표자 보호** [결정 D-GOV-044 ②]: '대표자와 동일' 실소유자는 대표자 현재 값을 실시간 참조한다(성명·생년월일·지분율). 그래서 현재 실소유자 행이 가리키는 대표자(= **연결 대표자**)의 **지분율·생년월일 변경과 그 대표자 삭제**는 실소유자 2인 경로(§4.4 `linkedRepresentativeUpdates`·연결 해제)로만 한다. 프로필 저장 경로에서는 **1인 저장·2인 프로필 제안 모두** 고정 거절 `REPRESENTATIVE_LINKED_TO_OWNER`(저장된 거절):
+  - 1인 프로필 저장: 사업자 행 잠금 뒤 현재 실소유자 버전으로 판정.
+  - 2인 프로필 제안: **제안 생성 때**(잠금 뒤) 판정하고, **실행 때 사업자 행 잠금 아래 다시 판정**한다(그 사이 연결이 생겼을 수 있음 — 리뷰 MAJOR-1). 또한 프로필 제안의 기준값에 **`baseOwnershipSeq`**를 넣어 실소유자 버전이 바뀌면 제안이 무효(TARGET_CHANGED)가 된다(§8.2).
+  - 연결 대표자의 **이름·유형·순서** 변경은 막지 않는다 — key가 유지되어 연결이 끊기지 않고, 이름 변경은 REGISTERED에서 이미 2인(대표자 행 중요 변경), 임시저장에서는 1인 + 사유(성명은 대표자 값이라 이 경우 실소유자 성명이 1인 경로로 바뀐다 — D-GOV-044 ②가 지분율·생년월일·삭제만 명시했으므로 그대로 둔다, 사용자 보고 항목 §15.2 C-6).
 - 종료 대표자 key 값은 저장만, 응답하지 않음(BR-BIZ-301).
 
 ### 4.4 실소유자 `BeneficialOwnership` Aggregate [결정 D-GOV-041·043 + 해석]
@@ -179,8 +186,9 @@ data class BeneficialOwner(
   - Own 행: 성명·생년월일·국적 필수 [해석]. 기술 상한 20명(G-13).
 - 편집: 성명·생년월일은 Own 행의 가림 칸 → KEEP / SET(CLEAR 없음 — 필수 칸이므로 '값 지우기'는 행 삭제로만, MINOR-8). 국적·근거·지분율은 원문 칸(평범한 값). 행 삭제는 사유 필수. 0명 = 실소유자 미입력(등록 완료 필수 아님).
 - 명령 거절: 생명주기 TERMINATED → `BUSINESS_NOT_ACTIVE`(`requireActive`), INACTIVE → `BUSINESS_INACTIVE`, 기대 순번 불일치 → `BENEFICIAL_OWNERSHIP_VERSION_CONFLICT`(MINOR-8).
-- **2인 승인 범위**(G-6) [해석 ← D-GOV-043 ①, BIZ-CRIT-APPROVAL-001 §1.1 관례]: REGISTERED 사업자와 계약·가맹점 이력 있는 DRAFT = 2인(OPERATOR 제안 + APPROVER 승인, 직전 TOTP, 요청자 ≠ 승인자). 이력 없는 DRAFT = 1인(사유 선택 — G-8). — Coordinator 확인 항목 C-2(§15).
-- `linkedRepresentativeUpdates`: 같은 명령으로 연결 대표자의 지분율·생년월일(KEEP/SET/CLEAR)을 바꿀 수 있다(§4.3 보호의 짝). 실행 TX가 대표자 추가 정보·KYC 새 버전과 실소유자 새 버전을 함께 쓴다.
+- **2인 승인 범위** [결정 D-GOV-044 ①]: 등록 상태와 무관하게 **모든 변경이 2인**(OPERATOR 제안 + APPROVER 승인, 직전 TOTP, 요청자 ≠ 승인자). 1인 실행 operation은 없다. 사유·근거 참조 필수(2인 경로 관례 — D-GOV-043 ③의 '임시저장 사유 선택'은 1인 항목에만 해당).
+- `linkedRepresentativeUpdates`: 같은 제안으로 연결 대표자의 지분율·생년월일(KEEP/SET/CLEAR)을 바꾼다(§4.3 보호의 짝 — 유일한 경로). 연결 대표자 삭제는 먼저 이 제안으로 연결 행을 지우거나 Own 행으로 바꾼 뒤 프로필에서 한다. 실행 TX가 실소유자 새 버전과(필요 시) 대표자 추가 정보·KYC 새 버전을 함께 쓴다.
+- 이력·이벤트: 실소유자 실행은 `master_change_history` 1행(`BeneficialOwnershipChanged`, 값 없음 + 사유)만 남기고 **Outbox는 쓰지 않는다**(소비자 없음 — 영업 담당자 배정 `BusinessSalesManagerAssigned` 이력 전용 선례) [구현 관례].
 
 ### 4.5 업종분류 `IndustrySelection` [결정 D-GOV-042]
 
@@ -209,6 +217,9 @@ enum class IndustryReviewLevel { STANDARD, ENHANCED, RESTRICTED }   // 일반·�
 - 단계마다 **DDL 파일 / DML 파일(백필·seed) / 권한 파일**을 나눈다(MySQL DDL 암묵 commit — DML은 한 TX, V28/V29 관례). 나중에 채울 빈 파일 없음 — 모든 CHECK 값은 D-GOV-043으로 정해졌다.
 - ALGORITHM 명시: 열 추가 `INSTANT`, 새 표 `CREATE TABLE`, 색인 삭제 `INPLACE, LOCK = NONE`, CHECK·FK·NOT NULL·STORED 생성 열 추가 `COPY, LOCK = SHARED`(작은 표, Demo 즉시, 운영 적용 창 = LIVE Gate).
 - 단계마다 recovery SQL `db/recovery/master/<step>-{precheck,inspect,revert}.sql` + Testcontainers 정확성 시험.
+- **migration 안 precheck 실패 방식(SIGNAL 없음 — 리뷰 MINOR-4)**: Flyway SQL에 저장 프로시저·`SIGNAL`을 쓰지 않는다. DML 파일 첫 문장으로 **위반 행에 기존 CHECK를 일부러 어기는 UPDATE**를 둔다 — 위반 행이 0이면 0행 갱신(무해), 1행 이상이면 CHECK 오류(3819)로 DML TX 전체 rollback·migration 실패. 예 V33: `UPDATE business_contact SET is_primary = 9 WHERE effective_to IS NULL AND is_primary = 0;`(`ck_bcon_primary` `is_primary IN (0, 1)` 위반). 쓸 CHECK가 없는 조건은 같은 파일에서 그 조건을 표현하는 CHECK가 있는 열로 같은 방식을 쓰거나 다음 DDL의 NOT NULL·UNIQUE 추가가 실패하게 둔다(V39 → V40 NOT NULL). 정확성 시험이 '위반 데이터 → migration 실패·데이터 불변'을 고정한다.
+- **배포**: 단계마다 **전면 정지 배포**(MASTER·ADMIN 정지 → MASTER migrate·기동 → ADMIN migrate·기동 — V28/V29 관례). COPY ALTER는 정지 중에만.
+- **되돌리기(MASTER 이전 판으로) 미지원 지점** — 명시: **V32 뒤**(복수 담당자·복수 주 담당자 데이터가 생기면 옛 코드의 1명 규칙·옛 UNIQUE 재생성 불가), **V38/V40 뒤**(`representative_key` NOT NULL — 옛 코드는 key 없이 대표자 행을 INSERT해 실패), V42 뒤(실소유자 데이터를 옛 코드가 모름 — 읽지 않으므로 기동은 되지만 2인 대기 건이 남는다). 이 지점 뒤의 장애 대응은 **앞으로 수정 배포**다. 각 단계 recovery revert SQL은 '그 migration 중간 실패' 복구용이지 운영 되돌림용이 아니다.
 - 기존 열·데이터 유지: `business_registration.phone_number`·`email`, `business_contact.is_primary`·`contact_role`, 종료 행.
 - 새 기록 표는 INSERT 전용(runtime `SELECT, INSERT`), JPA `@Immutable`.
 - CHECK 접두: `ck_bcrl_`·`ck_icl_`·`ck_ic_`·`ck_brdv_`·`ck_brd_`·`ck_bkyv_`·`ck_brk_`·`ck_bbov_`·`ck_bbo_`·`ck_bbop_`·`ck_bbopo_`.
@@ -220,7 +231,7 @@ enum class IndustryReviewLevel { STANDARD, ENHANCED, RESTRICTED }   // 일반·�
 | S2 업무 담당자 | V32 DDL `business_contact_roles` · V33 DML `business_contact_roles_backfill` · V34 권한 | 없음 |
 | S3 업종분류 | V35 DDL `industry_classification` · V36 DML `industry_classification_demo_seed` · V37 권한 | 없음 |
 | S4 대표자 key·추가 정보·KYC | V38 DDL `business_representative_key_column`(NULL 열) · V39 DML `business_representative_key_backfill` · V40 DDL `business_representative_key_constraints_and_details`(NOT NULL·CHECK·UNIQUE + 추가 정보·KYC 표) · V41 권한 | 없음 |
-| S5 실소유자 | V42 DDL `business_beneficial_ownership`(실소유자 + 제안 표) · V43 권한 | V21 DDL `admin_business_change_command` 종류 열 · V22 권한(필요 시 — 없으면 번호 비움 기록) |
+| S5 실소유자 | V42 DDL `business_beneficial_ownership`(실소유자 + 제안 표 + 프로필 제안 `base_ownership_seq` 열) · V43 권한 | V21 DDL `beneficial_ownership_change_approval`(승인 종류 CHECK 재생성 + 새 명령 표 + 프로필 명령 `base_ownership_seq` 열) · V22 권한(새 명령 표 `SELECT, INSERT` — 권한 변화가 없었다면 ADMIN V16처럼 번호를 비우고 다음 파일 머리에 기록하는 선례(`ASQL/V17__business_critical_change_approval.sql:2`)를 따르지만 이번에는 새 표가 있어 필요) |
 
 - 번호는 구현 시점 재확인(다른 작업이 먼저 쓰면 뒤로 민다 — 단계 안 순서 유지).
 
@@ -241,7 +252,7 @@ ALTER TABLE business_contact DROP INDEX uk_bcon_current_primary,  ALGORITHM = IN
 ```
 
 - **V33 DML(한 TX)**: 현재 행(`effective_to IS NULL`) 중 `is_primary = 1`에 `PRIMARY` 1행 INSERT. 종료 행에는 역할을 만들지 않는다(종료 행은 Aggregate에 싣지 않고 이력은 `master_change_history` 마스킹 값으로 읽음 — 리뷰 MINOR-9). 불변식 "현재 행 역할 ≥1"은 **현재 행에만** 적용.
-  - precheck: 현재 비기본 행 수 = 0(V28 뒤 기대). 0이 아니면 V33 실패(fail-closed — 수동 판단).
+  - precheck: 현재 비기본 행 수 = 0(V28 뒤 기대). V33 첫 문장이 §5.1 방식(`is_primary = 9` UPDATE)으로 위반 시 실패(fail-closed — 수동 판단). recovery precheck SQL은 같은 조건을 배포 전 수동 점검용으로 SELECT.
   - inspect: `SELECT COUNT(*) FROM business_contact c WHERE c.effective_to IS NULL AND NOT EXISTS (SELECT 1 FROM business_contact_role r WHERE r.contact_id = c.contact_id)` = 0, PRIMARY 행 수 = 현재 기본 행 수.
   - revert: `DELETE FROM business_contact_role`(migration 계정) + 색인 재생성(현재 2명 이상이 생겼으면 revert 불가 — 그 경우 앞으로 수정으로 복구).
 - V34 권한: `business_contact_role` `SELECT, INSERT`.
@@ -282,6 +293,7 @@ ALTER TABLE business_registration
 
 - (문자 열은 모두 `CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_bin`, 표 끝 `ENGINE = InnoDB …` — V15 관례.)
 - **V36 DML [Demo]**: `list_version = 1`, CURRENT, `demo_values = 1`, 조사 §4.1 19행 그대로(심사 수준은 조사 '작성자 제안' — 어느 카드사 기준도 아님, `OTHER`만 `other_text_required = 1`). FK 때문에 V35 뒤 별도 파일.
+- **LIVE Gate(리뷰 NIT)**: Demo 목록 v1은 운영값이 아니다. LIVE 전에 카드사 확인(C-1~C-3)으로 정한 운영 목록을 **새 목록 버전(v2) migration**으로 넣고 v1을 `SUPERSEDED`로 바꾼다(`demo_values = 0`). LIVE DB에 v1 선택이 남아 있으면 LIVE 전환 점검에서 0건이어야 한다(Demo 데이터가 LIVE에 오지 않는 기존 격리 전제).
 - V37 권한: 두 목록 표 `SELECT`만. `business_registration`은 표 단위 기존 권한(`MPRIV/V16__business_profile_privileges.sql:8`)이라 추가 없음.
 
 ### 5.5 S4 — V38/V39/V40/V41
@@ -322,8 +334,10 @@ CREATE TABLE business_representative_kyc (business_id VARCHAR(64) NOT NULL, kyc_
 
 ```sql
 CREATE TABLE business_beneficial_ownership_version (business_id VARCHAR(64) NOT NULL, ownership_seq INT NOT NULL, request_record_id VARCHAR(64) NOT NULL,
-    proposal_id VARCHAR(40) NULL,                       -- 2인 실행이면 제안 ID, 1인이면 NULL
+    proposal_id VARCHAR(30) NOT NULL,                   -- 모든 변경이 2인(D-GOV-044 ①) — 실행한 제안 ID
     created_at DATETIME(3) NOT NULL, created_by VARCHAR(64) NOT NULL,
+    CONSTRAINT uk_bbov_proposal UNIQUE (proposal_id),
+    CONSTRAINT fk_bbov_proposal FOREIGN KEY (proposal_id) REFERENCES business_beneficial_ownership_proposal (proposal_id),
     CONSTRAINT pk_bbov PRIMARY KEY (business_id, ownership_seq), CONSTRAINT fk_bbov_business FOREIGN KEY (business_id) REFERENCES business (business_id),
     CONSTRAINT ck_bbov_seq CHECK (ownership_seq >= 1));
 CREATE TABLE business_beneficial_owner (business_id VARCHAR(64) NOT NULL, ownership_seq INT NOT NULL, owner_key VARCHAR(32) NOT NULL, display_order SMALLINT NOT NULL,
@@ -342,20 +356,78 @@ CREATE TABLE business_beneficial_owner (business_id VARCHAR(64) NOT NULL, owners
     CONSTRAINT ck_bbo_share_required CHECK (basis <> 'SHAREHOLDING' OR representative_key IS NOT NULL OR share_ratio IS NOT NULL),
     CONSTRAINT ck_bbo_nationality CHECK (REGEXP_LIKE(nationality, '^[A-Z]{2}$', 'c')),
     CONSTRAINT ck_bbo_order CHECK (display_order BETWEEN 1 AND 20));
--- 2인 제안(원문을 JSON이 아니라 열로 — 보관·파기 범위를 열 단위로 셀 수 있게)
-CREATE TABLE business_beneficial_ownership_proposal (proposal_id VARCHAR(40) NOT NULL, business_id VARCHAR(64) NOT NULL, base_ownership_seq INT NOT NULL,
-    base_detail_seq INT NOT NULL, base_kyc_seq INT NOT NULL, content_digest CHAR(67) NOT NULL, reason VARCHAR(200) NOT NULL, evidence_ref VARCHAR(128) NOT NULL,
-    requested_by VARCHAR(64) NOT NULL, requested_at DATETIME(3) NOT NULL,
-    CONSTRAINT pk_bbop PRIMARY KEY (proposal_id), CONSTRAINT fk_bbop_business FOREIGN KEY (business_id) REFERENCES business (business_id),
-    CONSTRAINT ck_bbop_digest CHECK (REGEXP_LIKE(content_digest, '^h1:[0-9a-f]{64}$', 'c')));
-CREATE TABLE business_beneficial_ownership_proposal_owner (/* business_beneficial_owner와 같은 열·CHECK, (business_id, ownership_seq) 대신 proposal_id */);
-CREATE TABLE business_beneficial_ownership_proposal_rep_update (proposal_id VARCHAR(40) NOT NULL, representative_key VARCHAR(32) NOT NULL,
-    share_op VARCHAR(5) NOT NULL, share_ratio DECIMAL(5,2) NULL, birth_op VARCHAR(5) NOT NULL, birth_date DATE NULL,
-    CONSTRAINT pk_bbopr PRIMARY KEY (proposal_id, representative_key), CONSTRAINT ck_bbopr_ops CHECK (share_op IN ('KEEP','SET','CLEAR') AND birth_op IN ('KEEP','SET','CLEAR')));
 ```
 
-- 기존 사업자 = 실소유자 버전 0개(이관 없음). V43 권한: 다섯 표 `SELECT, INSERT`.
-- ADMIN V21: `admin_business_change_command`에 `change_kind VARCHAR(24) NOT NULL DEFAULT 'BUSINESS_PROFILE'` + CHECK(`'BUSINESS_PROFILE','BENEFICIAL_OWNERSHIP'`) — INSTANT 열 추가 + CHECK COPY(ADMIN 작은 표). ADMIN은 원문을 저장하지 않는다(ID·digest·항목 이름만 — M-5 그대로). V22는 권한 변화 없으면 만들지 않고 번호 비움을 기록.
+- **파일 안 순서**: 제안 표 3개 → 버전 표 → 실소유자 표(FK 방향) → 프로필 제안 열. 아래는 제안 표 전체 DDL(리뷰 MINOR-7 — 원문을 JSON이 아니라 열로, 보관·파기 범위를 열 단위로 셀 수 있게):
+
+```sql
+CREATE TABLE business_beneficial_ownership_proposal (
+    proposal_id        VARCHAR(30)  NOT NULL,           -- bop_<ULID>
+    business_id        VARCHAR(64)  NOT NULL,
+    base_ownership_seq INT          NOT NULL, base_detail_seq INT NOT NULL, base_kyc_seq INT NOT NULL,   -- 0 = 아직 버전 없음
+    content_digest     CHAR(67)     NOT NULL,
+    reason             VARCHAR(200) NOT NULL,           -- 공통 '사유 및 비고'(자유 문구 — 보관 범위 §8.4)
+    evidence_ref       VARCHAR(128) NOT NULL,
+    owner_count        SMALLINT     NOT NULL,
+    requested_by       VARCHAR(64)  NOT NULL, requested_at DATETIME(3) NOT NULL,
+    CONSTRAINT pk_bbop PRIMARY KEY (proposal_id),
+    CONSTRAINT fk_bbop_business FOREIGN KEY (business_id) REFERENCES business (business_id),
+    INDEX ix_bbop_business (business_id, requested_at),
+    CONSTRAINT ck_bbop_id CHECK (REGEXP_LIKE(proposal_id, '^bop_[0-9A-HJKMNP-TV-Z]{26}$', 'c')),
+    CONSTRAINT ck_bbop_seqs CHECK (base_ownership_seq >= 0 AND base_detail_seq >= 0 AND base_kyc_seq >= 0),
+    CONSTRAINT ck_bbop_digest CHECK (REGEXP_LIKE(content_digest, '^h1:[0-9a-f]{64}$', 'c')),
+    CONSTRAINT ck_bbop_evidence CHECK (REGEXP_LIKE(evidence_ref, '^[A-Za-z0-9._:#/-]{1,128}$', 'c')),
+    CONSTRAINT ck_bbop_reason CHECK (CHAR_LENGTH(reason) BETWEEN 1 AND 200),
+    CONSTRAINT ck_bbop_count CHECK (owner_count BETWEEN 0 AND 20)
+);
+CREATE TABLE business_beneficial_ownership_proposal_owner (
+    proposal_id VARCHAR(30) NOT NULL, owner_key VARCHAR(32) NOT NULL, display_order SMALLINT NOT NULL,
+    representative_key VARCHAR(32) NULL,
+    name_op VARCHAR(5) NULL, name VARCHAR(50) NULL,                     -- Own 행: KEEP(값 NULL) | SET(값). 동일 행: op·값 모두 NULL
+    birth_op VARCHAR(5) NULL, birth_date DATE NULL,
+    nationality CHAR(2) NOT NULL, basis VARCHAR(16) NOT NULL, share_ratio DECIMAL(5,2) NULL,
+    CONSTRAINT pk_bbopo PRIMARY KEY (proposal_id, owner_key),
+    CONSTRAINT uk_bbopo_order UNIQUE (proposal_id, display_order),
+    CONSTRAINT uk_bbopo_rep UNIQUE (proposal_id, representative_key),
+    CONSTRAINT fk_bbopo_proposal FOREIGN KEY (proposal_id) REFERENCES business_beneficial_ownership_proposal (proposal_id),
+    CONSTRAINT ck_bbopo_key CHECK (REGEXP_LIKE(owner_key, '^bo_[0-9A-HJKMNP-TV-Z]{26}$', 'c')),
+    CONSTRAINT ck_bbopo_rep_key CHECK (representative_key IS NULL OR REGEXP_LIKE(representative_key, '^rep_(m[0-9]{20}|[0-9A-HJKMNP-TV-Z]{26})$', 'c')),
+    CONSTRAINT ck_bbopo_linked CHECK (representative_key IS NULL OR (name_op IS NULL AND name IS NULL AND birth_op IS NULL AND birth_date IS NULL AND share_ratio IS NULL)),
+    CONSTRAINT ck_bbopo_own_ops CHECK (representative_key IS NOT NULL OR (name_op IN ('KEEP', 'SET') AND birth_op IN ('KEEP', 'SET'))),
+    CONSTRAINT ck_bbopo_name_value CHECK ((name_op = 'SET') = (name IS NOT NULL) OR (name_op IS NULL AND name IS NULL)),
+    CONSTRAINT ck_bbopo_birth_value CHECK ((birth_op = 'SET') = (birth_date IS NOT NULL) OR (birth_op IS NULL AND birth_date IS NULL)),
+    CONSTRAINT ck_bbopo_birth_range CHECK (birth_date IS NULL OR birth_date >= '1900-01-01'),       -- 상한(판정일)은 Domain
+    CONSTRAINT ck_bbopo_basis CHECK (basis IN ('SHAREHOLDING', 'CONTROL', 'REPRESENTATIVE')),
+    CONSTRAINT ck_bbopo_rep_basis CHECK (basis <> 'REPRESENTATIVE' OR representative_key IS NOT NULL),
+    CONSTRAINT ck_bbopo_share CHECK (share_ratio IS NULL OR share_ratio BETWEEN 0.01 AND 100.00),
+    CONSTRAINT ck_bbopo_share_required CHECK (basis <> 'SHAREHOLDING' OR representative_key IS NOT NULL OR share_ratio IS NOT NULL),
+    CONSTRAINT ck_bbopo_nationality CHECK (REGEXP_LIKE(nationality, '^[A-Z]{2}$', 'c')),
+    CONSTRAINT ck_bbopo_order CHECK (display_order BETWEEN 1 AND 20)
+);
+CREATE TABLE business_beneficial_ownership_proposal_rep_update (
+    proposal_id VARCHAR(30) NOT NULL, representative_key VARCHAR(32) NOT NULL,
+    share_op VARCHAR(5) NOT NULL, share_ratio DECIMAL(5,2) NULL,
+    birth_op VARCHAR(5) NOT NULL, birth_date DATE NULL,
+    CONSTRAINT pk_bbopr PRIMARY KEY (proposal_id, representative_key),
+    CONSTRAINT fk_bbopr_proposal FOREIGN KEY (proposal_id) REFERENCES business_beneficial_ownership_proposal (proposal_id),
+    CONSTRAINT ck_bbopr_ops CHECK (share_op IN ('KEEP', 'SET', 'CLEAR') AND birth_op IN ('KEEP', 'SET', 'CLEAR')),
+    CONSTRAINT ck_bbopr_share_value CHECK ((share_op = 'SET') = (share_ratio IS NOT NULL)),
+    CONSTRAINT ck_bbopr_birth_value CHECK ((birth_op = 'SET') = (birth_date IS NOT NULL)),
+    CONSTRAINT ck_bbopr_share CHECK (share_ratio IS NULL OR share_ratio BETWEEN 0.01 AND 100.00),
+    CONSTRAINT ck_bbopr_birth_range CHECK (birth_date IS NULL OR birth_date >= '1900-01-01'),
+    CONSTRAINT ck_bbopr_change CHECK (share_op <> 'KEEP' OR birth_op <> 'KEEP')                    -- 바꾸는 것이 있을 때만 행
+);
+-- 프로필 2인 제안 기준값에 실소유자 순번(리뷰 MAJOR-1). 옛 행 NULL = 0으로 읽는다(S5 배포 시점 모든 사업자 실소유자 버전 0).
+ALTER TABLE business_change_proposal ADD COLUMN base_ownership_seq INT NULL, ALGORITHM = INSTANT;
+```
+
+- 실소유자 표(`business_beneficial_owner`)의 `ck_bbo_birth_range`(`birth_date IS NULL OR birth_date >= '1900-01-01'`)·실소유자 버전 FK도 위와 같은 꼴로 둔다. 기존 사업자 = 실소유자 버전 0개(이관 없음). V43 권한: 다섯 표 `SELECT, INSERT`, `business_change_proposal`은 기존 표 단위 권한.
+- **ADMIN V21**(`ASQL/V17__business_critical_change_approval.sql:9-43` 선례):
+  1. `admin_approval_request`의 `ck_admin_approval_request_kind`·`ck_admin_approval_request_target`·`ck_admin_approval_request_owner_states`를 **한 ALTER 문에서 DROP·ADD**(CHECK 없는 중간 상태 없음)해 종류 `BENEFICIAL_OWNERSHIP_CHANGE`(대상 `BUSINESS`, target_ref = `biz_…`, target_actor_id NULL)를 더한다 — `ALGORITHM = COPY`(V17과 같음 — 표 재작성 동안 쓰기 잠금, 전면 정지 배포 중에만, 운영 적용 창 = LIVE Gate).
+  2. 미해결 키 생성 열은 **바꾸지 않는다** — `target_kind = 'BUSINESS'`이면 이미 `BUSINESS:<biz>`(`ASQL/V17…:48-50`)라 프로필 중요정보 승인과 실소유자 승인이 **같은 키를 공유해 직렬화**된다(Coordinator 결정 — 한 사업자에 미해결 승인 하나).
+  3. 새 표 `admin_beneficial_ownership_change_command`(approval_id PK·FK, business_id, proposal_id `^bop_…$` UNIQUE, base_ownership_seq·base_detail_seq·base_kyc_seq ≥ 0, content_digest `h1:`, owner_count 0~20, linked_update_count 0~5, evidence_ref, created_at) — **원문 열 없음**(M-5).
+  4. 기존 `admin_business_change_command`에 `base_ownership_seq INT NULL`(INSTANT — 옛 행 NULL = 0).
+- ADMIN V22 권한: 새 명령 표 `SELECT, INSERT`(INSERT 전용 — V18 관례).
 
 ### 5.7 2인 제안 digest 호환(리뷰 MAJOR-1 — **선택: '기본값이면 새 key를 내지 않아 옛 digest 유지'**)
 
@@ -365,6 +437,12 @@ CREATE TABLE business_beneficial_ownership_proposal_rep_update (proposal_id VARC
   - S3: `registration.industry`는 **null이면 넣지 않는다**(옛 content = 업종 없음).
   - S4: 대표자 map에 `key`는 **값이 있을 때만**(옛 content는 key 없음 → 실행 때 '내용 동일 행 DB key 유지' 규칙). 추가 정보·KYC는 2인 제안에 담지 않는다(§4.6 섞인 저장 거절) → contentMap에 추가 없음.
   - S5: 실소유자는 별도 제안 종류(§8.3) — 기존 contentMap 불변.
+- **성립 조건(리뷰 MINOR-3)** — 셋 다 S-1 시험으로 증명하고, 하나라도 깨지면 그 단계는 무효화 DML(V28 선례)로 바꾼다:
+  - (a) **의미 동치**: 배포 시점의 모든 대기 제안 content에서 새 항목의 실제 의미가 기본값과 같다 — 담당자 primary 전부 true(V28 뒤 — 같은 precheck UPDATE 방식으로 `business_change_proposal` content의 `primary:false`를 찾으면 실패), 업종 없음(S3 전 content에 키 자체가 없음), 대표자 key 없음.
+  - (b) **읽기·쓰기 왕복**: Mapper가 옛 content를 읽어 Domain으로 만들고 `contentMap`이 다시 쓴 정규 JSON(`CanonicalJson` 키 사전순)이 **저장된 원문과 바이트 동일**(고정 벡터 T2-09·T3-08·T4-10).
+  - (c) **생략 규칙의 대칭**: 새 키는 '기본값일 때만' 생략하고 기본값이 아니면 항상 낸다 — 같은 Domain 값은 늘 같은 JSON.
+- **생략과 null 구분**: 업종 없음 = `registration.industry` **키 자체를 내지 않음**(`"industry": null`을 쓰지 않음 — 옛 content와 같게). 업종이 있으면 `industry` 객체는 `code`·`listVersion`·`otherText` **세 키를 항상** 가진다(`OTHER`가 아니면 `"otherText": null`). 지분율 등 십진 값은 정규화(§6.9) 뒤의 문자열.
+- `digestInput`의 `baseOwnershipSeq`도 같은 규칙 — 0이면 키를 내지 않는다(옛 제안 digest 유지), 1 이상이면 낸다.
 - 이유: 무효화 DML(V28 선례)은 승인 대기 중인 정상 제안까지 운영자가 다시 올리게 하고 DML 파일이 단계마다 하나씩 는다. 위 규칙은 옛 content의 의미가 새 모델에서 정확히 '기본값'과 같을 때만 성립하는데, 담당자(V28로 모두 primary)·업종(없음)·key(규칙이 이미 있음) 모두 그렇다. 그래서 **무효화 DML 없음**.
 - 시험: T2-09(옛 content 고정 벡터 → digest 바이트 동일, 실행 성공), T3-08, T4-10(같은 형식), T2-10(`roles = {PRIMARY, SETTLEMENT}` 제안은 `roles` 포함 정규 JSON — 기본값과 다른 digest).
 
@@ -400,7 +478,7 @@ CREATE TABLE business_beneficial_ownership_proposal_rep_update (proposal_id VARC
 - `KEEP`은 그 사업자의 현재 대표자 key에만, 아니면 `REPRESENTATIVE_KEY_INVALID`(존재 여부 비노출).
 - 2인 프로필 제안 본문에 대표자 새 key 묶음이 있고 값이 현재와 다르면 `BUSINESS_DETAILS_WITH_CRITICAL_CHANGE`(§4.6).
 
-### 6.3 MASTER 실소유자 명령(S5 — 새 operation, 1인 실행·2인 제안·2인 실행)
+### 6.3 MASTER 실소유자 명령(S5 — 새 operation 2개: 제안·승인 실행. 1인 실행 없음 — D-GOV-044 ①)
 
 ```jsonc
 { "idempotencyKey", "actor", "correlationId", "businessId": "biz_…", "baseOwnershipSeq": 0, "reason": null | "…", "evidenceRef": null | "…",
@@ -411,9 +489,8 @@ CREATE TABLE business_beneficial_ownership_proposal_rep_update (proposal_id VARC
   "linkedRepresentativeUpdates": [ { "representativeKey": "rep_…", "shareRatio": { "op": "SET", "value": "40.00" }, "birthDate": { "op": "KEEP" } } ] }
 ```
 
-- 모든 key 필수(새 명령이라 옛 본문 없음). 목록 = 전체 교체(빠진 기존 행 = 삭제 → 사유 필수).
-- 1인 실행 가능 칸(§4.4 2인 범위 밖)이 아니면 1인 실행은 `BENEFICIAL_OWNERSHIP_APPROVAL_REQUIRED`(저장된 거절) — 제안 operation을 써야 한다.
-- 2인 실행 operation 본문 = `proposalId` + `contentDigest`(BIZ-CRIT-APPROVAL-001 실행 본문 관례).
+- 위는 **제안** operation 본문. 모든 key 필수(새 명령이라 옛 본문 없음), `reason`·`evidenceRef` 필수(null 불가). 목록 = 전체 교체(빠진 기존 행 = 삭제).
+- **승인 실행** operation 본문 = 기존 사업자 중요정보 승인 실행 본문과 **같은 key 집합**(멱등키·행위자 = 승인자·상관 ID·`businessId`·`proposalId`·`contentDigest`·승인 참조), `proposalId`는 `bop_` 형식만. MASTER는 저장 제안으로 digest를 다시 계산해 대조한다(BIZ-CRIT-APPROVAL-001 §5 관례). 1인 실행 operation이 없으므로 `BENEFICIAL_OWNERSHIP_APPROVAL_REQUIRED` code도 없다.
 
 ### 6.4 MASTER 조회
 
@@ -431,6 +508,7 @@ CREATE TABLE business_beneficial_ownership_proposal_rep_update (proposal_id VARC
 ```
 
   - 가림은 MASTER에서(원문은 일반 응답으로 ADMIN에 오지 않음). 동일 행 name·birthDate = `null`, `effectiveShareRatio` = 대표자 지분율.
+  - `business`에 `representativeDetailSeq`·`kycSeq`(정수, 없으면 0)를 더한다 — ADMIN A 단계 재검증 입력(§8.3). 비식별 순번이라 가림 대상 아님. `pendingProposal`은 MASTER 제안 표 기준 표시용이며 판정 권위는 ADMIN 미해결 키.
 - **업종 목록**: 현재 목록 코드 전체 + `listVersion` + `demoValues`(골든 `industry-classification-list-v1`).
 - **실소유자 제안 조회**(승인 화면용): 행마다 성명·생년월일 **가림 값**, 국적·근거·지분율 원문, 변경 전후 구분(추가·변경·삭제 — 값 없이 행 단위), `linkedRepresentativeUpdates`는 지분율 원문·생년월일 '변경 있음/없음'만(골든 `beneficial-ownership-proposal-v1`).
 - **KYC 원문**(S6): 사업자 하나의 현재 KYC 전체(대표자 생년월일·성별, 실소유자 Own 행 성명·생년월일) 한 스냅샷 — MERCHANT-FLOW-001 §4A.11 FLOW-10 MASTER 쪽 그대로, `no-store`, 골든 `business-kyc-original-v1`. **실소유자 제안 원문**(S6): 제안 하나의 Own 행 성명·생년월일·연결 대표자 생년월일 SET 값(골든 `beneficial-ownership-proposal-original-v1`).
@@ -448,9 +526,10 @@ CREATE TABLE business_beneficial_ownership_proposal_rep_update (proposal_id VARC
 | `REPRESENTATIVE_KEY_INVALID`·`BENEFICIAL_OWNER_KEY_INVALID` | 저장된 거절 | key 규칙(존재 여부 비노출) |
 | `REPRESENTATIVE_LINKED_TO_OWNER` | 저장된 거절 | 1인 프로필 저장이 연결 대표자 지분율·생년월일 변경·삭제(§4.3) |
 | `BUSINESS_DETAILS_WITH_CRITICAL_CHANGE` | 저장된 거절 | 2인 칸 + 대표자 추가 정보·KYC 섞임(§4.6) |
-| `BENEFICIAL_OWNERSHIP_APPROVAL_REQUIRED`·`BENEFICIAL_OWNERSHIP_VERSION_CONFLICT` | 저장된 거절 | §6.3·§4.4 |
+| `BENEFICIAL_OWNERSHIP_VERSION_CONFLICT` | 저장된 거절 | 제안·실행의 기준 순번(실소유자·추가 정보·KYC) 불일치(§4.4·§8.3) |
+| `BUSINESS_VERSION_CONFLICT`(기존) | 저장된 거절 | 프로필 제안 실행 때 `baseOwnershipSeq` 불일치도 이 code(ADMIN은 TARGET_CHANGED — §8.2) |
 
-### 6.6 본문 크기(리뷰 MINOR-2 — 계산 스크립트로 모든 칸 최대 길이·한글 3바이트·최대 개수 가정, `MAX_BODY_BYTES = 16,384`)
+### 6.6 본문 크기(`MAX_BODY_BYTES = 16,384` — 가정·생성기는 부록 A)
 
 | 본문 | 최악 크기(바이트) | 판정 |
 |---|---|---|
@@ -464,7 +543,9 @@ CREATE TABLE business_beneficial_ownership_proposal_rep_update (proposal_id VARC
 ### 6.7 ADMIN API
 
 - 프로필 명령 본문에 §6.2 key(ADMIN `BusinessProfileBodyParser` 같은 엄격 규칙, `BusinessProfileInputRules` 복제 — MASTER 호출 전 400).
-- 새 `POST /api/businesses/{businessId}/beneficial-ownership`(OPERATOR — 1인 칸이면 실행, 2인 칸이면 제안 생성 → 승인 대기), 승인 목록·상세·승인/반려는 기존 사업자 승인 화면 경로에 `change_kind = BENEFICIAL_OWNERSHIP`.
+- 새 `POST /api/businesses/{businessId}/beneficial-ownership-proposals`(OPERATOR — 항상 제안 생성 → 승인 대기, D-GOV-044 ①). 승인 목록·상세·승인/반려는 기존 승인 화면 경로에 종류 `BENEFICIAL_OWNERSHIP_CHANGE`.
+- **1인·2인 경로 선택(리뷰 NIT)**: 프로필 저장은 지금처럼 ADMIN이 상세 응답의 판정 안내(`BusinessChangeAdvisory` — MASTER 판정의 복제)로 1인 저장/2인 제안 버튼을 고르고 권위는 MASTER 재판정이다. 실소유자는 안내 없이 항상 제안이다.
+- 미해결 키 공유(§5.6 ADMIN V21 ②) 때문에 같은 사업자에 프로필 중요정보 승인이나 실소유자 승인이 대기 중이면 다른 하나의 제안은 기존 미해결 거절로 막힌다. 화면 문구 [구현 관례]: "이 사업자에 다른 승인 대기 건(중요정보 변경 또는 실소유자 변경)이 있습니다. 그 건이 승인·반려된 뒤 다시 요청하세요."
 - `GET /api/industry-classifications`(OPERATOR·APPROVER, 감사 없음 — 기준정보).
 - 원문(S6): 기존 UNMASK 경로에 대상 종류 '사업자 KYC'(targetRef = 사업자 키)·'실소유자 제안'(targetRef = 제안 ID), 공급 Port `BusinessKycOriginalSource`.
 
@@ -485,14 +566,17 @@ CREATE TABLE business_beneficial_ownership_proposal_rep_update (proposal_id VARC
 ### 6.9 멱등 지문 확장 형식(리뷰 MAJOR-2 — `M/application/BusinessCommandFingerprintFields.kt:50-66`)
 
 - **옛 본문 = 옛 바이트**: 새 key가 하나도 없으면 지금 목록 그대로(선택 필드 끝붙임 선례 — 배포를 건넌 같은 키 재전송 = 재생).
-- 새 key가 하나라도 있으면 기존 목록(선택 필드 끝붙임까지) **뒤에** 확장 구역을 붙인다. 고정 순서:
+- 새 key가 하나라도 있으면 아래 **확장 형식**(리뷰 MINOR-2 — 모든 자리 고정, 값이 없으면 `~`(null)):
+  0. 기존 목록의 **본체**(선택 꼬리 앞까지) → **꼬리 자리 고정**: 명령에 있는 선택 꼬리 자리를 **항상** 낸다 — update·제안 = `evidenceRef`(없으면 `~`), create = `salesManager`(없으면 `~`), complete = `evidenceRef`·`salesManager`(각각 없으면 `~`).
   1. 표지 `"fp2"`
-  2. 업종: `industryPresent`(`"Y"`/`"N"`) → Y면 `code`·`listVersion`·`otherText`(null `~`)
-  3. 대표자: `count` → 행마다 `detailsPresent`(`Y`/`N`) → Y면 `representativeKey`(null `~`)·`englishName`·`mobilePhone`·`shareRatio`·`birthDate.op`·`birthDate.value`·`gender.op`·`gender.value`(op 이름 `KEEP`·`SET`·`CLEAR`, 값 없으면 `~`); N이고 key만 있으면 `representativeKey`만
-  4. 담당자: `count` → 행마다 `rolesPresent` → Y면 `roleCount` + 역할(enum 선언 순서로 정렬 — 집합)
-- 실소유자 명령 지문(새 명령): `businessId`·`baseOwnershipSeq`·`reason`·`evidenceRef` → `ownerCount` + 행마다 `ownerKey`·`sameAsRepresentativeKey`·`name.op`·`name.value`·`birthDate.op`·`birthDate.value`·`nationality`·`basis`·`shareRatio` → `updateCount` + 행마다 `representativeKey`·`share.op`·`share.value`·`birth.op`·`birth.value`.
+  2. 업종 **4자리 고정**: `industryKey`(key 없음 `A` / 있음 `P`)·`code`·`listVersion`·`otherText`(A면 세 자리 모두 `~`)
+  3. 대표자: `count` → 행마다 **9자리 고정**: `detailsKey`(`A`/`P`)·`representativeKey`·`englishName`·`mobilePhone`·`shareRatio`·`birthDate.op`·`birthDate.value`·`gender.op`·`gender.value`(op 이름 `KEEP`·`SET`·`CLEAR`, 없으면 `~`)
+  4. 담당자: `count` → 행마다 `rolesKey`(`A`/`P`)·`roleCount`(A면 `~`) + 역할 `roleCount`개(enum 선언 순서로 정렬 — 집합이라 입력 순서 무관)
+- **정규화(지문·digest 공통)**: 지분율은 `BigDecimal`로 읽어 **소수 둘째 자리로 고정한 문자열**(`"30"`·`"30.0"`·`"30.00"` → `"30.00"`). 날짜는 `yyyy-MM-dd`, enum은 이름, 실소유자 동일 행의 성명·생년월일은 op·값 모두 `~`(null 표현 하나).
+- **충돌 없음 논증**: `canonicalOf`는 필드마다 `바이트길이:값|`, null은 `~|`로 쓰는 길이 접두 직렬화라 **필드 목록이 다르면 바이트가 다르다**(`M/application/AdminCommandExecutor.kt:468-473`). 옛 형식 목록의 길이는 본체 + 0~2(선택 꼬리)이고, 확장 형식은 본체 + 꼬리 고정 자리(1~2) + 표지 + 최소 4(업종) + 1(대표자 수) + 1(담당자 수) ≥ 본체 + 8이라 **길이만으로 겹치지 않는다**. 같은 길이 안에서는 모든 자리가 고정이고 목록 수가 앞에 있어 경계가 모호하지 않다. 옛 꼬리 값이 우연히 `"fp2"`인 경우(근거 참조 형식이 허용)도 길이가 달라 겹치지 않는다.
+- 실소유자 제안 지문(새 명령 — 확장 표지 없음, 처음부터 고정 자리): `businessId`·`baseOwnershipSeq`·`reason`·`evidenceRef` → `ownerCount` + 행마다 9자리 `ownerKey`·`sameAsRepresentativeKey`·`name.op`·`name.value`·`birthDate.op`·`birthDate.value`·`nationality`·`basis`·`shareRatio` → `updateCount` + 행마다 5자리 `representativeKey`·`share.op`·`share.value`·`birth.op`·`birth.value`. 실소유자 제안 digest 입력도 같은 정규화 값의 정규 JSON(§8.3).
 - 원문(생년월일·성명 등)이 지문 입력에 들어가지만 저장 지문은 MASTER 비밀 키 HMAC(`h1:` — D-GOV-001 ②)이라 DB 행만으로 대입 확인 불가(기존 L-13 해소 근거 그대로).
-- 시험 T2-04: 옛 본문 고정 벡터 지문 불변 / `roles` 순서만 다른 두 본문 같은 지문 / `KEEP` vs `CLEAR` 다른 지문 / 모호성 반례(대표자 1행 + 담당자 2행 vs 대표자 2행 + 담당자 1행, `detailsPresent N`+key vs Y+같은 문자열 자리, 업종 없음 vs 업종 `~` 값) 서로 다른 지문.
+- 시험 T2-04: 옛 본문 고정 벡터 지문 불변 / `roles` 순서만 다른 두 본문 같은 지문 / `KEEP` vs `CLEAR` 다른 지문 / `"30"`·`"30.00"` 같은 지문 / 모호성 반례(대표자 1행 + 담당자 2행 vs 대표자 2행 + 담당자 1행, `detailsKey A` vs `P` + 모든 값 `~`, 업종 key 없음 vs 업종 있음·`otherText` null, 옛 본문 근거 `"fp2"` vs 새 본문 근거 없음) 서로 다른 지문.
 
 ---
 
@@ -541,24 +625,44 @@ CREATE TABLE business_beneficial_ownership_proposal_rep_update (proposal_id VARC
 | 사업체 전화·이메일 | 일반 | 선택 | 1인 |
 | 대표자 추가 정보·KYC | 사유 필수(등록 완료 사업자 — 첫 입력 포함, 임시저장 선택) | | 1인 |
 | 업종분류 | 사유 필수(같음) | | 1인 |
-| **실소유자** | 2인(REGISTERED·이력 있는 DRAFT), 1인(이력 없는 DRAFT, 사유 선택) [해석 ← ①] | 2인 경로는 사유·근거 필수 | §4.4 |
+| **실소유자**(연결 대표자의 지분율·생년월일 변경·연결 대표자 삭제 포함) | 2인 — **모든 상태**(D-GOV-044 ①②) | 사유·근거 필수 | §4.4 |
 | 대표자 행(이름·유형·순서·추가·삭제) | 중요(현행) | 필수 | REGISTERED 2인 — 불변 |
 
 - BR-BIZ-296·292의 임시저장 '사유 필수' 부분은 D-GOV-043 ③으로 완화된다(사용자 결정).
 
 ### 8.2 프로필 저장
 
-- 판정 순서: 생명주기 → 사용중지 → version → 변경 계산 → 변경 없음 → 정정 차단 → **섞인 저장 거절** → 2인 필요 → **연결 대표자 보호** → 사유(사유 필수 항목 포함, 없으면 기존 `BUSINESS_CHANGE_REASON_REQUIRED`) → 상태 규칙.
+- 판정 순서(1인 저장): 생명주기 → 사용중지 → version → 변경 계산 → 변경 없음 → 정정 차단 → **섞인 저장 거절** → **연결 대표자 보호** → 2인 필요 → 사유(사유 필수 항목 포함, 없으면 기존 `BUSINESS_CHANGE_REASON_REQUIRED`) → 상태 규칙. 연결 대표자 보호를 2인 필요보다 앞에 둔다 — 연결 대표자 삭제는 2인 프로필 제안으로도 할 수 없으므로 "승인 필요"로 안내하면 안 된다.
+- 2인 프로필 제안(리뷰 MAJOR-1):
+  - **생성**: 사업자 행 잠금 → 같은 판정(섞인 저장 → 연결 대표자 보호 `REPRESENTATIVE_LINKED_TO_OWNER`) → 제안 행에 `base_version`·**`base_ownership_seq`**(현재 실소유자 순번) 저장.
+  - **ADMIN A 단계**(승인 화면 열기·승인 직전): MASTER 상세의 `version`·`beneficialOwnership.ownershipSeq`가 명령 행 기준값과 다르면 INVALIDATED(TARGET_CHANGED).
+  - **실행**: 사업자 행 잠금 → `version`·`ownershipSeq` 기준값 대조(다르면 `BUSINESS_VERSION_CONFLICT`) → **연결 대표자 보호 재판정**(현재 실소유자 버전 기준 — 그 사이 연결이 생겼으면 `REPRESENTATIVE_LINKED_TO_OWNER`, 저장된 거절) → 기존 실행.
+  - 미해결 키 공유로 프로필 제안과 실소유자 제안이 동시에 대기할 수는 없지만, 1인 경로·다른 사업자 경로가 끼는 경우를 위해 실행 재판정은 생략하지 않는다(이중 방어).
 - 2인 프로필 제안 content = 기존 + 담당자 역할·업종·대표자 key(§5.7 기본값 생략). 추가 정보·KYC 없음.
 - 공통 '사유 및 비고' 칸 이름(BR-BIZ-304): 사유 필수 항목이 있으면 필수 표시. 안내 문구에 "대표자 추가 정보·업종분류를 바꾸려면 사유가 필요합니다(등록 완료 사업자)" 추가.
 
-### 8.3 실소유자 2인 승인(리뷰 MAJOR-4 — 별도 제안 종류)
+### 8.3 실소유자 2인 승인 — 새 승인 종류 `BENEFICIAL_OWNERSHIP_CHANGE`(리뷰 MAJOR-2 — Coordinator 결정 (가))
 
-- 제안: OPERATOR가 실소유자 카드에서 저장 → ADMIN(권한·규칙 복제·사유 카드번호 패턴·근거 참조) → MASTER 제안 operation: 사업자 잠금 → 기대 `ownershipSeq` → Aggregate 규칙(현재 대표자 key 입력) → 제안 행 + 제안 소유자 행 + 연결 대표자 갱신 행 INSERT(원문은 **MASTER 제안 표 열에만**) → digest = `h1:` HMAC(정규 JSON {businessId, baseOwnershipSeq, baseDetailSeq, baseKycSeq, owners, linkedRepresentativeUpdates}). ADMIN에는 제안 ID·digest·항목 이름만(M-5 그대로).
-- 승인: APPROVER(요청자 ≠ 승인자, 직전 TOTP — Demo 간편 로그인 세션은 재인증 생략 DEMO 한정, PII-MASKING-POLICY §5.3) — 승인 화면은 §6.4 제안 조회(성명·생년월일 가림, 국적·지분율·근거 원문). 원문 확인이 필요하면 **UNMASK**(승인자도 UNMASK 권한 필요, 감사 `UNMASK_REQUESTED` target = 제안 ID).
-- 실행: MASTER가 저장된 제안 행으로 digest를 다시 계산 → 대조 → 사업자 잠금 → base 세 순번이 현재와 같은지(다르면 `BENEFICIAL_OWNERSHIP_VERSION_CONFLICT` — 승인 화면 INVALIDATED) → Aggregate 규칙 재판정(현재 대표자 key) → 실소유자 새 버전(+ 필요 시 대표자 추가 정보·KYC 새 버전) + 이력 + `admin_request` 한 TX.
-- 반려·무효: 제안 행은 그대로(INSERT 전용, 상태 = ADMIN 명령 행·근거 실행 여부).
-- **보관·파기**: 제안 표 원문은 KYC 원문과 같은 등급 — BR-BIZ-302(LIVE 전 기간 결정, 그때까지 파기 기능 없음) 적용 대상에 **제안 표 세 개를 명시**한다. KYC-RETENTION-001 범위 = `business_representative_kyc`·`business_beneficial_owner`·`business_beneficial_ownership_proposal_owner`·`…_proposal_rep_update`(원문 열 목록 §5.5·§5.6). 원문이 JSON에 섞이지 않아 열 단위 파기가 가능하다.
+- **ADMIN 구조**: 승인 요청 `admin_approval_request`(kind `BENEFICIAL_OWNERSHIP_CHANGE`, target_kind `BUSINESS`, target_ref = `biz_…`, 대상 버전 0 — 기준값은 명령 행) + 전용 명령 표 `admin_beneficial_ownership_change_command`(§5.6 ADMIN V21 ③: 제안 ID `bop_…`, 기준 순번 셋, digest, 근거 참조, 행 수 — 원문 없음). 미해결 키 `BUSINESS:<biz>`를 프로필 중요정보 승인과 **공유**(직렬화).
+- **제안**: OPERATOR가 실소유자 카드에서 '승인 요청' → ADMIN(권한·규칙 복제·사유 카드번호 패턴·근거 참조 형식·미해결 키 확인) → TX 밖 MASTER 제안 operation: 사업자 잠금 → 기준 순번 셋 대조 → Aggregate 규칙(잠금 아래 현재 대표자 key 입력) → 제안 행 + 제안 소유자 행 + 연결 대표자 갱신 행 INSERT(원문은 **MASTER 제안 표 열에만**) → digest = `h1:` HMAC(MASTER fingerprint 키, 정규 JSON {businessId, baseOwnershipSeq, baseDetailSeq, baseKycSeq, owners, linkedRepresentativeUpdates} — 값은 §6.9 정규화). 응답 = 제안 ID·digest·행 수 → ADMIN이 승인 요청 + 명령 행을 ADMIN 한 TX에 저장(BIZ-CRIT-APPROVAL-001 제안 순서와 같음 — 응답 유실 시 같은 멱등키 재전송).
+- **A 단계 재검증**(승인 화면 열기·승인 직전): MASTER 상세의 `beneficialOwnership.ownershipSeq`·`business.representativeDetailSeq`·`business.kycSeq`가 명령 행 기준값과 하나라도 다르면 INVALIDATED(TARGET_CHANGED).
+- **승인**: APPROVER(요청자 ≠ 승인자, 직전 TOTP — Demo 간편 로그인 세션의 재인증 생략은 DEMO 한정, PII-MASKING-POLICY §5.3). 화면은 §6.4 제안 조회(성명·생년월일 가림, 국적·지분율·근거 원문). 원문이 필요하면 **UNMASK**(승인자도 `UNMASK` 권한 필요, 감사 `UNMASK_REQUESTED` target = 제안 ID).
+- **실행**: ADMIN 실행 본문(§6.3) → MASTER: 저장된 제안 행으로 digest 다시 계산·대조 → 사업자 잠금 → 기준 순번 셋 대조(다르면 `BENEFICIAL_OWNERSHIP_VERSION_CONFLICT`) → Aggregate 규칙 재판정(현재 대표자 key — 그 사이 연결 대상 대표자가 지워졌으면 `REPRESENTATIVE_LINK_ENDED`) → 실소유자 새 버전(+ 연결 대표자 갱신이 있으면 대표자 추가 정보·KYC 새 버전) + 이력 1행 + `admin_request` 한 TX. Outbox 없음(§4.4).
+- 반려·무효: 제안 행은 그대로(INSERT 전용 — 상태는 ADMIN 승인 요청).
+
+### 8.4 보관·파기 범위(리뷰 MINOR-6)
+
+| 표·열 | 내용 | 적용 규칙 |
+|---|---|---|
+| `business_representative_kyc`(birth_date·gender) | KYC 원문 | **BR-BIZ-302**(KYC — LIVE 전 기간 결정, KYC-RETENTION-001) |
+| `business_beneficial_owner`(name·birth_date·nationality) | KYC 원문 | BR-BIZ-302 |
+| `business_beneficial_ownership_proposal_owner`(name·birth_date·nationality) | 제안 KYC 원문 | BR-BIZ-302 |
+| `business_beneficial_ownership_proposal_rep_update`(birth_date) | 제안 KYC 원문 | BR-BIZ-302 |
+| `business_beneficial_ownership_proposal`(reason) | 자유 문구(개인정보 유입 가능 — 카드번호 패턴은 거부) | BR-BIZ-302 범위에 **함께 포함**(같은 제안 단위로 보관·파기 — 사유만 남는 고아 기록을 만들지 않음) |
+| `business_representative_detail`(english_name·mobile_phone) | 원문 표시 개인정보(대표자 연락처 성격) | **BR-BIZ-024**(사업자 개인정보 일반 — Q-PII-5) — KYC가 아님(D-GOV-039 원문 표시). 기존 대표자·담당자 열과 같은 등급 |
+| `business_change_proposal`(content) | 프로필 원문(KYC 없음 — 섞인 저장 거절) | BR-BIZ-024(현행) |
+
+- 파기 기능은 결정 전까지 없다(BR-BIZ-302·024). 원문이 JSON에 섞이지 않아 결정 뒤 열 단위 파기가 가능하다.
 
 ---
 
@@ -573,7 +677,7 @@ CREATE TABLE business_beneficial_ownership_proposal_rep_update (proposal_id VARC
 | 대표자 생년월일·성별 | `****-**-**`·`*` | `{registered, masked}` | 'KYC 변경'만 | 없음 | UNMASK |
 | 실소유자 성명·생년월일(직접 입력) | `홍**`·`****-**-**` | 같음 | '실소유자 변경'만(값 없음) | 없음 | UNMASK |
 | 실소유자 **국적** | **원문** — D-GOV-043 ⑤ 사용자 결정으로 BR-BIZ-297의 '실소유자 가림'을 이 칸만 **의도적으로 부분 완화** | 원문 | 값 없음 | 없음 | 해당 없음 |
-| 실소유자 근거·지분율·'대표자와 동일' 여부 | 원문 — 지분율·동일 여부는 BR-BIZ-297·D-FLOW-005 ⑥, **근거 원문은 [해석]**(지분율과 같은 비식별 업무 정보) | 원문 | 값 없음 | 없음 | 해당 없음 |
+| 실소유자 근거·지분율·'대표자와 동일' 여부 | 원문 — 지분율·동일 여부는 BR-BIZ-297·D-FLOW-005 ⑥, **근거는 D-GOV-044 ③**(사용자 결정) | 원문 | 값 없음 | 없음 | 해당 없음 |
 | 업종 코드·이름·심사 수준·기타 설명 | 원문 | 원문 | 원문 | 설명 원문 금지 | 해당 없음 |
 
 - 위에 명시하지 않은 새 실소유자 항목은 기본 **가림**(리뷰 MAJOR-3 — 새 항목 추가 시 원문 표시는 결정이 필요).
@@ -622,7 +726,7 @@ CREATE TABLE business_beneficial_ownership_proposal_rep_update (proposal_id VARC
 - 안내: "AML 확인용 최소 정보입니다. 25% 이상 지분 소유자를 우선 확인하세요(25% 미만도 등록할 수 있습니다)." [Demo 안내]
 - 행마다: '대표자와 동일'(기본 해제) → 체크 시 대표자 고르기, 성명·생년월일 숨김('대표자 n과 같음'), 지분율은 대표자 값 표시(변경 = 연결 대표자 갱신 칸). 해제 시 성명·생년월일(가림 칸 규칙). 국적(ISO 전체 목록 — 검색 선택, 모든 행 필수), 확인 근거, 지분율(근거 '지분 소유'만 †).
 - '실소유자 추가'(20명 도달 시 비활성 + 안내), 행 삭제(사유 필수 안내), 합계 표시.
-- 카드 하단 '실소유자 저장'(등록 완료 사업자는 '승인 요청' — 사유·근거 칸), 대기 제안이 있으면 '승인 대기 중' 표시·편집 잠금. 프로필 저장 단추와 독립(본문 분리 — §6.6).
+- 카드 하단 '승인 요청'(모든 상태 — D-GOV-044 ①, 사유·근거 칸 필수), 대기 제안이 있으면 '승인 대기 중' 표시·편집 잠금, 프로필 중요정보 승인이 대기 중이면 §6.7 문구. 프로필 저장 단추와 독립(본문 분리 — §6.6).
 
 ### 10.4 업무 담당자(S2)
 
@@ -673,7 +777,7 @@ CREATE TABLE business_beneficial_ownership_proposal_rep_update (proposal_id VARC
 
 ## 12. BR 대장 변경안(`docs/rules/BIZ.md` — 각 단계 커밋에서 반영, 번호는 반영 시점 확인)
 
-- 대장 "다음 사용 ID: BR-BIZ-470"(`docs/rules/BIZ.md:6`). **470~509 예약 제안**.
+- 대장 "다음 사용 ID: BR-BIZ-470"(`docs/rules/BIZ.md:6`). **470~509 예약 제안**(rev 0.3 사용 470~504).
 
 ### 12.1 기존 행 개정(새 행으로 되풀이하지 않음 — 리뷰 MINOR-6)
 
@@ -685,7 +789,7 @@ CREATE TABLE business_beneficial_ownership_proposal_rep_update (proposal_id VARC
 | BR-BIZ-294 | 대체됨 → BR-BIZ-475·477·478·479 | D-GOV-039·041 |
 | BR-BIZ-295 | 대체됨 → BR-BIZ-480(규칙)·486(25% 안내 Demo값 — 리뷰 NIT 분리) | D-GOV-041 |
 | BR-BIZ-296 | 개정: KYC 입력 위치 = 등록·수정 폼(실소유자는 실소유자 카드 명령), 사유 = 등록 완료 사업자 필수·임시저장 선택, 실소유자 인원은 BR-BIZ-487 | D-GOV-039, D-GOV-043 ①③ |
-| BR-BIZ-297 | 개정: 가림 대상에 대표자 성별 추가(원문 조회 포함), 실소유자 **국적은 원문**(D-GOV-043 ⑤ — 부분 완화 명기), 원문 조회 대상에 실소유자 제안 추가 | D-GOV-039, D-GOV-043 ⑤ |
+| BR-BIZ-297 | 개정: 가림 대상에 대표자 성별 추가(원문 조회 포함), 실소유자 **국적·확인 근거는 원문**(D-GOV-043 ⑤·D-GOV-044 ③ — 부분 완화 명기, 성명·생년월일 가림 유지), 원문 조회 대상에 실소유자 제안 추가 | D-GOV-039, D-GOV-043 ⑤, D-GOV-044 ③ |
 | BR-BIZ-299 | 개정: 칸마다 KEEP/SET/CLEAR(실소유자 성명·생년월일은 CLEAR 없음 — 행 삭제), KYC·실소유자 변경 이력은 'KYC 변경'·'실소유자 변경' + 사유만(D-FLOW-008 ③), 일반 응답에 원문 없음 | D-FLOW-008 ①③, D-GOV-041 |
 | BR-BIZ-306 | 부분 대체: 대표자 KYC는 프로필 저장, 실소유자는 실소유자 카드 별도 명령(D-GOV-038 ⑦ + [해석] — 2인 승인·본문 크기), 리스크 표시·담보는 섹션 저장 유지 | D-GOV-039, D-GOV-038 ⑦, D-GOV-043 ① |
 | BR-BIZ-403 | 대체됨 → BR-BIZ-470 | D-GOV-040 ⑤ |
@@ -714,6 +818,7 @@ CREATE TABLE business_beneficial_ownership_proposal_rep_update (proposal_id VARC
 | BR-BIZ-486 | 실소유자 25% 기준은 입력 거부가 아니라 안내 문구다 | Demo값 | D-FLOW-005 ⑦, D-GOV-041 ⑥ |
 | BR-BIZ-487 | 실소유자는 업무 인원 제한이 없고 한 번에 20명까지 저장한다(기술 상한 — 본문 한도) | 확정 | D-GOV-041 ③, D-GOV-043 ⑧ |
 | BR-BIZ-488 | 실소유자 변경은 2인 승인이다. 대표자 추가 정보·업종분류는 운영자 1인 + 사유, 업무 담당자는 일반 정보다. 2인 대상 변경과 KYC 변경은 한 저장에 섞을 수 없다. 등록 완료 사업자의 KYC·업종 변경은 첫 입력 포함 사유 필수, 임시저장은 선택이다 | 확정 | D-GOV-043 ①②③ |
+| BR-BIZ-504 | 실소유자 2인 승인은 임시저장을 포함한 모든 상태에 적용한다. '대표자와 동일'은 대표자 현재 값을 실시간 참조하며, 연결된 대표자의 지분율·생년월일 변경과 그 대표자 삭제는 실소유자 2인 경로로만 한다. 확인 근거는 원문 표시다 | 확정 | D-GOV-044 ①②③ |
 | BR-BIZ-489 | 사업자 폼 첫 카드는 '사업자 정보'(업종분류 포함, 업태·종목 한 행)이고 사업체 전화·이메일은 업무 담당자 영역의 선택 줄에 둔다 | 확정 | D-GOV-038 ①~④ |
 
 ### 12.3 제안 행([해석]·[구현 관례] — D-GOV-005 ④)
@@ -725,11 +830,11 @@ CREATE TABLE business_beneficial_ownership_proposal_rep_update (proposal_id VARC
 | BR-BIZ-492 | 기존 기본 사업자 담당자(현재 행)는 주 담당자로 이관하고 종료 행에는 역할을 만들지 않는다 | [해석] §5.3 |
 | BR-BIZ-493 | 대표자 추가 정보·KYC는 대표자 안정 key에 붙고 대표자 동일성·중요 판정에 들어가지 않는다 | [해석] §4.1 |
 | BR-BIZ-494 | 대표자 지분율 합은 100 이하, 생년월일은 1900-01-01~판정일(KST) | [해석]·[구현 관례] §4.3 |
-| BR-BIZ-495 | 실소유자와 연결된 대표자의 지분율·생년월일 변경·대표자 삭제는 1인 프로필 저장에서 거절하고 실소유자 명령(2인)으로 한다 | [해석 ← D-GOV-043 ①⑥] §4.3 |
+| BR-BIZ-495 | 연결 대표자 보호는 1인 프로필 저장·2인 프로필 제안 생성·그 실행(사업자 잠금 아래 재판정) 모두에서 고정 거절 REPRESENTATIVE_LINKED_TO_OWNER이고, 프로필 제안 기준값에 실소유자 순번을 넣어 실소유자가 바뀌면 제안이 무효다 | [Coordinator 결정 ← D-GOV-044 ②] §4.3·§8.2 |
 | BR-BIZ-496 | 2인 칸 변경과 대표자 추가 정보(원문 칸 포함)·KYC가 한 저장에 섞이면 거절한다 | [해석 ← D-GOV-043 ②, Coordinator 결정] §4.6 |
-| BR-BIZ-497 | 실소유자 2인 범위는 등록 완료 사업자와 계약·가맹점 이력 있는 임시저장, 이력 없는 임시저장은 1인 | [해석 ← D-GOV-043 ①] §4.4 |
+| BR-BIZ-497 | 실소유자 승인은 새 승인 종류 BENEFICIAL_OWNERSHIP_CHANGE(전용 ADMIN 명령 표, 기준 순번 셋, A 단계 재검증)이고 미해결 키 BUSINESS:<사업자>를 프로필 중요정보 승인과 공유해 한 사업자에 미해결 승인은 하나다 | [Coordinator 결정] §8.3 |
 | BR-BIZ-498 | '대표자' 근거는 '대표자와 동일' 행만, 직접 입력 행은 성명·생년월일·국적 필수, 동일 행도 국적 필수, 한 대표자를 두 행이 가리킬 수 없다 | [해석] §4.4 |
-| BR-BIZ-499 | 실소유자 제안 원문은 MASTER 제안 표 열에만 두고 ADMIN에는 ID·digest·항목 이름만, 승인 화면은 가림 값, 원문은 UNMASK, 보관·파기는 BR-BIZ-302 범위 | [해석] §8.3 |
+| BR-BIZ-499 | 실소유자 제안 원문(사유 포함)은 MASTER 제안 표 열에만 두고 ADMIN에는 ID·digest·항목 이름만, 승인 화면은 가림 값, 원문은 UNMASK, 보관·파기는 BR-BIZ-302 범위(§8.4), 대표자 원문 추가 정보는 BR-BIZ-024 범위 | [해석] §8.3 |
 | BR-BIZ-500 | 업종 선택은 (목록 버전, 코드)로 저장, 새 선택은 현재 목록만, 이력에 코드·이름·버전 | [해석] §4.5 |
 | BR-BIZ-501 | 업종 '기타' 설명은 1~50자, 제어 문자·카드번호 패턴 거부 | [조사 §4 ③] |
 | BR-BIZ-502 | 새 key가 없는 요청은 저장된 값을 유지하고, 비교할 현재 값이 없을 때만 옛 본문 의미로 정한다 | [구현 관례] §6.1 |
@@ -768,15 +873,17 @@ Fixture: Domain Factory → Named Fixture(`aRegisteredBusinessWithPrimaryContact
 | T4-05 | Migration | V38~V41 key 백필 수·형식·현재 UNIQUE, 추가 정보·KYC 표 CHECK |
 | T4-06 | 응답 | 상세에 생년월일·성별 canary 부재, `registered`, 종료 key 값 없음 |
 | T4-07 | Domain | 섞인 저장(상호 변경 + 휴대전화 변경) → `BUSINESS_DETAILS_WITH_CRITICAL_CHANGE`, 상호 + 업종 → 2인 제안(업종 포함) |
-| T4-08 | Domain | 연결 대표자 지분율·생년월일 변경·삭제 → `REPRESENTATIVE_LINKED_TO_OWNER`, 연결 없는 대표자는 1인 + 사유 |
+| T4-08 | Domain·Application | 연결 대표자 지분율·생년월일 변경·삭제 → `REPRESENTATIVE_LINKED_TO_OWNER`: ① 1인 저장 ② **2인 프로필 제안 생성**(상호 변경 + 연결 대표자 삭제) ③ **2인 프로필 제안 실행**(제안 뒤 연결이 생긴 경우 — 잠금 아래 재판정, 저장된 거절·version 불변) ④ 제안 뒤 실소유자 순번 변경 → 실행 `BUSINESS_VERSION_CONFLICT`·ADMIN A 단계 TARGET_CHANGED. 연결 없는 대표자는 1인 + 사유, 연결 대표자 이름 변경은 막지 않음(key 유지) |
 | T4-10 | digest | 대표자 key 없는 옛 content digest 동일 |
 | T5-01 | Domain | 실소유자: 지분 소유 지분율 없음 `SHARE_REQUIRED`(동일 행 = 대표자 지분율 없음), 사실상 지배 통과, 합 100.00/100.01, 24.99 통과, `BASIS_NOT_ALLOWED`, 같은 대표자 두 행, 국적 없음(동일 행 포함) REQUIRED, 21명 TOO_MANY, Own 행 성명 CLEAR 구조 거절 |
-| T5-02 | Application | 1인 칸(이력 없는 DRAFT) 실행, REGISTERED 1인 → `BENEFICIAL_OWNERSHIP_APPROVAL_REQUIRED`, TERMINATED `BUSINESS_NOT_ACTIVE`, INACTIVE `BUSINESS_INACTIVE`, 순번 불일치 CONFLICT |
-| T5-03 | 동시성(실제 MySQL) | 같은 순번 실소유자 저장 2건 → 1 성공·1 CONFLICT, 대표자 삭제 vs 실소유자 연결 동시 → 직렬화 결과 중 하나(끊긴 연결 저장 0), 제안 실행 vs 프로필 저장(연결 대표자) 동시 |
+| T5-02 | Application | DRAFT·REGISTERED 모두 제안만(1인 실행 operation 없음 — 라우팅 표에 없음 시험), 사유·근거 null 400, TERMINATED `BUSINESS_NOT_ACTIVE`, INACTIVE `BUSINESS_INACTIVE`, 기준 순번 불일치 CONFLICT |
+| T5-03 | 동시성(실제 MySQL) | 같은 기준 순번 실소유자 제안 실행 2건 → 1 성공·1 CONFLICT, 대표자 삭제(1인 — DRAFT) vs 실소유자 제안 실행(그 대표자 연결) 동시 → 직렬화 결과 중 하나(끊긴 연결 저장 0), **프로필 제안 실행(대표자 삭제) vs 실소유자 제안 실행(같은 대표자 연결) 동시** → 어느 순서든 하나만 성공·나머지 저장된 거절(`REPRESENTATIVE_LINKED_TO_OWNER` 또는 `REPRESENTATIVE_LINK_ENDED`/CONFLICT), 끝 상태에 끊긴 연결 0 |
 | T5-04 | 2인 흐름 | 제안 → 승인(요청자 ≠ 승인자·TOTP) → 실행 digest 재계산 대조, base 순번 변경 시 INVALIDATED, 승인 화면 응답에 성명·생년월일 원문 없음·국적·지분율 원문 |
 | T5-05 | 이력·로그 | '실소유자 변경' 항목 값 없음, MASTER·ADMIN 로그 canary 0건, ADMIN DB에 원문 열 없음 |
-| T5-06 | Migration·권한 | V42·V43 CHECK(동일 행 값 NULL·국적 필수·근거), 다섯 표 UPDATE·DELETE 1142, ADMIN V21 종류 열 |
-| T5-09 | 본문 크기 | §6.6 네 본문 생성기 크기 단언, 20명 실소유자 명령 ≤ 16 KiB |
+| T5-06 | Migration·권한 | V42·V43 CHECK(동일 행 값 NULL·국적 필수·근거·op↔값·범위·1900 하한·바뀌는 것 없는 갱신 행 거부), 다섯 표 UPDATE·DELETE 1142, `business_change_proposal.base_ownership_seq` 옛 행 NULL = 0, ADMIN V21·V22 |
+| T5-09 | 본문 크기 | 부록 A 생성기(같은 가정)를 시험 코드로 옮겨 네 본문 크기 단언: 새 프로필 최대 ≤ 16,384, 실소유자 제안 20명 최대 ≤ 16,384, 합친 본문은 `BODY_TOO_LARGE`(MASTER 필터). 칸 상한이 바뀌면 시험이 먼저 실패 |
+| T5-10 | ADMIN 승인 | 새 종류 CHECK(V21) 수용·다른 대상 종류 거부, 미해결 키 공유(프로필 제안 대기 중 실소유자 제안 → 미해결 거절·화면 문구, 반대도), A 단계 재검증(세 순번 중 하나 변경 → INVALIDATED), 명령 표 원문 열 없음, 실행 본문 key 집합 = 기존 사업자 실행 본문 |
+| T2-12 | Migration | V33 첫 문장 precheck: 현재 비기본 행을 심은 DB → migration 실패(3819)·역할 0행·데이터 불변, 없는 DB → 0행 갱신 통과 |
 | T6-01 | ADMIN | UNMASK 두 대상: 권한 없음 DENIED·MASTER 미호출, 재인증 실패, 사유 카드번호 패턴 거부, 성공 감사 커밋 뒤 MASTER, 실패 고정 오류, `no-store`, Demo 간편 로그인 생략은 DEMO 프로필만 |
 | T6-02 | MASTER | 원문 한 스냅샷, 캐시 구성 부재, 골든 두 개 |
 | T6-03 | 화면 | '원문 보기' UNMASK 권한만, 메모리만, 폼 원문 채움 0 |
@@ -794,7 +901,7 @@ Fixture: Domain Factory → Named Fixture(`aRegisteredBusinessWithPrimaryContact
 | S2 | 업무 담당자(V32~V34, Domain·Parser·지문·Repository·digest 규칙·ADMIN·화면·골든 v5·Demo seed `roles = [PRIMARY]`·§7.1 기대값 변경) | S4-5 커밋(공유 화면 파일) |
 | S3 | 업종분류(V35~V37, 목록 API·드롭다운·골든 v6·list-v1) | S2 |
 | S4 | 대표자 key·추가 정보·KYC(V38~V41, 섞인 저장 거절, 골든 v7) | S2 |
-| S5 | 실소유자 Aggregate·명령·2인 제안(V42·V43, ADMIN V21, 승인 화면, 연결 대표자 보호 활성화, 골든 v8) | S4 |
+| S5 | 실소유자 Aggregate·제안·승인 실행(V42·V43, ADMIN V21·V22, 새 승인 종류·미해결 키 공유·A 단계 재검증, 프로필 제안 `baseOwnershipSeq`·실행 재판정, 승인 화면, 연결 대표자 보호 활성화, 골든 v8) | S4 |
 | S6 | 원문 조회 두 대상(UNMASK Port·사유 패턴 거부·화면) | S5 |
 | S7(선택) | 목록 업종 배지·검색 조건 | 화면 검토 뒤 |
 | FULL | 공유 FULL → Coordinator DONE 판정(구현자 아님), 대장·PII 반영 확인 | — |
@@ -817,6 +924,9 @@ Fixture: Domain Factory → Named Fixture(`aRegisteredBusinessWithPrimaryContact
 | Q-KYC-6 | 동일 행 지분율 | 대표자 지분율 | §4.4 |
 | Q-KYC-7 | 전화 형식 | 담당자 현행, 대표자 휴대전화 01[016789] + 7~8 | §4.2, §4.3 |
 | Q-KYC-8 | 기술 상한 | 업무 제한 없음, 20명 | §6.6, BR-BIZ-487 |
+| Q-KYC-9 | 실소유자 2인 범위(rev 0.2 C-2) | **모든 상태**(임시저장 포함) — D-GOV-044 ① | §4.4, §8.1, BR-BIZ-504 |
+| Q-KYC-10 | 연결 대표자 지분율·생년월일·삭제(rev 0.2 C-1) | 실시간 참조, 실소유자 2인 경로로만 — D-GOV-044 ② | §4.3, §8.2, BR-BIZ-495·504 |
+| Q-KYC-11 | 확인 근거 표시(rev 0.2 C-4) | 원문 — D-GOV-044 ③ | §9.1, BR-BIZ-297 개정 |
 
 - 남은 사용자 질문 없음. 단계 막힘 없음(S2는 공유 화면 파일 커밋 순서만).
 
@@ -824,11 +934,13 @@ Fixture: Domain Factory → Named Fixture(`aRegisteredBusinessWithPrimaryContact
 
 | # | 항목 | 이 명세의 처리 |
 |---|---|---|
-| C-1 | 연결 대표자의 지분율·생년월일·삭제를 실소유자 2인 경로로만 | §4.3 — 하지 않으면 1인 프로필 저장으로 실소유자 값이 바뀌어 D-GOV-043 ①을 우회 |
-| C-2 | 실소유자 2인 범위(REGISTERED + 이력 있는 DRAFT) | §4.4 — BIZ-CRIT-APPROVAL-001 §1.1 관례 |
-| C-3 | 섞인 저장 거절을 대표자 원문 추가 정보까지 확대 | §4.6 — 리뷰 MAJOR-4 지시 |
-| C-4 | 실소유자 근거 원문 표시 | §9.1 — 지분율과 같은 비식별 업무 정보 |
-| C-5 | S2 이후 ADMIN을 S2 이전으로 되돌리기 미지원 | §6.1 — 되돌림 = 앞으로 수정 |
+| C-1 | ~~연결 대표자 2인 경로~~ | **확정 → D-GOV-044 ②**(Q-KYC-10) |
+| C-2 | ~~실소유자 2인 범위~~ | **확정 → D-GOV-044 ①**(Q-KYC-9 — 모든 상태, rev 0.2 완화안 폐기) |
+| C-3 | 섞인 저장 거절을 대표자 원문 추가 정보까지 확대 | §4.6 — 리뷰 MAJOR-4 지시(Coordinator 결정) |
+| C-4 | ~~근거 원문~~ | **확정 → D-GOV-044 ③**(Q-KYC-11) |
+| C-5 | S2 이후 ADMIN을 S2 이전으로, V32·V38/V40·V42 뒤 MASTER를 이전 판으로 되돌리기 미지원 | §5.1·§6.1 — 되돌림 = 앞으로 수정 |
+| C-6 | 임시저장에서 연결 대표자 **이름**을 1인 + 사유로 바꾸면 실소유자 성명도 바뀐다(D-GOV-044 ②가 지분율·생년월일·삭제만 명시) | §4.3 — 그대로 둠. 막으려면 새 결정 필요 |
+| C-7 | 프로필 중요정보 승인과 실소유자 승인이 미해결 키를 공유(한 사업자에 대기 승인 하나) | §8.3 — Coordinator 결정(안전 쪽) |
 
 ---
 
@@ -836,7 +948,7 @@ Fixture: Domain Factory → Named Fixture(`aRegisteredBusinessWithPrimaryContact
 
 | 원칙 | 의미 | 완료 증거 |
 |---|---|---|
-| Financial Consistency | 기준정보 변경, 금융 효과 0 | 명령 전후 `merchant.entitlement_revision`·권리 Snapshot 불변, `outbox_event` 증가 0, ArchUnit T3-04 |
+| Financial Consistency | 기준정보 변경, 금융 효과 0 | 명령 전후 `merchant.entitlement_revision`·권리 Snapshot 불변·**권리 Snapshot 이벤트 0**. `outbox_event`는 **기존과 같다**: 프로필 저장 1건당 사업자 이벤트 1건(payload = businessId·registrationStatus·version — 개인정보·번호·상호 없음, `M/application/BusinessProfileService.kt:43`), 실소유자 실행은 **이력만·Outbox 0**(§4.4). ArchUnit T3-04 (리뷰 MINOR-1 — rev 0.2의 '증가 0'은 틀린 문장이라 고침) |
 | Transaction Safety | 업무 행·역할·버전·제안·이력·`admin_request` 결과 = MASTER 한 로컬 TX, 외부 호출 TX 밖, ADMIN 감사·명령 = ADMIN 한 TX | 이력·버전 쓰기 실패 주입 → 전부 rollback, PENDING 커밋 없음 |
 | Idempotency | 같은 키 + 같은 내용 = 과거 결과, 다른 내용 = 충돌, 옛 본문 지문 불변 | T2-04, 실소유자 명령 재전송·내용 충돌 |
 | Concurrency Control | 사업자 잠금 아래 version·순번, 대표자 삭제 vs 실소유자 연결, 제안 실행 vs 프로필 저장 | T5-03 실제 MySQL, PK 위반 고정 code(DB 문구 비노출) |
@@ -892,3 +1004,79 @@ Fixture: Domain Factory → Named Fixture(`aRegisteredBusinessWithPrimaryContact
 | NIT 합성 값 | §6.8·§13 | — |
 | NIT SINGLE_WITH_REASON 이름 | 이름 유지·KDoc 확대 이유 | §4.6 |
 | 추가 지시 S1 독립 | 화면만·바로 시작·'사업체 연락처(선택)' 줄 | §10.1, §14 |
+
+## 20. rev 0.2 재리뷰 대응표(rev 0.3)
+
+| 지적 | 대응 | 절 |
+|---|---|---|
+| MAJOR-1 2인 프로필 제안이 연결 대표자 보호를 우회 | 제안 생성·실행(잠금 아래 재판정) 모두 `REPRESENTATIVE_LINKED_TO_OWNER`(저장된 거절), 프로필 제안 기준값에 `baseOwnershipSeq`(MASTER 열·ADMIN 열·A 단계 TARGET_CHANGED), 판정 순서에서 연결 보호를 2인 필요 앞에. 시험 T4-08(①~④)·T5-03 | §4.3, §5.6, §8.2 |
+| MAJOR-2 실소유자 승인 구조 | (가) 새 종류 `BENEFICIAL_OWNERSHIP_CHANGE` + 전용 ADMIN 명령 표(`bop_`, 기준 순번 셋, digest, 근거), ADMIN V21 CHECK 재생성(한 ALTER DROP·ADD, COPY, 전면 정지, LIVE Gate), 미해결 키 `BUSINESS:<biz>` 공유(생성 열 변경 없음)·화면 문구, A 단계 재검증, 실행 본문 key 집합 = 기존. 시험 T5-10 | §5.6, §6.3, §6.7, §8.3 |
+| MAJOR-3 | D-GOV-044 반영 — 모든 상태 2인, 1인 실행 operation 삭제, 실시간 참조·연결 대표자 2인 경로 확정, 근거 원문 확정 | §2, §4.3, §4.4, §8.1, §12, §15 |
+| MINOR-1 Outbox 증거 | '기존과 같음(프로필 저장 1건, PII 없는 payload), 실소유자 이력만·Outbox 0, 권리 Snapshot 이벤트 0'으로 정정 | §4.4, §16 |
+| MINOR-2 fp2 | 꼬리 자리 고정 후 표지, 모든 자리 고정(`~`), `A`/`P` 자리, 동일 행 null 표현, 지분율 소수 둘째 자리 정규화, 길이 접두 직렬화 근거의 비충돌 논증 | §6.9 |
+| MINOR-3 digest 보존 조건 | (a) 의미 동치 (b) 왕복 바이트 동일 (c) 생략 대칭, 업종 = 키 생략(null 아님)·있으면 세 키 항상, `baseOwnershipSeq` 0 생략 | §5.7 |
+| MINOR-4 migration | SIGNAL 없는 precheck(기존 CHECK 위반 UPDATE), 단계별 전면 정지 배포, V32·V38/V40·V42 뒤 MASTER 되돌림 미지원 명시. 시험 T2-12 | §5.1, §5.3 |
+| MINOR-5 | 근거 원문 — D-GOV-044 ③으로 해소 | §9.1 |
+| MINOR-6 보관 범위 | 표·열별 보관 규칙 표(제안 사유 포함 BR-BIZ-302, 대표자 원문 추가 정보 BR-BIZ-024) | §8.4 |
+| MINOR-7 DDL | 제안 소유자 표 전체, op↔값 CHECK, 범위·1900 하한, FK, 바뀌는 것 없는 갱신 행 거부, ID 길이 30(`bop_` + 26) | §5.6 |
+| MINOR-8 크기 계산 | 부록 A(칸별 가정 + 생성기), T5-09 강화 | 부록 A, §13 |
+| NIT 머리 revision | rev 0.2 커밋 `f42dd86`, 기준 `9a787e2`, rev 0.3 미커밋 | 머리 |
+| NIT LIVE Gate | Demo 목록 v1 → 운영 목록 v2로 교체 절차 | §5.4 |
+| NIT 1인/2인 라우팅 | 프로필 = 상세 판정 안내(`BusinessChangeAdvisory`), 실소유자 = 항상 제안 | §6.7 |
+| NIT 빈 ADMIN V22 선례 | ADMIN V16 빈 번호 선례 인용(이번엔 새 표가 있어 V22 필요) | §5.2 |
+
+## 부록 A. 본문 최악 크기 계산(리뷰 MINOR-8 — §6.6·T5-09의 근거)
+
+가정(칸별 — 현재 코드 상한 기준, 문자는 한글 = UTF-8 3바이트, JSON은 공백 없는 직렬화·`ensure_ascii` 없음):
+
+| 칸 | 가정 값 | 근거 |
+|---|---|---|
+| 멱등키·상관 ID | 64자 ASCII | `ck_admin_request_key` 1~64 |
+| 행위자 | `admin:adm_` + 26 | 정규형 |
+| 사유 | 한글 200자 | `BusinessChangeReason.MAX_CODE_POINTS = 200` |
+| 근거 참조 | 128자 | `EVIDENCE_TEXT` 1~128 |
+| 상호 | 한글 100자 | `DisplayName` 100 |
+| 영문 상호·대표자 영문 이름 | ASCII 100자 | `EnglishBusinessName.MAX_LENGTH`·§4.3 |
+| 대표자 이름·담당자 이름·실소유자 성명 | 한글 50자 | `PersonName` 50 |
+| 업태·종목 | 20행 × 한글 50자 | `MAX_CATEGORIES = 20`, `CategoryName` 50 |
+| 주소 | 2행 × 기본·상세 한글 200자 | `MAX_ADDRESSES = 2`, `AddressLine` 200 |
+| 이메일 | 254자 ASCII | `EmailAddress.MAX_LENGTH` |
+| 전화 | 12자리 | `PhoneNumber.MAX_LENGTH` |
+| 대표자 | 5명, 새 키 묶음 모두 SET | `MAX_REPRESENTATIVES = 5` |
+| 담당자 | 5명 × 역할 5개 | §4.2 |
+| 업종 | `OTHER` + 한글 50자 설명 | §4.5 |
+| 실소유자 | 20명, Own 행·성명 SET·지분 소유 `100.00` | G-13 |
+| 연결 대표자 갱신 | 5건 | 대표자 상한 |
+
+생성기(그대로 시험 T5-09로 옮긴다 — 결과: 현행 11,705 / 새 프로필 13,778 / 합침 21,139 / 실소유자 제안 9,056 / 1행 366바이트):
+
+```python
+import json
+H = lambda n: '가' * n; ulid = '0' * 26
+sz = lambda o: len(json.dumps(o, ensure_ascii=False, separators=(',', ':')).encode())
+common = {"idempotencyKey": "k"*64, "actor": "admin:adm_"+ulid, "correlationId": "c"*64, "businessId": "biz_"+ulid,
+          "version": 999999, "reason": H(200), "evidenceRef": "e"*128}
+email = "a"*64 + "@" + "b"*185 + ".com"
+def prof(new):
+    reps = [{"name": H(50), "representativeType": "JOINT"} for _ in range(5)]
+    if new:
+        for r in reps: r.update({"representativeKey": "rep_"+ulid, "englishName": "A"*100, "mobilePhone": "01912345678", "shareRatio": "100.00",
+                                 "birthDate": {"op": "SET", "value": "1980-01-31"}, "gender": {"op": "SET", "value": "FEMALE"}})
+    contacts = [{"name": H(50), "email": email, "phoneNumber": "1"*12, "primary": True} for _ in range(5)]
+    if new:
+        for c in contacts: c["roles"] = ["PRIMARY", "CONTRACT", "SETTLEMENT", "TECHNICAL", "SECURITY"]
+    reg = {"corporateRegistrationNumber": "1"*13, "openingDate": "2020-01-01", "countryCode": "KR", "englishName": "A"*100, "phoneNumber": "1"*12, "email": email}
+    if new: reg["industry"] = {"code": "OTHER", "listVersion": 32767, "otherText": H(50)}
+    return {"businessType": "CORPORATION", "displayName": H(100), "registration": reg, "representatives": reps,
+            "categories": [{"categoryType": "BUSINESS_ITEM", "name": H(50)} for _ in range(20)],
+            "addresses": [{"addressType": "REGISTERED", "postalCode": "12345", "baseAddress": H(200), "detailAddress": H(200)} for _ in range(2)],
+            "contacts": contacts}
+bo = lambda: {"ownerKey": "bo_"+ulid, "sameAsRepresentativeKey": None, "name": {"op": "SET", "value": H(50)},
+              "birthDate": {"op": "SET", "value": "1975-05-05"}, "nationality": "KR", "basis": "SHAREHOLDING", "shareRatio": "100.00"}
+proposal = {"idempotencyKey": "k"*64, "actor": "admin:adm_"+ulid, "correlationId": "c"*64, "businessId": "biz_"+ulid,
+            "baseOwnershipSeq": 2147483647, "reason": H(200), "evidenceRef": "e"*128, "beneficialOwners": [bo() for _ in range(20)],
+            "linkedRepresentativeUpdates": [{"representativeKey": "rep_"+ulid, "shareRatio": {"op": "SET", "value": "100.00"},
+                                             "birthDate": {"op": "SET", "value": "1980-01-31"}} for _ in range(5)]}
+```
+
+- 한계: 4바이트 문자(이모지 등)가 칸 규칙을 통과한다면 최악값이 커진다 — T5-09는 S-1에서 `BusinessTextRule`이 허용하는 문자 범위를 확인해 가정 바이트를 그 최댓값으로 맞춘다. 실소유자 제안은 4바이트 가정에서도 20명 × (50자 × 1바이트 증가) ≈ +1,000바이트로 16 KiB 안이다. 새 프로필은 4바이트 가정에서 상한에 가까울 수 있어 S-1 결과를 이 표에 다시 적는다.
