@@ -7178,6 +7178,86 @@
       "humanAnswer": "전면 도입은 지금 안 함. 신규·수정 파일에는 적용. 전체 적용이 적합한 시점이 되면 사용자에게 알림",
       "humanEvidence": "AskUserQuestion 답 (2026-11-30) — 원문 '지금은 안하지만 신규 또는 수정 파일은 적용해줘 또한 추후 전부 적용하가 적합할때 알려줘'",
       "appliedSpec": "D-STYLE-001"
+    },
+    {
+      "id": "Q-IND-1",
+      "status": "ANSWERED",
+      "question": "업종분류 형식",
+      "recommended": "D: PayCore 위험 업종 공통 코드",
+      "alternative": "docs/governance/INDUSTRY-CLASSIFICATION-RESEARCH.md §6.2",
+      "impact": "BR-BIZ-292 대체, 업종분류 입력 칸",
+      "dependentTasks": [
+        "BIZ-KYC-CONTACT-001"
+      ],
+      "askedAt": "2026-11-30",
+      "origin": "docs/governance/INDUSTRY-CLASSIFICATION-RESEARCH.md §6.2",
+      "humanAnswer": "권장안 D",
+      "humanEvidence": "AskUserQuestion 답 (2026-11-30)",
+      "appliedSpec": "D-GOV-042"
+    },
+    {
+      "id": "Q-IND-2",
+      "status": "ANSWERED",
+      "question": "업종분류 효과 범위",
+      "recommended": "표시용 유지",
+      "alternative": "docs/governance/INDUSTRY-CLASSIFICATION-RESEARCH.md §6.2",
+      "impact": "BR-BIZ-292 대체, 업종분류 입력 칸",
+      "dependentTasks": [
+        "BIZ-KYC-CONTACT-001"
+      ],
+      "askedAt": "2026-11-30",
+      "origin": "docs/governance/INDUSTRY-CLASSIFICATION-RESEARCH.md §6.2",
+      "humanAnswer": "권장안",
+      "humanEvidence": "AskUserQuestion 답 (2026-11-30)",
+      "appliedSpec": "D-GOV-042"
+    },
+    {
+      "id": "Q-IND-3",
+      "status": "ANSWERED",
+      "question": "등록 불가 업종을 목록에 넣을지",
+      "recommended": "넣지 않음(PROHIBITED_BUSINESS)",
+      "alternative": "docs/governance/INDUSTRY-CLASSIFICATION-RESEARCH.md §6.2",
+      "impact": "BR-BIZ-292 대체, 업종분류 입력 칸",
+      "dependentTasks": [
+        "BIZ-KYC-CONTACT-001"
+      ],
+      "askedAt": "2026-11-30",
+      "origin": "docs/governance/INDUSTRY-CLASSIFICATION-RESEARCH.md §6.2",
+      "humanAnswer": "권장안",
+      "humanEvidence": "AskUserQuestion 답 (2026-11-30)",
+      "appliedSpec": "D-GOV-042"
+    },
+    {
+      "id": "Q-IND-4",
+      "status": "ANSWERED",
+      "question": "업종 판단 단위",
+      "recommended": "사업자 단위",
+      "alternative": "docs/governance/INDUSTRY-CLASSIFICATION-RESEARCH.md §6.2",
+      "impact": "BR-BIZ-292 대체, 업종분류 입력 칸",
+      "dependentTasks": [
+        "BIZ-KYC-CONTACT-001"
+      ],
+      "askedAt": "2026-11-30",
+      "origin": "docs/governance/INDUSTRY-CLASSIFICATION-RESEARCH.md §6.2",
+      "humanAnswer": "권장안(Q-IND-5 답에 포함해 확인)",
+      "humanEvidence": "AskUserQuestion 답 (2026-11-30)",
+      "appliedSpec": "D-GOV-042"
+    },
+    {
+      "id": "Q-IND-5",
+      "status": "ANSWERED",
+      "question": "초안 목록 Demo 채택",
+      "recommended": "Demo 초안 채택",
+      "alternative": "docs/governance/INDUSTRY-CLASSIFICATION-RESEARCH.md §6.2",
+      "impact": "BR-BIZ-292 대체, 업종분류 입력 칸",
+      "dependentTasks": [
+        "BIZ-KYC-CONTACT-001"
+      ],
+      "askedAt": "2026-11-30",
+      "origin": "docs/governance/INDUSTRY-CLASSIFICATION-RESEARCH.md §6.2",
+      "humanAnswer": "권장안",
+      "humanEvidence": "AskUserQuestion 답 (2026-11-30)",
+      "appliedSpec": "D-GOV-042"
     }
   ]
 }
