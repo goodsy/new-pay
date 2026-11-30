@@ -126,23 +126,23 @@ describe('LAYOUT-ROLLOUT B1 (D-ADMIN-UI-006): 사업자·가맹점 tabs 2 + 목�
     // 기대값 변경(MERCHANT-IA-001 B5b — 사용자 결정 D-ADMIN-UI-011 ① "사업자 등록 = 사업자등록번호 먼저 확인"): 번호를 먼저 확인(번호 조회 "없음") → 2단계 입력(아래 잠금·재전송 단언 그대로).
     await typeIn('사업자등록번호', BRN)
     await user.click(screen.getByRole('button', { name: '등록 여부 확인' }))
-    await screen.findByRole('region', { name: '회사' })
+    await screen.findByRole('region', { name: '사업자 정보' }) // 기대값 변경(D-GOV-038): 카드 이름 '회사' → '사업자 정보'
     await user.click(screen.getByRole('radio', { name: '개인' }))
     await typeIn('상호', '데모 사업자')
     await user.click(screen.getByRole('button', { name: '임시저장' }))
     await screen.findByRole('group', { name: '결과 확인 필요' })
 
     await user.click(tab('가맹점'))
-    expect(screen.queryByRole('region', { name: '회사' })).toBeNull()
+    expect(screen.queryByRole('region', { name: '사업자 정보' })).toBeNull() // 기대값 변경(D-GOV-038): 카드 이름 '회사' → '사업자 정보'
     await user.click(tab('사업자'))
     await user.click(await screen.findByRole('button', { name: '＋ 사업자 등록' }))
     expect(screen.getByRole('group', { name: '결과 확인 필요' })).toBeInTheDocument()
-    expect(within(screen.getByRole('region', { name: '회사' })).getByLabelText('상호')).toBeDisabled()
+    expect(within(screen.getByRole('region', { name: '사업자 정보' })).getByLabelText('상호')).toBeDisabled() // 기대값 변경(D-GOV-038): 카드 이름 '회사' → '사업자 정보'
 
     await user.click(screen.getByRole('button', { name: '목록으로' }))
     await user.click(await screen.findByRole('button', { name: '＋ 사업자 등록' }))
     expect(screen.getByRole('group', { name: '결과 확인 필요' })).toBeInTheDocument()
-    expect(within(screen.getByRole('region', { name: '회사' })).getByLabelText('상호')).toHaveValue('데모 사업자')
+    expect(within(screen.getByRole('region', { name: '사업자 정보' })).getByLabelText('상호')).toHaveValue('데모 사업자') // 기대값 변경(D-GOV-038): 카드 이름 '회사' → '사업자 정보'
     await user.click(screen.getByRole('button', { name: '같은 내용 다시 보내기' }))
     await vi.waitFor(() => expect(send).toHaveBeenCalledTimes(2))
     expect(send.mock.calls[1]![0]).toEqual(send.mock.calls[0]![0])

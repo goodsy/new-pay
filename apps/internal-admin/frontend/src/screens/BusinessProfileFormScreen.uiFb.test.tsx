@@ -38,7 +38,7 @@ function renderCreate() {
 async function confirmNumber() {
   await paste('사업자등록번호', BRN)
   await press('등록 여부 확인')
-  await screen.findByRole('region', { name: '회사' })
+  await screen.findByRole('region', { name: '사업자 정보' }) // 기대값 변경(D-GOV-038): 카드 이름 '회사' → '사업자 정보'
 }
 function renderEdit(detail: BusinessDetail) {
   const api = fakeApi({ updateBusiness: vi.fn(async () => commandSucceeded(detail.business.businessId)) })
@@ -145,7 +145,7 @@ describe('ADMIN-BIZ-UI-FB-001 ⑥ 고친 칸의 오류는 바로 지운다', () 
     expect(field('상호')).toHaveAccessibleDescription('필수 입력입니다.')
     expect(field('개업일')).toHaveAccessibleDescription('필수 입력입니다.')
     // 기대값 변경(사용자 요청 2026-11-30 — 등록 = 상세 편집 배치): 업태·종목 목록 오류는 '회사' 섹션에.
-    const content = screen.getByRole('region', { name: '회사' })
+    const content = screen.getByRole('region', { name: '사업자 정보' }) // 기대값 변경(D-GOV-038): 카드 이름 '회사' → '사업자 정보'
     expect(content).toHaveTextContent('업태와 종목을 각각 1개 이상 입력하세요.')
     await paste('상호', '데모')
     expect(field('상호')).not.toHaveAccessibleDescription('필수 입력입니다.')

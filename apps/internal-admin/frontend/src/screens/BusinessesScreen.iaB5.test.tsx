@@ -51,8 +51,8 @@ describe('MERCHANT-IA-001 B5 — 사업자 상세 편집 폼', () => {
     await openDetail()
     const form = await screen.findByRole('region', { name: '사업자 정보 편집' })
     // 기대값 변경(ADMIN-BIZ-UI-FB-001 B4 — D-GOV-028 ② 용어 변경, 완화 아님): 사업자 측 담당자 섹션 이름 '담당자' → '사업자 담당자'(편집 폼 밖에 등록·영업 담당자 묶음이 따로 있다).
-    expect(Array.from(form.querySelectorAll('section[aria-label]')).map((s) => s.getAttribute('aria-label'))).toEqual(['회사', '대표자', '사업자 담당자'])
-    const company = within(form).getByRole('region', { name: '회사' })
+    expect(Array.from(form.querySelectorAll('section[aria-label]')).map((s) => s.getAttribute('aria-label'))).toEqual(['사업자 정보', '대표자', '사업자 담당자']) // 기대값 변경(D-GOV-038): 카드 이름 '회사' → '사업자 정보'
+    const company = within(form).getByRole('region', { name: '사업자 정보' }) // 기대값 변경(D-GOV-038): 카드 이름 '회사' → '사업자 정보'
     expect(company.querySelector('.lg\\:grid-cols-2')).not.toBeNull()
     expect(within(company).getByRole('group', { name: '사업자등록번호' })).toHaveTextContent('778-12-34571')
     expect(within(form).queryByLabelText('국가')).toBeNull()

@@ -61,7 +61,7 @@ describe('MERCHANT-IA-001 B5b — 사업자 등록 1단계(번호 확인)', () =
     const result = await screen.findByRole('status', { name: '등록 여부 확인 결과' })
     expect(result).toHaveTextContent('이미 등록한 사업자입니다.')
     expect(result).toHaveTextContent('먼저 있던 사업자 · 123-45-67891 (임시저장)')
-    expect(screen.queryByRole('region', { name: '회사' })).toBeNull()
+    expect(screen.queryByRole('region', { name: '사업자 정보' })).toBeNull() // 기대값 변경(D-GOV-038): 카드 이름 '회사' → '사업자 정보'
     await user.click(within(result).getByRole('button', { name: '정보 보기' }))
     expect(onOpenBusiness).toHaveBeenCalledWith(bizId(4))
     expect(api.lookupBusinessByRegistrationNumber).toHaveBeenCalledTimes(1)
@@ -87,7 +87,7 @@ describe('MERCHANT-IA-001 B5b — 사업자 등록 1단계(번호 확인)', () =
     await typeNumber(BRN)
     await check()
     await vi.waitFor(() => expect(onSessionEnded).toHaveBeenCalledWith('SESSION_EXPIRED'))
-    expect(screen.queryByRole('region', { name: '회사' })).toBeNull()
+    expect(screen.queryByRole('region', { name: '사업자 정보' })).toBeNull() // 기대값 변경(D-GOV-038): 카드 이름 '회사' → '사업자 정보'
   })
 })
 
@@ -108,7 +108,7 @@ describe('MERCHANT-IA-001 B5b 리뷰 MINOR-1 — 확인 중 번호 변경', () =
     answer({ items: kind === '이미 있음' ? [lookupItemOf(draftMinimalDetail(4, '옛 번호 사업자'))] : [] })
     await new Promise((r) => setTimeout(r, 0))
     expect(screen.queryByRole('status', { name: '등록 여부 확인 결과' })).toBeNull()
-    expect(screen.queryByRole('region', { name: '회사' })).toBeNull()
+    expect(screen.queryByRole('region', { name: '사업자 정보' })).toBeNull() // 기대값 변경(D-GOV-038): 카드 이름 '회사' → '사업자 정보'
     expect(screen.getByRole('form', { name: '등록 여부 확인' })).toBeInTheDocument()
     expect(screen.getByLabelText('사업자등록번호')).toHaveValue('123-45-67891')
     expect(lookup).toHaveBeenCalledTimes(1)
@@ -120,7 +120,7 @@ describe('MERCHANT-IA-001 B5b — 2단계(입력 폼)', () => {
     const { api } = renderCreate()
     await typeNumber(BRN)
     await check()
-    await screen.findByRole('region', { name: '회사' })
+    await screen.findByRole('region', { name: '사업자 정보' }) // 기대값 변경(D-GOV-038): 카드 이름 '회사' → '사업자 정보'
     const number = screen.getByRole('group', { name: '사업자등록번호' })
     expect(number).toHaveTextContent(SHOWN)
     expect(screen.queryByRole('form', { name: '등록 여부 확인' })).toBeNull()
@@ -140,7 +140,7 @@ describe('MERCHANT-IA-001 B5b — 2단계(입력 폼)', () => {
     const { api, onSaved, view } = renderCreate({ createBusiness })
     await typeNumber(BRN)
     await check()
-    await screen.findByRole('region', { name: '회사' })
+    await screen.findByRole('region', { name: '사업자 정보' }) // 기대값 변경(D-GOV-038): 카드 이름 '회사' → '사업자 정보'
     await user.click(screen.getByRole('radio', { name: '개인' }))
     await user.click(screen.getByLabelText('상호'))
     await user.paste('데모 사업자')
@@ -164,7 +164,7 @@ describe('MERCHANT-IA-001 B5b — 2단계(입력 폼)', () => {
     const first = renderCreate({ createBusiness }, memory)
     await typeNumber(BRN)
     await check()
-    await screen.findByRole('region', { name: '회사' })
+    await screen.findByRole('region', { name: '사업자 정보' }) // 기대값 변경(D-GOV-038): 카드 이름 '회사' → '사업자 정보'
     await user.click(screen.getByRole('radio', { name: '개인' }))
     await user.click(screen.getByLabelText('상호'))
     await user.paste('데모 사업자')
@@ -188,7 +188,7 @@ describe('MERCHANT-IA-001 B5b — 2단계(입력 폼)', () => {
     renderCreate({ createBusiness: vi.fn(async () => ({ outcome: 'REJECTED' as const, rejection: 'BUSINESS_REGISTRATION_NUMBER_DUPLICATE', replayed: false, existing: lookupItemOf(existing) })) })
     await typeNumber(BRN)
     await check()
-    await screen.findByRole('region', { name: '회사' })
+    await screen.findByRole('region', { name: '사업자 정보' }) // 기대값 변경(D-GOV-038): 카드 이름 '회사' → '사업자 정보'
     await user.click(screen.getByRole('radio', { name: '개인' }))
     await user.click(screen.getByLabelText('상호'))
     await user.paste('데모 사업자')
@@ -208,7 +208,7 @@ describe('MERCHANT-IA-001 B5b — 2단계(입력 폼)', () => {
     const { onOpenBusiness } = renderCreate({ createBusiness: vi.fn(async () => ({ outcome: 'REJECTED' as const, rejection: 'BUSINESS_REGISTRATION_NUMBER_DUPLICATE', replayed: false, existing: lookupItemOf(existing) })) })
     await typeNumber(BRN)
     await check()
-    await screen.findByRole('region', { name: '회사' })
+    await screen.findByRole('region', { name: '사업자 정보' }) // 기대값 변경(D-GOV-038): 카드 이름 '회사' → '사업자 정보'
     await user.click(screen.getByRole('radio', { name: '개인' }))
     await user.click(screen.getByLabelText('상호'))
     await user.paste('데모 사업자')

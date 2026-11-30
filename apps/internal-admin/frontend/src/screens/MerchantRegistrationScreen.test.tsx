@@ -1006,13 +1006,13 @@ describe('App wiring (MERCHANT-OPS-002 §5.1 + BUSINESS-PROFILE-001 §8.1 — �
     await user.click(await screen.findByRole('button', { name: `＋ ${name}` }))
   }
   const page = () => document.body
-  const formCard = () => screen.getByRole('region', { name: '회사' })
+  const formCard = () => screen.getByRole('region', { name: '사업자 정보' }) // 기대값 변경(D-GOV-038): 카드 이름 '회사' → '사업자 정보'
   /** 사업자 등록 폼의 최소(임시저장) 칸. */
   async function fillDraftBusiness(number = BRN, name = '데모 사업자') {
     // 기대값 변경(MERCHANT-IA-001 B5b — 사용자 결정 D-ADMIN-UI-011 ① "사업자 등록 = 사업자등록번호 먼저 확인"): 번호 확인(1단계) → 2단계 입력. 넘겨주기·잠금·재전송 단언은 그대로.
     await typeIn(page(), '사업자등록번호', number)
     await user.click(within(screen.getByRole('form', { name: '등록 여부 확인' })).getByRole('button', { name: '등록 여부 확인' }))
-    await screen.findByRole('region', { name: '회사' })
+    await screen.findByRole('region', { name: '사업자 정보' }) // 기대값 변경(D-GOV-038): 카드 이름 '회사' → '사업자 정보'
     await user.click(screen.getByRole('radio', { name: '개인' }))
     await typeIn(page(), '상호', name)
   }
@@ -1042,12 +1042,12 @@ describe('App wiring (MERCHANT-OPS-002 §5.1 + BUSINESS-PROFILE-001 §8.1 — �
     expect(await screen.findByRole('form', { name: '등록 여부 확인' })).toBeInTheDocument()
     await typeIn(page(), '사업자등록번호', BRN)
     await user.click(screen.getByRole('button', { name: '등록 여부 확인' }))
-    expect(await screen.findByRole('region', { name: '회사' })).toBeInTheDocument()
+    expect(await screen.findByRole('region', { name: '사업자 정보' })).toBeInTheDocument() // 기대값 변경(D-GOV-038): 카드 이름 '회사' → '사업자 정보'
     expect(screen.queryByRole('list', { name: '등록 단계' })).toBeNull()
     expect(screen.getAllByRole('button', { name: '등록 완료' })).toHaveLength(1)
     await openTab('사업자 조회')
     expect(await screen.findByRole('heading', { name: '사업자 조회' })).toBeInTheDocument()
-    expect(screen.queryByRole('region', { name: '회사' })).toBeNull()
+    expect(screen.queryByRole('region', { name: '사업자 정보' })).toBeNull() // 기대값 변경(D-GOV-038): 카드 이름 '회사' → '사업자 정보'
     await openTab('가맹점 등록')
     expect(within(stepper()).getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual([...STEPS])
     expect(screen.getByRole('region', { name: '사업자 선택' })).toBeInTheDocument()
@@ -1212,7 +1212,7 @@ describe('App wiring (MERCHANT-OPS-002 §5.1 + BUSINESS-PROFILE-001 §8.1 — �
     await screen.findByRole('group', { name: '결과 확인 필요' })
 
     await openTab('가맹점 조회')
-    expect(screen.queryByRole('region', { name: '회사' })).toBeNull()
+    expect(screen.queryByRole('region', { name: '사업자 정보' })).toBeNull() // 기대값 변경(D-GOV-038): 카드 이름 '회사' → '사업자 정보'
     await openTab('사업자 등록')
 
     expect(screen.getByRole('group', { name: '결과 확인 필요' })).toBeInTheDocument()
@@ -1291,7 +1291,7 @@ describe('App wiring (MERCHANT-OPS-002 §5.1 + BUSINESS-PROFILE-001 §8.1 — �
     expect(screen.queryByRole('button', { name: '같은 내용 다시 보내기' })).toBeNull()
     await typeIn(page(), '사업자등록번호', BRN)
     await user.click(screen.getByRole('button', { name: '등록 여부 확인' }))
-    const form = await screen.findByRole('region', { name: '회사' })
+    const form = await screen.findByRole('region', { name: '사업자 정보' }) // 기대값 변경(D-GOV-038): 카드 이름 '회사' → '사업자 정보'
     expect(within(form).getByLabelText('상호')).toHaveValue('')
     expect(within(form).getByLabelText('상호')).toBeEnabled()
     expect(screen.getByRole('button', { name: '임시저장' })).toBeEnabled()
@@ -1370,7 +1370,7 @@ describe('App wiring (MERCHANT-OPS-002 §5.1 + BUSINESS-PROFILE-001 §8.1 — �
     expect(screen.getByLabelText('사업자등록번호')).toHaveValue('')
     await typeIn(page(), '사업자등록번호', BRN)
     await user.click(screen.getByRole('button', { name: '등록 여부 확인' }))
-    await typeIn(await screen.findByRole('region', { name: '회사' }), '상호', '데모 사업자')
+    await typeIn(await screen.findByRole('region', { name: '사업자 정보' }), '상호', '데모 사업자') // 기대값 변경(D-GOV-038): 카드 이름 '회사' → '사업자 정보'
     expect(screen.getByRole('group', { name: '사업자등록번호' })).toHaveTextContent('778-12-34566')
 
     await openTab('가맹점 조회')
@@ -1379,7 +1379,7 @@ describe('App wiring (MERCHANT-OPS-002 §5.1 + BUSINESS-PROFILE-001 §8.1 — �
     expect(screen.queryByRole('group', { name: '사업자등록번호' })).toBeNull()
     await typeIn(page(), '사업자등록번호', BRN)
     await user.click(screen.getByRole('button', { name: '등록 여부 확인' }))
-    expect(within(await screen.findByRole('region', { name: '회사' })).getByLabelText('상호')).toHaveValue('데모 사업자')
+    expect(within(await screen.findByRole('region', { name: '사업자 정보' })).getByLabelText('상호')).toHaveValue('데모 사업자') // 기대값 변경(D-GOV-038): 카드 이름 '회사' → '사업자 정보'
     expect(storageIsEmpty()).toBe(true)
   })
 

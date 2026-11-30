@@ -21,7 +21,7 @@ const user = userEvent.setup({ delay: null })
 const shape = (el: Element) => Array.from(el.children).map((c) => [c.tagName.toLowerCase(), ...Array.from(c.classList)].join('.'))
 // 기대값 변경(ADMIN-BIZ-UI-FB-001 B4 — D-GOV-028 ② 용어 변경, 완화 아님): 6번 섹션 '사업자 담당자'(옛 '등록 담당자'). 새 등록 완료 폼(생성·임시저장)에는 번호 없는 '영업 담당자' 섹션이 뒤에 붙는다.
 // 기대값 변경(사용자 요청 2026-11-30 "등록하기 UI를 수정 및 상세보기와 동일하게"): 등록·수정 폼도 상세 편집 폼과 같은 섹션 회사(2열)·대표자·사업자 담당자(번호 없는 이름).
-const SECTIONS = ['회사', '대표자', '사업자 담당자']
+const SECTIONS = ['사업자 정보', '대표자', '사업자 담당자'] // 기대값 변경(D-GOV-038): 카드 이름 '회사' → '사업자 정보'
 const CREATE_SECTIONS = [...SECTIONS, '영업 담당자']
 const paste = async (label: string, value: string) => {
   await user.click(screen.getByLabelText(label))
@@ -31,7 +31,7 @@ const paste = async (label: string, value: string) => {
 const confirmNumber = async () => {
   await paste('사업자등록번호', BRN)
   await user.click(screen.getByRole('button', { name: '등록 여부 확인' }))
-  await screen.findByRole('region', { name: '회사' })
+  await screen.findByRole('region', { name: '사업자 정보' }) // 기대값 변경(D-GOV-038): 카드 이름 '회사' → '사업자 정보'
 }
 const fillDraft = async () => {
   await confirmNumber()
@@ -150,7 +150,7 @@ describe('ADMIN-UI-WORKSPACE-001: 사업자·가맹점 › 사업자 등록 in t
     expect(checkLive).toHaveTextContent('확인 중…')
     expect(screen.getByRole('button', { name: '등록 여부 확인' })).toHaveAttribute('aria-busy', 'true')
     finishLookup({ items: [] })
-    expect(await screen.findByRole('region', { name: '회사' })).toBeInTheDocument()
+    expect(await screen.findByRole('region', { name: '사업자 정보' })).toBeInTheDocument() // 기대값 변경(D-GOV-038): 카드 이름 '회사' → '사업자 정보'
     await user.click(screen.getByRole('radio', { name: '개인' }))
     await paste('상호', '데모 사업자')
 
@@ -199,7 +199,7 @@ describe('ADMIN-UI-WORKSPACE-001: 사업자·가맹점 › 사업자 등록 in t
     await fillDraft()
     await user.click(screen.getByRole('button', { name: '임시저장' }))
     const group = await screen.findByRole('group', { name: '결과 확인 필요' })
-    const fieldset = screen.getByRole('region', { name: '회사' }).closest('fieldset')!
+    const fieldset = screen.getByRole('region', { name: '사업자 정보' }).closest('fieldset')! // 기대값 변경(D-GOV-038): 카드 이름 '회사' → '사업자 정보'
     expect(fieldset).toBeDisabled()
     expect(createBusiness).toHaveBeenCalledTimes(1)
     const first = (createBusiness.mock.calls[0] as unknown[])[0] as { submissionId: string }
@@ -341,7 +341,7 @@ describe('ADMIN-UI-WORKSPACE-001: 사업자·가맹점 › 사업자 등록 in t
     const rowClasses = ['border-b', 'py-2', 'last:border-b-0']
     detail.unmount()
     await renderWorkspaceForm()
-    const section = screen.getByRole('region', { name: '회사' })
+    const section = screen.getByRole('region', { name: '사업자 정보' }) // 기대값 변경(D-GOV-038): 카드 이름 '회사' → '사업자 정보'
     expect(section.className).toBe(cardClass)
     expect(row).toHaveClass(...rowClasses, 'sm:grid-cols-[140px_1fr]')
     expect(rowOf(screen.getByLabelText('상호'))).toHaveClass(...rowClasses)
@@ -446,7 +446,7 @@ describe('LAYOUT-ROLLOUT B5: 사업자 상세 안 수정 폼 = 폼 줄(이름 �
     const fieldset = container.querySelector('form > fieldset')!
     // 기대값 변경(사용자 요청 2026-11-30 "등록 UI = 수정·상세 UI"): 옛 2열 grid 안 번호 섹션 카드 6개 → 상세 편집 폼과 같은 섹션 카드 3개(회사 안이 2열 grid, 이름만 — 번호 없음). 카드 class·h3 단언 강도 같음.
     expect(shape(fieldset)).toEqual(Array(3).fill('section.flex.flex-col.gap-1.rounded-xl.border.bg-card.px-4.py-3'))
-    expect(screen.getByRole('region', { name: '회사' }).querySelector('.grid.lg\\:grid-cols-2')).not.toBeNull()
+    expect(screen.getByRole('region', { name: '사업자 정보' }).querySelector('.grid.lg\\:grid-cols-2')).not.toBeNull() // 기대값 변경(D-GOV-038): 카드 이름 '회사' → '사업자 정보'
     SECTIONS.forEach((name) => {
       const section = screen.getByRole('region', { name })
       expect(shape(section)).toEqual(['h3.text-sm.font-semibold', 'div.flex.flex-col'])
@@ -464,7 +464,7 @@ describe('LAYOUT-ROLLOUT B5: 사업자 상세 안 수정 폼 = 폼 줄(이름 �
     expect(screen.getByLabelText('사업체 전화')).not.toHaveAccessibleDescription('등록 완료 시 필수')
     expect(document.querySelector(`label[for="${screen.getByLabelText('사업체 전화').id}"]`)).toHaveAttribute('data-required', 'registration')
     const group = expectReadOnlyNumberRow()
-    expect(group.closest('section')).toBe(screen.getByRole('region', { name: '회사' }))
+    expect(group.closest('section')).toBe(screen.getByRole('region', { name: '사업자 정보' })) // 기대값 변경(D-GOV-038): 카드 이름 '회사' → '사업자 정보'
     const type = screen.getByRole('radiogroup', { name: '사업체 구분' })
     expect(type).toHaveClass('fieldrow')
     expect(type.firstElementChild).toHaveAttribute('aria-hidden', 'true')

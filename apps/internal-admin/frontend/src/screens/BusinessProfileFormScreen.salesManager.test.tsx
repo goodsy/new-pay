@@ -36,7 +36,7 @@ async function createStep2(overrides: Parameters<typeof fakeApi>[0] = {}) {
   render(<BusinessProfileFormScreen api={api} mode={{ kind: 'create' }} memory={createScreenMemory()} newSubmissionId={ids()} onSaved={vi.fn()} onOpenBusiness={vi.fn()} />)
   await paste('사업자등록번호', BRN)
   await press('등록 여부 확인')
-  await screen.findByRole('region', { name: '회사' })
+  await screen.findByRole('region', { name: '사업자 정보' }) // 기대값 변경(D-GOV-038): 카드 이름 '회사' → '사업자 정보'
   return api
 }
 async function fillRequired(withName = true) {

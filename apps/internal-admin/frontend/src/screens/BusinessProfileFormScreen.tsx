@@ -11,6 +11,7 @@ import { BackToListButton, MapNote } from '../components/MapNote'
 import { RegistrationNumberInput } from '../components/RegistrationNumberInput'
 import { REJECTION_MESSAGES } from '../components/RegistrationStep'
 import { ActionButton } from '../components/ActionButton'
+import { cn } from '../lib/utils'
 import { HelpTip } from '../components/HelpTip'
 import { FormRow, RequiredLegend, type FieldWidth, type RequiredMark } from '../components/FormRow'
 import { SalesManagerPicker } from '../components/SalesManagerPicker'
@@ -95,8 +96,8 @@ interface Props {
   /**
    * 칸 배치(ADMIN-DS-001 §6.3 열거형 variant — §5 "사업자 폼 배치"):
    * - 'sections'(기본): 등록 탭·[workspace] 껍데기(제목 줄·필수 안내·저장 줄 임시저장/등록 완료/취소). 사용자 요청(2026-11-30 "등록 UI = 수정·상세 UI")부터 섹션·칸 배치는
-   *   'detail'과 같은 [fieldSections](회사 2열 / 대표자 / 사업자 담당자 / 영업 담당자, 국가 줄 없음 — 본문은 그대로 KR). 옛 6섹션(사업자 기본·사업 내용·주소·대표자·사업체 연락·사업자 담당자)은 없다.
-   * - 'detail': MERCHANT-IA-001 B5(D-ADMIN-UI-011 ② pg-lab식 — 사업자 상세 = 항상 편집 폼): 섹션 회사 / 대표자 / 담당자, 회사는 2열, 국가 줄 없음(늘 KR — Q-IA-2, 본문은 그대로 KR),
+   *   'detail'과 같은 [fieldSections](사업자 정보 2열 — BIZ-KYC-CONTACT-001 S1 옛 '회사' / 대표자 / 사업자 담당자(+ 사업체 연락처) / 영업 담당자, 국가 줄 없음 — 본문은 그대로 KR). 옛 6섹션(사업자 기본·사업 내용·주소·대표자·사업체 연락·사업자 담당자)은 없다.
+   * - 'detail': MERCHANT-IA-001 B5(D-ADMIN-UI-011 ② pg-lab식 — 사업자 상세 = 항상 편집 폼): 섹션 사업자 정보 / 대표자 / 담당자, 사업자 정보는 2열, 국가 줄 없음(늘 KR — Q-IA-2, 본문은 그대로 KR),
    *   제목 줄 없음(상세 머리가 있다), 하단 '저장'(DRAFT는 '임시저장'·'등록 완료') + '목록으로'. 바뀐 칸이 없으면 '저장'·'임시저장'은 누를 수 없다('등록 완료'는 그대로).
    * 칸·이름·검사·저장 규칙(사유·version·결과 불명 잠금)은 두 배치가 같다.
    */
@@ -220,6 +221,7 @@ export function BusinessProfileFormScreen({
   const primaryGroup = useId()
   const typeErrorId = useId()
   const numberHelpId = useId()
+  const businessContactId = useId()
 
   const locked = status.kind === 'busy' || status.kind === 'unknown'
   // B5b: 2단계 번호 = 확인한 번호, 또는(화면을 다시 그린 뒤) 결과 확인이 필요한 등록 요청의 번호(재전송 payload — 기존 메모리 규칙).
@@ -529,11 +531,13 @@ export function BusinessProfileFormScreen({
    * ADMIN-BIZ-UI-FB-001 ③(사용자 Demo 검토 2026-11-29): 업태·종목은 입력 한 칸씩(이름 '업태'·'종목' — 번호 없음, 행 추가·삭제 없음). 저장 구조·API는 목록 그대로 —
    * 칸은 목록의 첫 값만 고치고, 기존 사업자의 나머지 값은 읽기 안내로 보이고 저장 때 그대로 보낸다(조용히 지우지 않는다). 나머지 값의 오류는 안내 줄에.
    */
-  const categoryRow = (list: 'businessTypes' | 'businessItems', label: string) => {
+  // BIZ-KYC-CONTACT-001 S1(D-GOV-038 ③): 업태·종목은 사업자 정보 2열 grid의 한 행(왼쪽 업태 · 오른쪽 종목). 칸(grid 칸)이 줄 사이 선을 가진다 — 안내 줄이 있는 쪽이 길어져도
+  // 두 칸이 같은 높이(grid stretch)라 선이 나란하다. 칸 안 폼 줄은 선 없음(겹선 방지 — 감싸개의 자식 선택 규칙, 폼 줄 class는 그대로).
+  const categoryRow = (list: 'businessTypes' | 'businessItems', label: string, className?: string) => {
     const [first = '', ...rest] = form[list]
     const restError = rest.map((_, j) => err(`${list}[${j + 1}]`)).find((e) => e !== undefined)
     return (
-      <div className="flex flex-col">
+      <div className={cn('flex min-w-0 flex-col border-b [&>.fieldrow]:border-b-0', className)}>
         <FormRow label={label} width="md" required="registration" error={err(`${list}[0]`)}>
           {(describedBy, id) => <Input id={id} value={first} autoComplete="off" onChange={(e) => setRow(list, 0, e.target.value)} aria-describedby={describedBy} aria-invalid={!!err(`${list}[0]`) || undefined} />}
         </FormRow>
@@ -640,7 +644,7 @@ export function BusinessProfileFormScreen({
   )
   const hasNotice = requested || status.kind === 'invalid' || status.kind === 'failed' || status.kind === 'unknown' || (status.kind === 'decided' && status.outcome.outcome === 'REJECTED')
 
-  // MERCHANT-IA-001 B5(D-ADMIN-UI-011 ②): 입력 칸 묶음을 한 번만 정의하고 두 배치(등록 6섹션 / 사업자 상세 회사·대표자·담당자 2열)가 같이 쓴다 — 칸·이름·검사·aria 그대로.
+  // MERCHANT-IA-001 B5(D-ADMIN-UI-011 ②): 입력 칸 묶음을 한 번만 정의하고 두 배치(등록 탭 / 사업자 상세 — 사업자 정보·대표자·담당자)가 같이 쓴다 — 칸·이름·검사·aria 그대로.
   const typeRow = (
             <div role="radiogroup" aria-label="사업체 구분" aria-required="true" aria-invalid={!!err('businessType') || undefined} aria-describedby={err('businessType') ? typeErrorId : undefined} className="fieldrow border-b py-2 text-sm last:border-b-0">
               <span aria-hidden="true" data-required="always" className="fieldlabel text-muted-foreground">사업체 구분</span>
@@ -763,12 +767,13 @@ export function BusinessProfileFormScreen({
             </div>
 </>
   const phoneRow = <>
-            {/* 리뷰 N-7: '등록 완료 시 필수' 도움말 글자는 † 표기와 겹쳐 뺐다. */}
-            <Row width="sm" label="사업체 전화" required="registration" error={err('registration.phoneNumber')}>
+            {/* 리뷰 N-7: '등록 완료 시 필수' 도움말 글자는 † 표기와 겹쳐 뺐다. BIZ-KYC-CONTACT-001 S1: 넓은 화면은 이메일과 한 행(마지막 행 — 선 없음), 좁으면 쌓여 선이 둘을 나눈다.
+                S1 시점 등록 완료 규칙 그대로라 † 유지(S2에서 제거 — §10.1). */}
+            <FormRow width="sm" label="사업체 전화" required="registration" error={err('registration.phoneNumber')} className="lg:border-b-0">
               {(describedBy, id) => (
                 <DigitsInput id={id} value={form.phoneNumber} onValueChange={(v) => update({ phoneNumber: v })} format={formatPhone} maxDigits={12} aria-describedby={describedBy} aria-invalid={!!err('registration.phoneNumber') || undefined} />
               )}
-            </Row>
+            </FormRow>
 </>
   const emailRow = <>
             <Row width="full" label="사업체 이메일(선택)" error={err('registration.email')}>
@@ -803,6 +808,19 @@ export function BusinessProfileFormScreen({
               })}
             </div>
 </>
+  /**
+   * BIZ-KYC-CONTACT-001 S1(§10.1 — D-GOV-038 ④): 사업체 전화·사업체 이메일은 사업자 정보 카드에서 빠져 담당자 영역 아래 '사업체 연락처(선택)' 한 줄(넓은 화면 2칸)로.
+   * 칸 이름·값·검사·본문은 그대로(위치만). 묶음 이름은 보이는 글자(aria-labelledby).
+   */
+  const businessContactLine = (
+            <div role="group" aria-labelledby={businessContactId} className="flex flex-col border-t">
+              <p id={businessContactId} className="m-0 pt-2 text-xs font-semibold text-muted-foreground">사업체 연락처(선택)</p>
+              <div className="grid gap-x-8 lg:grid-cols-2">
+                {phoneRow}
+                {emailRow}
+              </div>
+            </div>
+  )
   // ADMIN-BIZ-UI-FB-001 B4(§4.6 — D-GOV-029 ②): 새 등록 완료(사업자 등록·임시저장 사업자의 등록 완료)에만 영업 담당자 고르기(등록 완료 시 필수 †). 등록 완료 사업자 수정에는 없다
   // (지정·변경은 상세 '등록·영업 담당자'). 이미 지정된 임시저장 사업자는 비워 두면 그대로 둔다(다른 사람을 고르면 서버가 거절 — 바꾸기는 상세에서).
   const newRegistration = !detail || detail.business.registrationStatus === 'DRAFT'
@@ -819,37 +837,39 @@ export function BusinessProfileFormScreen({
   )
 
   /**
-   * 칸 배치(MERCHANT-IA-001 B5 — D-ADMIN-UI-011 ② pg-lab식, 사용자 요청 2026-11-30 "등록 = 수정·상세와 같은 UI"): 섹션 회사(2열 — 왼쪽 구분·번호·상호·(법인번호)·개업일·영문 상호 /
-   * 오른쪽 업태·종목·사업체 전화·이메일, 그 아래 전체 폭 사업장 주소) / 대표자 / 사업자 담당자 / (새 등록 완료면) 영업 담당자. 등록 탭·상세 편집 폼·수정 폼이 이 한 묶음을 같이 쓴다.
-   * 국가 줄은 없다(늘 KR — Q-IA-2, 본문은 그대로 KR).
+   * 칸 배치(MERCHANT-IA-001 B5 — D-ADMIN-UI-011 ② pg-lab식, 사용자 요청 2026-11-30 "등록 = 수정·상세와 같은 UI"): 등록 탭·상세 편집 폼·수정 폼이 이 한 묶음을 같이 쓴다.
+   * BIZ-KYC-CONTACT-001 S1(§10.1 — D-GOV-038 ①③④⑤): 섹션 '사업자 정보'(옛 '회사') = 2열 grid 한 판(`.bizinfo` — lg(1024px) 이상 2칸, 그 아래는 1칸으로 쌓임)의 줄 짝
+   * 구분|번호 · 상호|영문 상호 · 법인등록번호(법인만)|개업일 · 업태|종목, 그 아래 2칸 전체 폭 사업장 주소. 개인은 3행이 개업일 + 빈 칸(선만 잇는 장식 — 칸 이름 없음, aria-hidden).
+   * 칸은 grid의 직접 자식이라 한 행 두 칸이 같은 높이로 늘어나 줄 사이 선이 나란하다. 폭 규칙(.fw-*)은 입력 칸에만(감싸개에 폭 규칙 없음).
+   * 사업체 전화·이메일은 담당자 섹션 아래 '사업체 연락처(선택)' 한 줄. 그다음 대표자 / 사업자 담당자 / (새 등록 완료면) 영업 담당자. 국가 줄은 없다(늘 KR — Q-IA-2, 본문은 그대로 KR).
+   * 칸 이름·검사·aria·본문은 그대로(위치만 — 같은 입력 → 같은 요청 본문).
    */
   const fieldSections = (
     <>
-      {/* B5 리뷰 NIT-2: 회사 섹션에는 사업 내용·주소 두 목록 오류가 함께 올 수 있다 — 둘 다 보인다.
-          BIZ-GUIDE-ALIGN-001 §5.1: 누락 칸 이동 표시는 섹션 전체가 아니라 그 목록 묶음(업태·종목 / 사업장 주소)에 — 섹션 첫 입력(사업체 구분)으로 가지 않고 화면 순서를 지킨다. */}
-      <Section label="회사" groupMarked={false} error={[err('categories'), err('addresses')].filter(Boolean).join(' ') || undefined}>
-        <div className="grid gap-x-8 lg:grid-cols-2">
-          <div className="flex min-w-0 flex-col">
-            {typeRow}
-            {numberRow}
-            {nameRow}
-            {corpRow}
-            {openingRow}
-            {englishRow}
+      {/* B5 리뷰 NIT-2: 사업자 정보 섹션에는 사업 내용·주소 두 목록 오류가 함께 올 수 있다 — 둘 다 보인다.
+          BIZ-GUIDE-ALIGN-001 §5.1: 누락 칸 이동 표시는 섹션 전체가 아니라 그 목록 묶음(업태·종목 / 사업장 주소)에 — 섹션 첫 입력(사업체 구분)으로 가지 않고 화면 순서를 지킨다.
+          업태·종목 묶음은 grid 칸을 깨지 않게 display: contents(DOM 묶음만 — 이동 대상 찾기용). */}
+      <Section label="사업자 정보" groupMarked={false} error={[err('categories'), err('addresses')].filter(Boolean).join(' ') || undefined}>
+        <div className="bizinfo grid gap-x-8 lg:grid-cols-2">
+          {typeRow}
+          {numberRow}
+          {nameRow}
+          {englishRow}
+          {corpRow}
+          {openingRow}
+          {form.businessType !== 'CORPORATION' && <div aria-hidden="true" className="hidden border-b lg:block" />}
+          <div className="contents" data-category-row="" data-invalid-group={err('categories') ? 'true' : undefined}>
+            {categoryRow('businessTypes', '업태', 'lg:col-start-1')}
+            {categoryRow('businessItems', '종목')}
           </div>
-          <div className="flex min-w-0 flex-col">
-            <div className="flex flex-col" data-invalid-group={err('categories') ? 'true' : undefined}>
-              {categoryRow('businessTypes', '업태')}
-              {categoryRow('businessItems', '종목')}
-            </div>
-            {phoneRow}
-            {emailRow}
-          </div>
+          <div className="flex min-w-0 flex-col lg:col-span-2" data-invalid-group={err('addresses') ? 'true' : undefined}>{addressBlock}</div>
         </div>
-        <div className="flex flex-col" data-invalid-group={err('addresses') ? 'true' : undefined}>{addressBlock}</div>
       </Section>
       <Section label="대표자" error={err('representatives')}>{representativesBlock}</Section>
-      <Section label="사업자 담당자" error={err('contacts')}>{contactsBlock}</Section>
+      <Section label="사업자 담당자" error={err('contacts')}>
+        {contactsBlock}
+        {businessContactLine}
+      </Section>
       {salesManagerBlock && <Section label="영업 담당자">{salesManagerBlock}</Section>}
     </>
   )
@@ -895,7 +915,7 @@ export function BusinessProfileFormScreen({
       </form>
   )
 
-  // B5 'detail' 배치: 회사(2열) / 대표자 / 담당자 + 하단 저장 줄. 바뀐 칸이 없으면 저장·임시저장 비활성(등록 완료는 그대로 — 바뀐 칸 없이도 등록을 끝낼 수 있다).
+  // B5 'detail' 배치: 사업자 정보(2열) / 대표자 / 담당자 + 하단 저장 줄. 바뀐 칸이 없으면 저장·임시저장 비활성(등록 완료는 그대로 — 바뀐 칸 없이도 등록을 끝낼 수 있다).
   const detailFormNode = detail && (
     <form ref={formRef} noValidate onSubmit={(e) => e.preventDefault()} className="flex flex-col gap-4">
       <fieldset disabled={locked} className="m-0 flex min-w-0 flex-col gap-4 border-0 p-0">
@@ -1099,11 +1119,11 @@ function Row({ width, label, required, hint, help, error, children }: {
  * 사업자 조회 상세 [InfoCard](DetailCard.tsx)와 같은 번호 섹션 카드(같은 class·h3 `n. 이름` text-sm font-semibold) + 폼 줄 — 상세와 같은 문서를 편집 모드로(사용자 지시 2026-11-19).
  * region 이름(section aria-label) 그대로. LAYOUT-ROLLOUT B5부터 등록 탭·수정 폼 공통.
  */
-function Section({ label, error, groupMarked = true, children }: { label: string; error?: string; /** false = 목록 묶음 표시를 섹션 안 묶음이 따로 단다(회사). */ groupMarked?: boolean; children: ReactNode }) {
+function Section({ label, error, groupMarked = true, children }: { label: string; error?: string; /** false = 목록 묶음 표시를 섹션 안 묶음이 따로 단다(사업자 정보). */ groupMarked?: boolean; children: ReactNode }) {
   return (
     // BIZ-GUIDE-ALIGN-001 §5.1: 목록 묶음 오류(categories·contacts 등)는 섹션 표시 — 누락 칸 이동이 그 묶음의 첫 입력으로 간다.
     <section aria-label={label} data-invalid-group={error && groupMarked ? 'true' : undefined} className="flex flex-col gap-1 rounded-xl border bg-card px-4 py-3">
-      {/* B5·사용자 요청 2026-11-30: 섹션(회사·대표자·사업자 담당자·영업 담당자)은 번호 없이 이름만 — 등록·수정·상세 같은 배치. */}
+      {/* B5·사용자 요청 2026-11-30: 섹션(사업자 정보·대표자·사업자 담당자·영업 담당자)은 번호 없이 이름만 — 등록·수정·상세 같은 배치. */}
       <h3 className="text-sm font-semibold">{label}</h3>
       <div className="flex flex-col">
         {children}
