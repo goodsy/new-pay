@@ -1045,7 +1045,7 @@
         "[2026-11-29 커밋 811aacd] 명세 rev 0.3c(+§15·§15.1), 리뷰 CHANGES_REQUESTED(MINOR 3, 시험만) → 보강 → 재리뷰 APPROVED, SCOPED PASS. 후속(하지 않음): NIT-1 근거 행 없는 head의 G-4 INFO 로그 kind 차이, NIT-3 불변식 위반 지표 없는 5xx, 재리뷰 NIT-A 취소 ArchUnit 직접 의존만 검사(간접 의존 한계), NIT-B OperatorCancelMalformedAuditService 대상 제외 주석. Demo 미배포 — 다음 공유 FULL PASS 후 DONE·Demo(PAYMENT V37 migration)",
         "[DONE 2026-11-29] 공유 FULL PASS(75c3277, ~/gate-logs/full-1129a.*). Demo: payment-api 재빌드·전체 재기동, PAYMENT flyway V37 success, 재기동 뒤 lease 갱신 inbox LEASE_EXTENDED 정상 수신. gauge actuator는 인증 필요라 미확인"
       ],
-      "nextResumeAction": null,
+      "nextResumeAction": "없음 — DONE",
       "detail": null
     },
     {
@@ -1222,14 +1222,8 @@
         "harness/e2e/merchant_code_e2e.py: 사업자 계약 발효 관문 이후 단계 갱신 필요(가맹점 등록 BUSINESS_CONTRACT_NOT_EFFECTIVE) — 별도 정리",
         "APPROVER 영업 담당자 후보 API 권한(현재 OPERATOR 전용 — APPROVER는 '전체·내 담당'만) 사용자 확인"
       ],
-      "nextResumeAction": "사용자 화면 검토(S1~S3 + B1~B4). 남은 것: S1-3b(Q-GUIDE-14 답), S4(시작 시 Q-GUIDE-15~17), APPROVER 후보 권한 확인, 공유 FULL → DONE",
-      "detail": "D-GOV-030 ⑦⑨⑩⑫⑬. 유지 항목(①~⑥·⑪)은 코드 변경 없음.",
-      "demo": {
-        "S1": "2026-11-30 03:15 KST master+admin 재빌드(9048318). §3.7 점검: ADMIN 미해결 BUSINESS_CREATE 0건(전 기간, 생성 감사 11건, Demo 정지 상태 = 직전 재점검 충족). HTTP: 하이픈 번호 조회 200(정규화), 체크섬 불일치 조회 200(Q-GUIDE-14 전 형식만). T1-15 e2e: 사업자 생성 SUCCEEDED(체크섬 유효 번호+영업 담당자). 이후 가맹점 등록 BUSINESS_CONTRACT_NOT_EFFECTIVE — e2e 스크립트가 사업자 계약 발효 관문(MERCHANT-FLOW) 이전 작성이라 후속 단계 미갱신(S1 무관)",
-        "S2+S3": "2026-11-30 04:30 KST master+admin 재빌드(50bf426), MASTER flyway V31 success. HTTP: 상호 오름차순 limit 2 → 값 커서(biz_….1.N.A.…)로 2쪽 연속·중복 없음, contractStatus=CONTRACT_ACTIVE 3건, salesManager=MINE 1건, 수정일 오늘 1건, 번호 조회 응답 merchantCount 포함",
-        "S1-3b": "2026-11-30 KST master+admin 재빌드(d7394e5). HTTP: 체크섬 불일치 저장 번호 9043712406을 하이픈 입력으로 번호 조회(POST /api/businesses/registration-number-lookups) → 200·1건(찾기 경로 형식만, D-GOV-031 ①)",
-        "S3-3": "2026-11-30 KST master+admin 재빌드(a68c32b). demo-approver HTTP: 후보 LIST_FILTER 200(1명, 계정 키 0)·ASSIGN 403·REGISTRATION 403; 목록 검색 전체 7건 → 특정 담당자 참조 1건, 위조 참조 400"
-      }
+      "nextResumeAction": "S4-3(ADMIN 내려받기 Use Case·감사·controller·gateway, D-GOV-035 키 없음) → S4-5(화면 버튼·사유 대화상자·BR 대장 행) → golden v1 고정 → 공유 FULL → DONE. 사용자 화면 검토 목록 유지(S1~S3·S3-3)",
+      "detail": "Demo 반영 기록 — S1: 2026-11-30 03:15 KST master+admin 재빌드(9048318). §3.7 점검: ADMIN 미해결 BUSINESS_CREATE 0건(전 기간, 생성 감사 11건, Demo 정지 상태 = 직전 재점검 충족). HTTP: 하이픈 번호 조회 200(정규화), 체크섬 불일치 조회 200(Q-GUIDE-14 전 형식만). T1-15 e2e: 사업자 생성 SUCCEEDED(체크섬 유효 번호+영업 담당자). 이후 가맹점 등록 BUSINESS_CONTRACT_NOT_EFFECTIVE — e2e 스크립트가 사업자 계약 발효 관문(MERCHANT-FLOW) 이전 작성이라 후속 단계 미갱신(S1 무관) / S2+S3: 2026-11-30 04:30 KST master+admin 재빌드(50bf426), MASTER flyway V31 success. HTTP: 상호 오름차순 limit 2 → 값 커서(biz_….1.N.A.…)로 2쪽 연속·중복 없음, contractStatus=CONTRACT_ACTIVE 3건, salesManager=MINE 1건, 수정일 오늘 1건, 번호 조회 응답 merchantCount 포함 / S1-3b: 2026-11-30 KST master+admin 재빌드(d7394e5). HTTP: 체크섬 불일치 저장 번호 9043712406을 하이픈 입력으로 번호 조회(POST /api/businesses/registration-number-lookups) → 200·1건(찾기 경로 형식만, D-GOV-031 ①) / S3-3: 2026-11-30 KST master+admin 재빌드(a68c32b). demo-approver HTTP: 후보 LIST_FILTER 200(1명, 계정 키 0)·ASSIGN 403·REGISTRATION 403; 목록 검색 전체 7건 → 특정 담당자 참조 1건, 위조 참조 400"
     }
   ]
 }
