@@ -494,7 +494,7 @@ h2[tabindex="-1"]:focus-visible{outline:3px solid var(--ds-focus-ring)}
 .segtoggle{display:inline-flex;gap:2px;padding:3px;border:1px solid var(--ds-line);border-radius:var(--ds-radius-9);background:var(--ds-surface)}
 .segtoggle button{white-space:nowrap;padding:5px 14px;border-radius:var(--ds-radius-7);font-size:var(--ds-fs-13);color:var(--ds-text-secondary)}
 .segtoggle button.on{background:var(--ds-tone-neutral-bg);color:var(--ds-text-heading);font-weight:700}
-.daterange{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;min-width:0}
+.daterange{display:flex;flex-wrap:nowrap;align-items:center;gap:6px 8px;min-width:0}
 .datefield{position:relative;display:inline-flex;align-items:center;flex:0 1 20ch;min-width:16ch}
 .datefield svg{position:absolute;left:10px;width:16px;height:16px;color:var(--ds-text-muted);pointer-events:none}
 .filtercontrol .datefield input{width:100%;padding-left:32px}
@@ -511,7 +511,7 @@ h2[tabindex="-1"]:focus-visible{outline:3px solid var(--ds-focus-ring)}
 @media(max-width:720px){.filtercontrol[class*="fw-"] > :is(input,select){max-width:none}}
 @media(max-width:1100px){.filtergrid{grid-template-columns:minmax(0,1fr)}}
 /* 720px 이하 등록일 시작~끝: 두 날짜 칸이 위아래로 쌓이므로 '~'는 숨긴다(순서 = 시작, 끝 — 각 칸 이름은 aria-label). */
-@media(max-width:720px){.filterfield{grid-template-columns:112px minmax(0,1fr)}.filterlabel{padding:10px}.filtercontrol{padding:8px 10px}.filtercontrol .rangesep{display:none}}
+@media(max-width:720px){.filterfield{grid-template-columns:112px minmax(0,1fr)}.filterlabel{padding:10px}.filtercontrol{padding:8px 10px}.filtercontrol .rangesep{display:none}.daterange{flex-wrap:wrap}}
 /* 운영 홈(2단계): 할 일 행은 접근성을 위해 button(원본 div onclick) — 폭·정렬만 원본 div와 같게. */
 button.task{width:100%;text-align:left}
 /* 날짜 표시(날짜 고르기 기능이 없어 누르는 단추가 아니다 — .btn 모양만). */

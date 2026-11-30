@@ -1162,7 +1162,7 @@ export function BusinessesScreen({
                     <TableRow key={item.businessId}>
                       <TableCell className="font-mono whitespace-nowrap tabular-nums">{displayRegistrationNumber(item.registrationNumber)}</TableCell>
                       <TableCell className="font-medium">{item.businessName}</TableCell>
-                      <TableCell>{labelIn(REGISTRATION_STATUS_LABELS, item.registrationStatus)}</TableCell>
+                      <TableCell className="whitespace-nowrap">{labelIn(REGISTRATION_STATUS_LABELS, item.registrationStatus)}</TableCell>
                       <TableCell>
                         <Button type="button" variant="outline" size="sm" aria-label={`${item.businessName} 상세`} onClick={() => openFromList(item.businessId)}>상세</Button>
                       </TableCell>
@@ -1171,14 +1171,14 @@ export function BusinessesScreen({
                     <TableRow key={item.businessId}>
                       <TableCell className="font-mono whitespace-nowrap tabular-nums">{displayRegistrationNumber(item.registrationNumber)}</TableCell>
                       <TableCell className="font-medium">{item.businessName}</TableCell>
-                      <TableCell>
+                      <TableCell className="whitespace-nowrap">
                         <span data-name-view={item.representativeNameView} title={item.representativeNameView === 'MASKED' ? '권한에 따라 가린 이름' : undefined}>
                           {representativeSummary(item.representativeName, item.representativeCount)}
                         </span>
                       </TableCell>
-                      <TableCell>{labelIn(BUSINESS_TYPE_LABELS, item.businessType)}</TableCell>
-                      <TableCell>{labelIn(REGISTRATION_STATUS_LABELS, item.registrationStatus)}</TableCell>
-                      <TableCell>{contractSummaryLabel(item.contractSummary)}</TableCell>
+                      <TableCell className="whitespace-nowrap">{labelIn(BUSINESS_TYPE_LABELS, item.businessType)}</TableCell>
+                      <TableCell className="whitespace-nowrap">{labelIn(REGISTRATION_STATUS_LABELS, item.registrationStatus)}</TableCell>
+                      <TableCell className="whitespace-nowrap">{contractSummaryLabel(item.contractSummary)}</TableCell>
                       <TableCell>{item.merchantCount}</TableCell>
                       <TableCell><KstTime iso={item.createdAt} /></TableCell>
                       <TableCell><KstTime iso={item.updatedAt} /></TableCell>
