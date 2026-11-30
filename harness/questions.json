@@ -7434,6 +7434,23 @@
       "humanAnswer": "권장안 — 원문(성명·생년월일은 가림 유지)",
       "humanEvidence": "AskUserQuestion 답 (2026-11-30)",
       "appliedSpec": "D-GOV-044"
+    },
+    {
+      "id": "Q-KYC-12",
+      "status": "PROPOSED",
+      "question": "'대표자와 동일'로 연결된 대표자의 이름 변경(실소유자 성명이 함께 바뀜)을 막을지",
+      "recommended": "막음 — 1인 저장·2인 프로필 제안 모두 REPRESENTATIVE_LINKED_TO_OWNER 거절, 실소유자 제안으로 연결 정리 뒤 수정",
+      "alternative": "REGISTERED 2인 프로필 승인에서만 허용 + 승인 화면에 실소유자 성명 변경 표시",
+      "impact": "실소유자 신원이 2인 승인 없이 바뀌는 문제(D-GOV-044 ① 취지)",
+      "dependentTasks": [
+        "BIZ-KYC-CONTACT-001"
+      ],
+      "askedAt": "2026-11-30",
+      "origin": "BIZ-KYC-CONTACT-001 rev 0.3 리뷰 MAJOR-1(C-6)",
+      "humanAnswer": null,
+      "humanEvidence": null,
+      "appliedSpec": null,
+      "defaultUntilAnswer": "막음(fail-closed) — S5 운영 동작만 막힘"
     }
   ]
 }
