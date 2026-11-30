@@ -11,6 +11,7 @@ import { BackToListButton, MapNote } from '../components/MapNote'
 import { RegistrationNumberInput } from '../components/RegistrationNumberInput'
 import { REJECTION_MESSAGES } from '../components/RegistrationStep'
 import { ActionButton } from '../components/ActionButton'
+import { HelpTip } from '../components/HelpTip'
 import { FormRow, RequiredLegend, type FieldWidth, type RequiredMark } from '../components/FormRow'
 import { SalesManagerPicker } from '../components/SalesManagerPicker'
 import { Input } from '../components/ui/input'
@@ -93,7 +94,8 @@ interface Props {
   onBack?: () => void
   /**
    * 칸 배치(ADMIN-DS-001 §6.3 열거형 variant — §5 "사업자 폼 배치"):
-   * - 'sections'(기본): 등록 화면 6섹션(1 사업자 기본 · 2 사업 내용 · 3 주소 · 4 대표자 · 5 사업체 연락 · 6 사업자 담당자 — 새 등록 완료는 번호 없는 '영업 담당자' 섹션이 더 붙는다).
+   * - 'sections'(기본): 등록 탭·[workspace] 껍데기(제목 줄·필수 안내·저장 줄 임시저장/등록 완료/취소). 사용자 요청(2026-11-30 "등록 UI = 수정·상세 UI")부터 섹션·칸 배치는
+   *   'detail'과 같은 [fieldSections](회사 2열 / 대표자 / 사업자 담당자 / 영업 담당자, 국가 줄 없음 — 본문은 그대로 KR). 옛 6섹션(사업자 기본·사업 내용·주소·대표자·사업체 연락·사업자 담당자)은 없다.
    * - 'detail': MERCHANT-IA-001 B5(D-ADMIN-UI-011 ② pg-lab식 — 사업자 상세 = 항상 편집 폼): 섹션 회사 / 대표자 / 담당자, 회사는 2열, 국가 줄 없음(늘 KR — Q-IA-2, 본문은 그대로 KR),
    *   제목 줄 없음(상세 머리가 있다), 하단 '저장'(DRAFT는 '임시저장'·'등록 완료') + '목록으로'. 바뀐 칸이 없으면 '저장'·'임시저장'은 누를 수 없다('등록 완료'는 그대로).
    * 칸·이름·검사·저장 규칙(사유·version·결과 불명 잠금)은 두 배치가 같다.
@@ -161,6 +163,12 @@ const MAX_REPRESENTATIVES = 5
 const CORPORATE_NUMBER_CLEARED = '개인사업자로 바꾸어 입력한 법인등록번호를 지웠습니다.'
 const STORED_CORPORATE_NUMBER_NOTICE = '저장하면 기존 법인등록번호가 삭제됩니다. 사업체 구분 변경은 중요정보 변경입니다.'
 
+/** 사용자 요청(2026-11-30 — 설명이 필요한 칸만 '?' 말풍선): 옛 입력 열 아래 안내 글자를 말풍선으로 옮긴 문구(글자 그대로). */
+const NUMBER_FIXED_HELP = '사업자등록번호 변경은 정책 미정으로 지원하지 않습니다.'
+const REPRESENTATIVE_TYPE_HELP = '단독 대표는 1명일 때만, 2명 이상이면 공동·각자를 고르세요.'
+const CONTACT_HELP = '사업자 측에서 PayCore와 연락하는 담당자 1명입니다(PayCore 내부 등록·영업 담당자와 다릅니다).'
+const SALES_MANAGER_HELP = '활성 운영자 중에서 고릅니다(임시저장에는 보내지 않습니다).'
+
 const DRAFT_HINT = '사업자등록번호는 저장 후 변경할 수 없습니다. 저장 전에 번호를 확인하세요.'
 
 export function BusinessProfileFormScreen({
@@ -211,6 +219,7 @@ export function BusinessProfileFormScreen({
   const summaryRef = useRef<HTMLDivElement>(null)
   const primaryGroup = useId()
   const typeErrorId = useId()
+  const numberHelpId = useId()
 
   const locked = status.kind === 'busy' || status.kind === 'unknown'
   // B5b: 2단계 번호 = 확인한 번호, 또는(화면을 다시 그린 뒤) 결과 확인이 필요한 등록 요청의 번호(재전송 payload — 기존 메모리 규칙).
@@ -634,7 +643,7 @@ export function BusinessProfileFormScreen({
   // MERCHANT-IA-001 B5(D-ADMIN-UI-011 ②): 입력 칸 묶음을 한 번만 정의하고 두 배치(등록 6섹션 / 사업자 상세 회사·대표자·담당자 2열)가 같이 쓴다 — 칸·이름·검사·aria 그대로.
   const typeRow = (
             <div role="radiogroup" aria-label="사업체 구분" aria-required="true" aria-invalid={!!err('businessType') || undefined} aria-describedby={err('businessType') ? typeErrorId : undefined} className="fieldrow border-b py-2 text-sm last:border-b-0">
-              <span aria-hidden="true" data-required="always" className="text-xs text-muted-foreground">사업체 구분</span>
+              <span aria-hidden="true" data-required="always" className="fieldlabel text-muted-foreground">사업체 구분</span>
               <span className="flex flex-wrap gap-4">
                 {(['INDIVIDUAL', 'CORPORATION'] as const).map((type) => (
                   <label key={type} className="flex items-center gap-1.5">
@@ -668,18 +677,22 @@ export function BusinessProfileFormScreen({
   const numberRow = <>
             {detail ? (
               // LAYOUT-ROLLOUT B5: 수정 모드 번호는 읽기 전용 줄(B2 ReadOnlyGroup과 같은 방식 — group 이름 = aria-label, 이름 span aria-hidden 왼쪽, 점선 값 상자 sm(번호 10자리 열),
-              // 변경 미지원 문구는 입력 열 아래 .fieldnote). 문구 그대로, 번호는 원문 하이픈 표시(D-BIZ-007). workspace + 수정 모드도 같은 줄(리뷰 NIT — 번호 줄 정리).
-              <div role="group" aria-label="사업자등록번호" className="fieldrow border-b py-2 text-sm last:border-b-0">
-                <span aria-hidden="true" data-required="always" className="text-xs text-muted-foreground">사업자등록번호</span>
+              // 변경 미지원 문구는 이름 뒤 '?' 말풍선). 문구 그대로, 번호는 원문 하이픈 표시(D-BIZ-007). workspace + 수정 모드도 같은 줄(리뷰 NIT — 번호 줄 정리).
+              <div role="group" aria-label="사업자등록번호" aria-describedby={numberHelpId} className="fieldrow border-b py-2 text-sm last:border-b-0">
+                {/* 사용자 요청(2026-11-30 — 설명은 '?' 말풍선): 변경 미지원 문구는 이름 뒤 말풍선으로(옛 입력 열 아래 .fieldnote). 줄(group)도 말풍선을 설명으로 참조한다. */}
+                <span className="fieldlabelgroup">
+                  <span aria-hidden="true" data-required="always" className="fieldlabel text-muted-foreground">사업자등록번호</span>
+                  <HelpTip label="사업자등록번호" id={numberHelpId}>{NUMBER_FIXED_HELP}</HelpTip>
+                </span>
                 <div className="fieldcontrol fw-sm">
                   <span className="flex min-h-9 items-center rounded-md border border-dashed px-3 font-mono">{displayRegistrationNumber(detail.business.registrationNumber)}</span>
                 </div>
-                <p className="fieldnote text-xs text-muted-foreground">사업자등록번호 변경은 정책 미정으로 지원하지 않습니다.</p>
               </div>
             ) : (
               // B5b(D-ADMIN-UI-011 ①): 2단계 번호는 1단계에서 확인한 번호를 읽기 전용 줄로 고정한다(원문 하이픈 — D-PII-001). '번호 다시 입력'은 1단계로(보내는 중·결과 불명이면 막는다).
               <div role="group" aria-label="사업자등록번호" className="fieldrow border-b py-2 text-sm last:border-b-0">
-                <span aria-hidden="true" data-required="always" className="text-xs text-muted-foreground">사업자등록번호</span>
+                <span aria-hidden="true" data-required="always" className="fieldlabel text-muted-foreground">사업자등록번호</span>
+                {/* D-BIZ-005: '저장 후 변경할 수 없습니다'는 결과 경고라 말풍선이 아니라 입력 열 아래에 늘 보인다(아래 .fieldnote). */}
                 <div className="fieldcontrol fw-sm flex items-center gap-2">
                   <span className="flex min-h-9 items-center rounded-md border border-dashed px-3 font-mono">{createNumber === null ? '' : displayRegistrationNumber(createNumber)}</span>
                   <ActionButton workspace={workspace} type="button" variant="outline" className="h-9 py-0" disabled={locked} onClick={() => { dupGeneration.current += 1; setConfirmed(null); setDupCheck(null) }}>번호 다시 입력</ActionButton>
@@ -710,11 +723,6 @@ export function BusinessProfileFormScreen({
               {(describedBy, id) => <Input id={id} type="date" value={form.openingDate} onChange={(e) => update({ openingDate: e.target.value })} aria-describedby={describedBy} aria-invalid={!!err('registration.openingDate') || undefined} />}
             </Row>
 </>
-  const countryRow = <>
-            <Row width="xs" label="국가" hint="대한민국(KR)만 — 국외·비영리 확장은 정책 미정(TBD-10)">
-              {(describedBy, id) => <Input id={id} value="KR" readOnly aria-describedby={describedBy} />}
-            </Row>
-</>
   const englishRow = <>
             <Row width="lg" label="영문 상호(선택)" error={err('registration.englishName')}>
               {(describedBy, id) => <Input id={id} value={form.englishName} autoComplete="off" onChange={(e) => update({ englishName: e.target.value })} aria-describedby={describedBy} aria-invalid={!!err('registration.englishName') || undefined} />}
@@ -739,7 +747,7 @@ export function BusinessProfileFormScreen({
                         aria-describedby={describedBy} aria-invalid={!!err(`representatives[${i}].name`) || undefined} />
                     )}
                   </FormRow>
-                  <FormRow label={`대표자 ${i + 1} 유형`} width="sm" error={err(`representatives[${i}].type`)}>
+                  <FormRow label={`대표자 ${i + 1} 유형`} width="sm" error={err(`representatives[${i}].type`)} help={i === 0 ? REPRESENTATIVE_TYPE_HELP : undefined}>
                     {(describedBy, id) => (
                       <NativeSelect id={id} aria-label={`대표자 ${i + 1} 유형`} value={r.type} onChange={(e) => update({ representatives: form.representatives.map((x, j) => (j === i ? { ...x, type: e.target.value } : x)) })}
                         aria-describedby={describedBy} aria-invalid={!!err(`representatives[${i}].type`) || undefined}>
@@ -749,7 +757,6 @@ export function BusinessProfileFormScreen({
                   </FormRow>
                 </div>
               ))}
-              <p className="fieldoffset m-0 text-xs text-muted-foreground">단독 대표는 1명일 때만, 2명 이상이면 공동·각자를 고르세요.</p>
               <div className="fieldoffset">
                 {addButton('대표자 추가', form.representatives.length >= MAX_REPRESENTATIVES, () => update({ representatives: [...form.representatives, { name: '', type: 'JOINT' }] }))}
               </div>
@@ -779,7 +786,7 @@ export function BusinessProfileFormScreen({
                 const name = form.contacts.length > MAX_CONTACTS ? `사업자 담당자 ${i + 1}` : '사업자 담당자'
                 return (
                   <div key={i} className="flex flex-col">
-                    <FormRow label={`${name} 이름`} width="md" required={i === 0 ? 'registration' : undefined} error={err(`contacts[${i}].name`)}
+                    <FormRow label={`${name} 이름`} width="md" required={i === 0 ? 'registration' : undefined} error={err(`contacts[${i}].name`)} help={i === 0 ? CONTACT_HELP : undefined}
                       trailing={form.contacts.length > MAX_CONTACTS ? removeButton(`${name} 삭제`, () => update({ contacts: form.contacts.filter((_, j) => j !== i) })) : undefined}>
                       {(describedBy, id) => <Input id={id} value={c.name} autoComplete="off" onChange={(e) => setContact({ name: e.target.value })} aria-describedby={describedBy} aria-invalid={!!err(`contacts[${i}].name`) || undefined} />}
                     </FormRow>
@@ -794,7 +801,6 @@ export function BusinessProfileFormScreen({
                   </div>
                 )
               })}
-              <p className="fieldoffset m-0 text-xs text-muted-foreground">사업자 측에서 PayCore와 연락하는 담당자 1명입니다(PayCore 내부 등록·영업 담당자와 다릅니다).</p>
             </div>
 </>
   // ADMIN-BIZ-UI-FB-001 B4(§4.6 — D-GOV-029 ②): 새 등록 완료(사업자 등록·임시저장 사업자의 등록 완료)에만 영업 담당자 고르기(등록 완료 시 필수 †). 등록 완료 사업자 수정에는 없다
@@ -802,8 +808,9 @@ export function BusinessProfileFormScreen({
   const newRegistration = !detail || detail.business.registrationStatus === 'DRAFT'
   const currentManager = detail?.salesManager ?? null
   const salesManagerBlock = newRegistration && (
-            <Row width="md" label="영업 담당자" required="registration" error={err('salesManager')}
-              hint={currentManager ? `현재 ${internalManagerText(currentManager, 'salesManager')} — 그대로 두려면 비워 두세요(바꾸기는 상세의 '등록·영업 담당자'에서).` : '활성 운영자 중에서 고릅니다(임시저장에는 보내지 않습니다).'}>
+            // 사용자 요청(2026-11-30): 고르는 법(고정 설명)은 '?' 말풍선, 현재 지정된 담당자(상태)는 입력 열 아래 그대로.
+            <Row width="md" label="영업 담당자" required="registration" error={err('salesManager')} help={SALES_MANAGER_HELP}
+              hint={currentManager ? `현재 ${internalManagerText(currentManager, 'salesManager')} — 그대로 두려면 비워 두세요(바꾸기는 상세의 '등록·영업 담당자'에서).` : undefined}>
               {(describedBy, id) => (
                 <SalesManagerPicker key={pickerGeneration} api={api} purpose="REGISTRATION" id={id} value={salesManagerRef} enabled={!locked} describedBy={describedBy} invalid={!!err('salesManager')} onSessionEnded={onSessionEnded}
                   onChange={(ref) => { setSalesManagerRef(ref); dropError('salesManager') }} />
@@ -811,47 +818,48 @@ export function BusinessProfileFormScreen({
             </Row>
   )
 
-  const formNode = (
-      <form ref={formRef} noValidate onSubmit={(e) => e.preventDefault()} className={workspace ? undefined : 'flex flex-col gap-4'}>
-        {/* WS8: 시안 구성에서는 섹션(section > .cardtop + .cardbody)이 위아래 여백을 가지므로 fieldset 간격을 두지 않는다. */}
-        <fieldset disabled={locked} className={workspace ? 'm-0 min-w-0 border-0 p-0' : 'm-0 flex min-w-0 flex-col gap-4 border-0 p-0'}>
-          {/* 사용자 지시(2026-11-19): 섹션 카드는 사업자 조회 상세(DetailInfo)처럼 lg에서 2열 grid — workspace면 카드 좌우 23px(.cardbody). 수정 폼(B5)도 같은 grid. */}
-          <Wrap workspace={workspace}>
-          <Section label="사업자 기본" no={1}>
-            {/* 사용자 결정(2026-11-19 폼 줄 — B5부터 수정 폼도): 같은 줄 모양(.fieldrow — 이름 왼쪽 span aria-hidden · 선택지 오른쪽 · 오류는 입력 열 아래). 이름·aria는 그대로. */}
+  /**
+   * 칸 배치(MERCHANT-IA-001 B5 — D-ADMIN-UI-011 ② pg-lab식, 사용자 요청 2026-11-30 "등록 = 수정·상세와 같은 UI"): 섹션 회사(2열 — 왼쪽 구분·번호·상호·(법인번호)·개업일·영문 상호 /
+   * 오른쪽 업태·종목·사업체 전화·이메일, 그 아래 전체 폭 사업장 주소) / 대표자 / 사업자 담당자 / (새 등록 완료면) 영업 담당자. 등록 탭·상세 편집 폼·수정 폼이 이 한 묶음을 같이 쓴다.
+   * 국가 줄은 없다(늘 KR — Q-IA-2, 본문은 그대로 KR).
+   */
+  const fieldSections = (
+    <>
+      {/* B5 리뷰 NIT-2: 회사 섹션에는 사업 내용·주소 두 목록 오류가 함께 올 수 있다 — 둘 다 보인다.
+          BIZ-GUIDE-ALIGN-001 §5.1: 누락 칸 이동 표시는 섹션 전체가 아니라 그 목록 묶음(업태·종목 / 사업장 주소)에 — 섹션 첫 입력(사업체 구분)으로 가지 않고 화면 순서를 지킨다. */}
+      <Section label="회사" groupMarked={false} error={[err('categories'), err('addresses')].filter(Boolean).join(' ') || undefined}>
+        <div className="grid gap-x-8 lg:grid-cols-2">
+          <div className="flex min-w-0 flex-col">
             {typeRow}
             {numberRow}
             {nameRow}
             {corpRow}
             {openingRow}
-            {countryRow}
             {englishRow}
-          </Section>
-
-          <Section label="사업 내용" no={2} error={err('categories')}>
-            {categoryRow('businessTypes', '업태')}
-            {categoryRow('businessItems', '종목')}
-          </Section>
-
-          <Section label="주소" no={3} error={err('addresses')}>
-            {addressBlock}
-          </Section>
-
-          <Section label="대표자" no={4} error={err('representatives')}>
-            {/* 사용자 결정(2026-11-19 폼 줄 — B5부터 수정 폼도): 대표자 n = 이름 줄(md + 짧은 '삭제' — 이름 '대표자 n 삭제' 그대로) + 유형 줄(sm). 안내·추가는 입력 열에. */}
-            {representativesBlock}
-          </Section>
-
-          <Section label="사업체 연락" no={5}>
+          </div>
+          <div className="flex min-w-0 flex-col">
+            <div className="flex flex-col" data-invalid-group={err('categories') ? 'true' : undefined}>
+              {categoryRow('businessTypes', '업태')}
+              {categoryRow('businessItems', '종목')}
+            </div>
             {phoneRow}
             {emailRow}
-          </Section>
+          </div>
+        </div>
+        <div className="flex flex-col" data-invalid-group={err('addresses') ? 'true' : undefined}>{addressBlock}</div>
+      </Section>
+      <Section label="대표자" error={err('representatives')}>{representativesBlock}</Section>
+      <Section label="사업자 담당자" error={err('contacts')}>{contactsBlock}</Section>
+      {salesManagerBlock && <Section label="영업 담당자">{salesManagerBlock}</Section>}
+    </>
+  )
 
-          <Section label="사업자 담당자" no={6} error={err('contacts')}>
-            {contactsBlock}
-          </Section>
-          {salesManagerBlock && <Section label="영업 담당자">{salesManagerBlock}</Section>}
-          </Wrap>
+  const formNode = (
+      <form ref={formRef} noValidate onSubmit={(e) => e.preventDefault()} className={workspace ? undefined : 'flex flex-col gap-4'}>
+        {/* WS8: 시안 구성에서는 섹션(section > .cardtop + .cardbody)이 위아래 여백을 가지므로 fieldset 간격을 두지 않는다. */}
+        <fieldset disabled={locked} className={workspace ? 'm-0 min-w-0 border-0 p-0' : 'm-0 flex min-w-0 flex-col gap-4 border-0 p-0'}>
+          {/* 사용자 요청(2026-11-30 — 등록 화면 = 수정·상세 화면): 등록 탭도 상세 편집 폼과 같은 섹션·칸 배치([fieldSections]). workspace면 카드 좌우 23px(.cardbody). */}
+          {workspace ? <div className="cardbody"><div className="flex flex-col gap-4">{fieldSections}</div></div> : fieldSections}
 
           {workspace ? showReasonBlock && <div className="cardbody">{reasonFields}</div> : reasonFields}
         </fieldset>
@@ -891,29 +899,7 @@ export function BusinessProfileFormScreen({
   const detailFormNode = detail && (
     <form ref={formRef} noValidate onSubmit={(e) => e.preventDefault()} className="flex flex-col gap-4">
       <fieldset disabled={locked} className="m-0 flex min-w-0 flex-col gap-4 border-0 p-0">
-        {/* B5 리뷰 NIT-2: 회사 섹션에는 사업 내용·주소 두 목록 오류가 함께 올 수 있다 — 둘 다 보인다. */}
-        <Section label="회사" error={[err('categories'), err('addresses')].filter(Boolean).join(' ') || undefined}>
-          <div className="grid gap-x-8 lg:grid-cols-2">
-            <div className="flex min-w-0 flex-col">
-              {typeRow}
-              {numberRow}
-              {nameRow}
-              {corpRow}
-              {openingRow}
-              {englishRow}
-            </div>
-            <div className="flex min-w-0 flex-col">
-              {categoryRow('businessTypes', '업태')}
-              {categoryRow('businessItems', '종목')}
-              {phoneRow}
-              {emailRow}
-            </div>
-          </div>
-          {addressBlock}
-        </Section>
-        <Section label="대표자" error={err('representatives')}>{representativesBlock}</Section>
-        <Section label="사업자 담당자" error={err('contacts')}>{contactsBlock}</Section>
-        {salesManagerBlock && <Section label="영업 담당자">{salesManagerBlock}</Section>}
+        {fieldSections}
         {reasonFields}
       </fieldset>
       {pathNotes}
@@ -1093,26 +1079,19 @@ export function BusinessProfileFormScreen({
 }
 
 /**
- * 섹션 카드 grid 감싸개 — 사업자 조회 상세 DetailInfo의 `grid gap-4 lg:grid-cols-2`와 같은 배치. [workspace](flush 탭 패널 안)면 .cardbody 좌우 여백까지,
- * 아니면(사업자 조회 상세 안 수정 폼 — LAYOUT-ROLLOUT B5) 바깥 화면 여백을 그대로 쓴다.
- */
-function Wrap({ workspace, children }: { workspace: boolean; children: ReactNode }) {
-  return <div className={workspace ? 'cardbody grid gap-4 lg:grid-cols-2' : 'grid gap-4 lg:grid-cols-2'}>{children}</div>
-}
-
-/**
  * 칸 하나 = [FormRow](사용자 결정 2026-11-19 폼 줄 — 이름 왼쪽 · 입력 오른쪽 · 입력 폭 [width] — DB 열 길이 단계). 사업자 등록 탭이 처음 적용했고,
  * LAYOUT-ROLLOUT B5부터 사업자 조회 상세 안 수정 폼도 같은 줄이다(껍데기만 [workspace]로 다르다).
  */
-function Row({ width, label, required, hint, error, children }: {
+function Row({ width, label, required, hint, help, error, children }: {
   width: FieldWidth
   label: string
   required?: RequiredMark
   hint?: ReactNode
+  help?: ReactNode
   error?: ReactNode
   children: (describedBy: string | undefined, id: string) => ReactNode
 }) {
-  return <FormRow label={label} required={required} hint={hint} error={error} width={width}>{children}</FormRow>
+  return <FormRow label={label} required={required} hint={hint} help={help} error={error} width={width}>{children}</FormRow>
 }
 
 /**
@@ -1120,12 +1099,12 @@ function Row({ width, label, required, hint, error, children }: {
  * 사업자 조회 상세 [InfoCard](DetailCard.tsx)와 같은 번호 섹션 카드(같은 class·h3 `n. 이름` text-sm font-semibold) + 폼 줄 — 상세와 같은 문서를 편집 모드로(사용자 지시 2026-11-19).
  * region 이름(section aria-label) 그대로. LAYOUT-ROLLOUT B5부터 등록 탭·수정 폼 공통.
  */
-function Section({ label, no, error, children }: { label: string; no?: number; error?: string; children: ReactNode }) {
+function Section({ label, error, groupMarked = true, children }: { label: string; error?: string; /** false = 목록 묶음 표시를 섹션 안 묶음이 따로 단다(회사). */ groupMarked?: boolean; children: ReactNode }) {
   return (
     // BIZ-GUIDE-ALIGN-001 §5.1: 목록 묶음 오류(categories·contacts 등)는 섹션 표시 — 누락 칸 이동이 그 묶음의 첫 입력으로 간다.
-    <section aria-label={label} data-invalid-group={error ? 'true' : undefined} className="flex flex-col gap-1 rounded-xl border bg-card px-4 py-3">
-      {/* B5: 'detail' 배치 섹션(회사·대표자·담당자)은 번호 없이 이름만. */}
-      <h3 className="text-sm font-semibold">{no === undefined ? label : `${no}. ${label}`}</h3>
+    <section aria-label={label} data-invalid-group={error && groupMarked ? 'true' : undefined} className="flex flex-col gap-1 rounded-xl border bg-card px-4 py-3">
+      {/* B5·사용자 요청 2026-11-30: 섹션(회사·대표자·사업자 담당자·영업 담당자)은 번호 없이 이름만 — 등록·수정·상세 같은 배치. */}
+      <h3 className="text-sm font-semibold">{label}</h3>
       <div className="flex flex-col">
         {children}
         {error && <p className="py-2 text-xs text-destructive">{error}</p>}

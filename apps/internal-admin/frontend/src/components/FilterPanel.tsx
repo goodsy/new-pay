@@ -1,6 +1,7 @@
 import { useId, type FormEvent, type ReactNode } from 'react'
 import { cn } from '../lib/utils'
 import type { FieldWidth } from './FormRow'
+import { RotateCcwIcon, SearchIcon } from './icons'
 
 /**
  * 목록 필터 묶음(MERCHANT-IA-001 B6 — 사용자 결정 D-ADMIN-UI-011 ①, pg-lab 목록 패턴): 검색 조건을 한 카드 안에 '항목명 | 입력' 칸으로 묶고(넓은 폭 2열, 1100px 이하 1열),
@@ -9,8 +10,10 @@ import type { FieldWidth } from './FormRow'
  * - '검색'은 폼 submit([onSubmit] — 검색 조건·호출은 화면이 그대로 정한다). '초기화'는 type=button으로 [onReset]만 부른다(입력·결과를 비우는 화면 동작 — 서버 호출은 화면이 하지 않는다).
  * - '검색'은 [busy] 동안 막는다(두 번 보내지 않게). '초기화'도 기본은 막고, 진행 중 응답을 버릴 수 있는 화면만 [resetWhileBusy]로 연다.
  * - 입력 칸은 [FilterField]. 이름은 진짜 `<label for>`(입력 id를 children에 넘긴다), 오류는 칸 아래 글자 + aria-describedby.
+ * - [trailing]: 칸 묶음 아래 한 줄 전체를 쓰는 칸(예: 사업자 조회 '조회 기간' — 2열 칸 수가 홀짝으로 비지 않게 따로 둔다).
+ * - 버튼 아이콘(초기화 ↺·검색 돋보기 — 사용자 요청 2026-11-30)은 장식(aria-hidden) — 버튼 이름은 글자 그대로.
  */
-export function FilterPanel({ label, onSubmit, onReset, busy = false, resetWhileBusy = false, inset = false, children }: {
+export function FilterPanel({ label, onSubmit, onReset, busy = false, resetWhileBusy = false, inset = false, trailing, children }: {
   /** 폼 이름(예: '가맹점 검색'). */
   label: string
   onSubmit: (event: FormEvent) => void
@@ -20,14 +23,17 @@ export function FilterPanel({ label, onSubmit, onReset, busy = false, resetWhile
   resetWhileBusy?: boolean
   /** 카드 가장자리까지 그리는 화면(flush — MenuCard)에서는 카드 안쪽 여백(좌우 23px)에 맞춘다. */
   inset?: boolean
+  /** 칸 묶음 아래 한 줄 전체 칸(FilterField wide). */
+  trailing?: ReactNode
   children: ReactNode
 }) {
   return (
     <form aria-label={label} noValidate onSubmit={onSubmit} className={cn('filterpanel', inset && 'inset')}>
       <div className="filtergrid">{children}</div>
+      {trailing && <div className="filtergrid">{trailing}</div>}
       <div className="filteractions">
-        <button type="button" className="btn" onClick={onReset} disabled={busy && !resetWhileBusy}>초기화</button>
-        <button type="submit" className="btn primary" disabled={busy} aria-busy={busy}>검색</button>
+        <button type="button" className="btn" onClick={onReset} disabled={busy && !resetWhileBusy}><RotateCcwIcon aria-hidden="true" />초기화</button>
+        <button type="submit" className="btn primary" disabled={busy} aria-busy={busy}><SearchIcon aria-hidden="true" />검색</button>
       </div>
     </form>
   )

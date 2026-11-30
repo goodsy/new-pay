@@ -37,7 +37,7 @@ describe('App — 등록 완료 뒤 다음 업무 안내(§5.4)', { timeout: 30_
     }
     await paste('사업자등록번호', BRN)
     await user.click(screen.getByRole('button', { name: '등록 여부 확인' }))
-    await screen.findByRole('region', { name: '사업자 기본' })
+    await screen.findByRole('region', { name: '회사' })
     await user.click(screen.getByRole('radio', { name: '개인' }))
     await paste('상호', '데모 사업자')
     await paste('개업일', '2026-01-01')

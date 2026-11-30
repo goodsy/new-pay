@@ -57,8 +57,10 @@ describe('ADMIN-BIZ-UI-FB-001 ① 사업자 목록 검색 조건 폭', () => {
     expect(controlWidth(screen.getByLabelText('상호'))).toBe('fw-md')
     expect(controlWidth(screen.getByLabelText('사업체 구분'))).toBe('fw-xs')
     expect(controlWidth(screen.getByLabelText('등록 상태'))).toBe('fw-sm')
+    // 기대값 변경(사용자 요청 2026-11-30 — 날짜 칸이 '조회 기간' 한 칸 안 기준 토글·시작~끝·빠른 선택으로): 날짜 칸 폭은 .datefield(20ch)가 정하고 칸 묶음은 sm 그대로.
     expect(controlWidth(screen.getByLabelText('최초 저장일 시작'))).toBe('fw-sm')
-    expect(screen.getByRole('group', { name: '최초 저장일' })).toHaveClass('fw-sm')
+    expect(screen.getByRole('group', { name: '조회 기간' })).toHaveClass('fw-sm')
+    expect(screen.getByLabelText('최초 저장일 시작').closest('.datefield')).not.toBeNull()
   })
 })
 
@@ -280,7 +282,7 @@ describe('ADMIN-BIZ-UI-FB-001 B2 목록 — 계약 상태 · 최초 저장일', 
   const item = (n: number, name: string, contractSummary: BusinessListItem['contractSummary'], createdAt: string): BusinessListItem =>
     ({ ...listItemOf(individualRegisteredDetail(n, name)), contractSummary, createdAt })
 
-  it('열: … 등록 상태 · 계약 상태 · 가맹점 수 · 최초 저장일 · 수정일 · 상세 — 계약은 상태 이름, 계약 전이면 "계약 진행 · 접수 상태", 둘 다 없으면 "없음"; 최초 저장일은 KST', async () => {
+  it('열: … 등록 상태 · 계약 상태 · 가맹점 수 · 최초 저장일 · 수정일 · 상세 — 계약은 상태 이름, 계약 전이면 접수 상태 이름만(2026-11-30 사용자 요청 — 계약 진행 접두 없음), 둘 다 없으면 "없음"; 최초 저장일은 KST', async () => {
     const items = [
       item(1, '계약 유효 사업자', { kind: 'CONTRACT', status: 'ACTIVE' }, '2026-11-17T15:30:00.000Z'),
       item(2, '효력 전 사업자', { kind: 'CONTRACT', status: 'NOT_YET_EFFECTIVE' }, '2026-11-16T01:00:00.000Z'),
@@ -300,9 +302,9 @@ describe('ADMIN-BIZ-UI-FB-001 B2 목록 — 계약 상태 · 최초 저장일', 
     expect(contractCell('계약 유효 사업자')).toBe('유효')
     expect(contractCell('효력 전 사업자')).toBe('효력 전')
     expect(contractCell('해지 사업자')).toBe('해지')
-    expect(contractCell('상담 사업자')).toBe('계약 진행 · 상담 중')
-    expect(contractCell('접수 사업자')).toBe('계약 진행 · 계약서 접수')
-    expect(contractCell('불가 사업자')).toBe('계약 진행 · 계약 불가')
+    expect(contractCell('상담 사업자')).toBe('상담 중')
+    expect(contractCell('접수 사업자')).toBe('계약서 접수')
+    expect(contractCell('불가 사업자')).toBe('계약 불가')
     expect(contractCell('없음 사업자')).toBe('없음')
     // 최초 저장일 = createdAt을 KST로(상세와 같은 표시 — 원문 ISO는 dateTime). 2026-11-17T15:30Z = KST 2026-11-18 00:30.
     const created = cells('계약 유효 사업자')[7]!.querySelector('time')!
@@ -318,18 +320,18 @@ describe('ADMIN-BIZ-UI-FB-001 B2 상세 머리 — 계약 전이면 접수 상�
   const progress = (businessContract: BusinessContractView | null, intakes: ContractIntakeView[]): BusinessDetail =>
     ({ ...individualRegisteredDetail(1), contractProgress: { available: true, today: '2026-11-29', businessContract, intakes } })
 
-  it('계약 없음 + 접수 건 → 최신(접수 순번 최대) 접수 건 상태 "계약 진행 · 계약서 접수" ("계약 없음" 아님)', async () => {
+  it('계약 없음 + 접수 건 → 최신(접수 순번 최대) 접수 건 상태 "계약서 접수" ("계약 없음" 아님)', async () => {
     renderScreen({ businessDetail: vi.fn(async () => progress(null, [intake(1, 'REJECTED'), intake(2, 'DOCUMENT_RECEIVED')])) })
     await openDetail()
     const header = await screen.findByRole('group', { name: '사업자 상태' })
-    expect(within(header).getByText('계약 진행 · 계약서 접수')).toBeInTheDocument()
+    expect(within(header).getByText('계약서 접수')).toBeInTheDocument()
     expect(within(header).queryByText('계약 없음')).toBeNull()
   })
 
   it('접수 건 순서와 무관하게 접수 순번 최대 — 계약 불가(끝난 건)도 그대로 보인다', async () => {
     renderScreen({ businessDetail: vi.fn(async () => progress(null, [intake(3, 'REJECTED'), intake(1, 'CONSULTING')])) })
     await openDetail()
-    expect(within(await screen.findByRole('group', { name: '사업자 상태' })).getByText('계약 진행 · 계약 불가')).toBeInTheDocument()
+    expect(within(await screen.findByRole('group', { name: '사업자 상태' })).getByText('계약 불가')).toBeInTheDocument()
   })
 
   it('계약이 있으면 열린 변경 접수가 있어도 계약 상태("계약 유효")', async () => {

@@ -62,13 +62,15 @@ describe('BIZ-GUIDE-ALIGN-001 S2-3 — 새 검색 조건(§4.3·§4.7)', () => {
     await screen.findByRole('button', { name: '가 사업자 상세' })
     const contract = screen.getByRole('combobox', { name: '계약 상태' })
     expect(within(contract).getAllByRole('option').map((o) => o.textContent)).toEqual([
-      '전체', '없음', '계약 진행 · 상담 중', '계약 진행 · 계약서 접수', '계약 진행 · 계약 완료', '계약 진행 · 계약 불가', '효력 전', '유효', '정지', '해지', '만료',
+      '전체', '없음', '상담 중', '계약서 접수', '계약 완료', '계약 불가', '효력 전', '유효', '정지', '해지', '만료',
     ])
     expect(CONTRACT_STATUS_FILTER_OPTIONS.map((o) => o.value)).toEqual([
       'NONE', 'INTAKE_CONSULTING', 'INTAKE_DOCUMENT_RECEIVED', 'INTAKE_COMPLETED', 'INTAKE_REJECTED', 'CONTRACT_NOT_YET_EFFECTIVE', 'CONTRACT_ACTIVE', 'CONTRACT_SUSPENDED',
       'CONTRACT_TERMINATED', 'CONTRACT_EXPIRED',
     ])
     await user.selectOptions(contract, '유효')
+    // 기대값 변경(사용자 요청 2026-11-30 — '조회 기간' 기준 토글): 수정일 기간은 기준을 '수정일'로 고른 뒤 넣는다(보내는 본문 기대값은 그대로).
+    await user.click(within(screen.getByRole('group', { name: '기간 기준' })).getByRole('button', { name: '수정일' }))
     const from = screen.getByLabelText('수정일 시작')
     await user.type(from, '2026-11-01')
     const manager = screen.getByRole('combobox', { name: '영업 담당자' })
@@ -93,6 +95,12 @@ describe('BIZ-GUIDE-ALIGN-001 S2-3 — 새 검색 조건(§4.3·§4.7)', () => {
     await screen.findByRole('button', { name: '가 사업자 상세' })
     await user.type(screen.getByLabelText('사업자등록번호'), '1')
     for (const name of ['계약 상태', '영업 담당자', '정렬']) expect(screen.getByRole('combobox', { name })).toBeDisabled()
+    // 기대값 변경(사용자 요청 2026-11-30 — '조회 기간' 기준 토글): 수정일 기간 칸은 기준 '수정일'일 때만 그려지므로 기준을 먼저 고르고 번호를 넣는다. 토글도 막힌다.
+    expect(screen.getByLabelText('최초 저장일 시작')).toBeDisabled()
+    expect(within(screen.getByRole('group', { name: '기간 기준' })).getByRole('button', { name: '수정일' })).toBeDisabled()
+    await user.clear(screen.getByLabelText('사업자등록번호'))
+    await user.click(within(screen.getByRole('group', { name: '기간 기준' })).getByRole('button', { name: '수정일' }))
+    await user.type(screen.getByLabelText('사업자등록번호'), '1')
     expect(screen.getByLabelText('수정일 시작')).toBeDisabled()
     expect(screen.getByLabelText('수정일 끝')).toBeDisabled()
   })

@@ -21,7 +21,9 @@ import {
   ADDRESS_TYPE_LABELS, BRN_RATE_LIMITED, BUSINESS_READ_RATE_LIMITED, BUSINESS_TYPE_LABELS, changeText, CHANGE_TYPE_LABELS, formatCorporateNumber, formatPhone,
   labelIn, REGISTRATION_STATUS_LABELS, REPRESENTATIVE_TYPE_LABELS, representativeSummary, compactForm, contentOf, contentOfDetail, type BusinessForm,
 } from '../lib/businessProfile'
-import { defaultSubmissionId, type BusinessRef, type HandoffState } from '../lib/registration'
+import { defaultSubmissionId, kstDate, type BusinessRef, type HandoffState } from '../lib/registration'
+import { QUICK_DATE_RANGES, quickDateRange } from '../lib/quickDateRange'
+import { CalendarDaysIcon } from '../components/icons'
 import { displayRegistrationNumber, isRegistrationNumber } from '../lib/registrationNumber'
 import { useRemembered, type ScreenMemory } from '../lib/screenMemory'
 import { BusinessProfileFormScreen } from './BusinessProfileFormScreen'
@@ -60,6 +62,8 @@ interface Props {
    * 아니면 그 저장의 요청자(이력 행위자 = 로그인한 [actorId])의 행에만.
    */
   canViewEvidence?: boolean
+  /** '조회 기간' 빠른 선택의 오늘(KST `yyyy-MM-dd` — 사용자 요청 2026-11-30). 시험은 고정 날짜를 준다. */
+  todayKst?: () => string
 }
 
 type View = { kind: 'list' } | { kind: 'detail'; businessId: string } | { kind: 'edit'; businessId: string }
@@ -79,7 +83,12 @@ interface Filters {
   salesManager?: string
   salesManagerName?: string
   sort?: string
+  /** '조회 기간' 기준(사용자 요청 2026-11-30): 'CREATED' = 최초 저장일(createdFrom/To), 'UPDATED' = 수정일(updatedFrom/To). 한 번에 한 기준만 보낸다. 옛 메모리 값에는 없다(= CREATED). */
+  dateBasis?: DateBasis
 }
+type DateBasis = 'CREATED' | 'UPDATED'
+/** 기준 토글 이름(D-GOV-008 ② '최초 저장일' — '등록일' 아님, 목록 열·정렬 이름과 같은 '수정일'). */
+const DATE_BASES: readonly { value: DateBasis; label: string }[] = [{ value: 'CREATED', label: '최초 저장일' }, { value: 'UPDATED', label: '수정일' }]
 /** 목록 결과(검색 = keyset 쪽 이어붙임, 번호 조회 = 0/1건 — 같은 표 모양). */
 /** 목록 결과 — 일반 검색(BusinessListItem)과 번호 조회(BusinessLookupItem, 짧은 결과 모양 — MERCHANT-IA-001 B2)는 행 모양이 달라 출처로 나눈다. */
 type ListState =
@@ -105,7 +114,7 @@ const SEARCH_COLUMNS = ['사업자등록번호', '상호', '대표자', '사업�
 const LOOKUP_COLUMNS = ['사업자등록번호', '상호', '등록 상태', '상세'] as const
 const NO_FILTERS: Filters = Object.freeze({
   displayNamePrefix: '', businessType: '', registrationStatus: '', createdFrom: '', createdTo: '', updatedFrom: '', updatedTo: '', contractStatus: '', salesManager: '',
-  salesManagerName: '', sort: '',
+  salesManagerName: '', sort: '', dateBasis: 'CREATED',
 })
 /** 옛 메모리 값(새 칸 없음)도 빈 칸으로 채운다. */
 const filtersOf = (f: Filters): Required<Filters> => ({ ...(NO_FILTERS as Required<Filters>), ...f })
@@ -118,7 +127,7 @@ export const BUSINESS_SORT_OPTIONS: readonly { value: string; label: string }[] 
   { value: 'DISPLAY_NAME:ASC', label: '상호 오름차순' },
   { value: 'DISPLAY_NAME:DESC', label: '상호 내림차순' },
 ]
-/** BIZ-GUIDE-ALIGN-001 §4.7 '계약 상태' 조건 = 목록 '계약 상태' 칸과 같은 이름(접수 상태는 '계약 진행 · …' 접두로 구분). */
+/** BIZ-GUIDE-ALIGN-001 §4.7 '계약 상태' 조건 = 목록 '계약 상태' 칸과 같은 이름(접수 상태는 상태 이름만 — 사업자 계약 상태 이름과 겹치지 않는다). */
 export const CONTRACT_STATUS_FILTER_OPTIONS: readonly { value: BusinessListContractStatus; label: string }[] = [
   { value: 'NONE', label: '없음' },
   { value: 'INTAKE_CONSULTING', label: intakeProgressLabel('CONSULTING') },
@@ -202,7 +211,7 @@ const messageOf = (code: ConsoleErrorCode, lookup = false) =>
 
 export function BusinessesScreen({
   api, memory, canEdit, onContinue, onRegister, handoffState = () => 'empty', onSessionEnded, newSubmissionId = defaultSubmissionId, onOpenMerchant, actorId, actorName,
-  canViewEvidence = false,
+  canViewEvidence = false, todayKst = () => kstDate(new Date()),
 }: Props) {
   const [view, setView] = useRemembered<View>(memory, 'view', LIST)
   const [filters, setFilters] = useRemembered<Filters>(memory, 'filters', NO_FILTERS)
@@ -450,11 +459,14 @@ export function BusinessesScreen({
     if (f.displayNamePrefix !== '') criteria.displayNamePrefix = f.displayNamePrefix
     if (f.businessType !== '') criteria.businessType = f.businessType as BusinessSearchInput['businessType']
     if (f.registrationStatus !== '') criteria.registrationStatus = f.registrationStatus as BusinessSearchInput['registrationStatus']
-    if (f.createdFrom !== '') criteria.createdFrom = f.createdFrom
-    if (f.createdTo !== '') criteria.createdTo = f.createdTo
-    // BIZ-GUIDE-ALIGN-001 S2: 빈 조건은 키 생략(BIZ-3 리뷰 1), 기본 정렬은 생략.
-    if (f.updatedFrom !== '') criteria.updatedFrom = f.updatedFrom
-    if (f.updatedTo !== '') criteria.updatedTo = f.updatedTo
+    // BIZ-GUIDE-ALIGN-001 S2: 빈 조건은 키 생략(BIZ-3 리뷰 1), 기본 정렬은 생략. '조회 기간'은 고른 기준의 짝만 보낸다(사용자 요청 2026-11-30 — 화면에 보이지 않는 옛 기준 값은 보내지 않는다).
+    if (f.dateBasis === 'UPDATED') {
+      if (f.updatedFrom !== '') criteria.updatedFrom = f.updatedFrom
+      if (f.updatedTo !== '') criteria.updatedTo = f.updatedTo
+    } else {
+      if (f.createdFrom !== '') criteria.createdFrom = f.createdFrom
+      if (f.createdTo !== '') criteria.createdTo = f.createdTo
+    }
     if (f.contractStatus !== '') criteria.contractStatus = f.contractStatus as BusinessListContractStatus
     if (f.salesManager !== '') criteria.salesManager = f.salesManager
     if (f.sort !== '') {
@@ -673,7 +685,7 @@ export function BusinessesScreen({
               {/* ADMIN-BIZ-UI-FB-001 ④: 등록 상태 + 지금 사업자 계약 상태(같은 상세 응답의 계약 진행 — 다시 부르지 않는다). 계약 진행을 읽지 못하면 계약 배지 없음. */}
               <span role="group" aria-label="사업자 상태" className="flex flex-wrap items-center gap-2">
                 <Badge variant={current.business.registrationStatus === 'REGISTERED' ? 'success' : 'warning'}>{labelIn(REGISTRATION_STATUS_LABELS, current.business.registrationStatus)}</Badge>
-                {/* ADMIN-BIZ-UI-FB-001 B2: 계약이 없고 접수 건이 있으면 '계약 없음' 대신 최신 접수 건 상태("계약 진행 · 상담 중" 등 — 목록 '계약 상태' 칸과 같은 이름). */}
+                {/* ADMIN-BIZ-UI-FB-001 B2: 계약이 없고 접수 건이 있으면 '계약 없음' 대신 최신 접수 건 상태("상담 중" 등 — 목록 '계약 상태' 칸과 같은 이름). */}
                 {current.contractProgress?.available && (() => {
                   const progress = current.contractProgress
                   if (progress.businessContract) {
@@ -927,6 +939,48 @@ export function BusinessesScreen({
     setList(null)
   }
   const byNumber = number !== ''
+  // ── 조회 기간(사용자 요청 2026-11-30): 기준 토글 하나 + 시작~끝 한 줄 + 빠른 선택. 기준을 바꾸면 넣은 기간을 새 기준으로 옮기고 옛 기준은 비운다. ──
+  const basis: DateBasis = current.dateBasis === 'UPDATED' ? 'UPDATED' : 'CREATED'
+  const basisLabel = DATE_BASES.find((b) => b.value === basis)!.label
+  const range = basis === 'UPDATED' ? { from: current.updatedFrom, to: current.updatedTo } : { from: current.createdFrom, to: current.createdTo }
+  const setRange = (from: string, to: string) =>
+    set(basis === 'UPDATED' ? { updatedFrom: from, updatedTo: to } : { createdFrom: from, createdTo: to })
+  const changeBasis = (next: DateBasis) => {
+    if (next === basis) return
+    const moved = next === 'UPDATED'
+      ? { updatedFrom: range.from, updatedTo: range.to, createdFrom: '', createdTo: '' }
+      : { createdFrom: range.from, createdTo: range.to, updatedFrom: '', updatedTo: '' }
+    set({ dateBasis: next, ...moved })
+  }
+  const periodField = (
+    <FilterField label="조회 기간" group wide width="sm">
+      {() => (
+        <div className="periodfilter">
+          <div role="group" aria-label="기간 기준" className="segtoggle">
+            {DATE_BASES.map((b) => (
+              <button key={b.value} type="button" aria-pressed={basis === b.value} className={basis === b.value ? 'on' : undefined} disabled={byNumber} onClick={() => changeBasis(b.value)}>{b.label}</button>
+            ))}
+          </div>
+          <div className="daterange">
+            <span className="datefield">
+              <CalendarDaysIcon aria-hidden="true" />
+              <input type="date" aria-label={`${basisLabel} 시작`} value={range.from} disabled={byNumber} onChange={(e) => setRange(e.target.value, range.to)} />
+            </span>
+            <span className="rangesep" aria-hidden="true">~</span>
+            <span className="datefield">
+              <CalendarDaysIcon aria-hidden="true" />
+              <input type="date" aria-label={`${basisLabel} 끝`} value={range.to} disabled={byNumber} onChange={(e) => setRange(range.from, e.target.value)} />
+            </span>
+          </div>
+          <div role="group" aria-label="빠른 기간" className="rangechips">
+            {QUICK_DATE_RANGES.map((q) => (
+              <button key={q.kind} type="button" disabled={byNumber} onClick={() => { const r = quickDateRange(q.kind, todayKst()); setRange(r.from, r.to) }}>{q.label}</button>
+            ))}
+          </div>
+        </div>
+      )}
+    </FilterField>
+  )
   return (
     <section className="flex flex-col gap-4">
       <PageHeader
@@ -938,7 +992,7 @@ export function BusinessesScreen({
       />
       {/* MERCHANT-IA-001 B6(사용자 결정 D-ADMIN-UI-011 ① — pg-lab 목록 패턴, 명세 §4.1): 검색 조건을 한 카드 안 '항목명 | 입력' 칸으로 묶고 아래 오른쪽 '초기화'·'검색'('조회' → '검색' 용어 통일).
           번호를 넣으면 다른 조건은 비활성·번호는 보낸 즉시 비움·검색 조건과 호출 인자는 그대로. 감사 안내는 묶음 아래 한 줄. */}
-      <FilterPanel label="사업자 검색" onSubmit={search} onReset={resetSearch} busy={busy}>
+      <FilterPanel label="사업자 검색" onSubmit={search} onReset={resetSearch} busy={busy} trailing={periodField}>
         <FilterField label="사업자등록번호" width="sm" error={numberError ? '사업자등록번호는 숫자 10자리입니다.' : null} describedBy={numberNoteId}>
           {(id, describedBy) => <RegistrationNumberInput plain id={id} placeholder="000-00-00000" value={number} onValueChange={(v) => { setNumber(v); setNumberError(false) }} aria-describedby={describedBy} aria-invalid={numberError || undefined} />}
         </FilterField>
@@ -963,26 +1017,7 @@ export function BusinessesScreen({
             </select>
           )}
         </FilterField>
-        {/* D-GOV-008 ②: '등록일' → '최초 저장일'(검색 조건·호출 인자 createdFrom/createdTo 그대로). */}
-        <FilterField label="최초 저장일" group width="sm">
-          {() => (
-            <>
-              <input type="date" aria-label="최초 저장일 시작" value={filters.createdFrom} disabled={byNumber} onChange={(e) => set({ createdFrom: e.target.value })} />
-              <span className="rangesep" aria-hidden="true">~</span>
-              <input type="date" aria-label="최초 저장일 끝" value={filters.createdTo} disabled={byNumber} onChange={(e) => set({ createdTo: e.target.value })} />
-            </>
-          )}
-        </FilterField>
-        {/* BIZ-GUIDE-ALIGN-001 §4.7(D-GOV-030 ⑫): 수정일 기간·계약 상태·영업 담당자 — 번호 조회 입력 중에는 비활성(기존 규칙). 대표자명 조건은 없다(P-8). */}
-        <FilterField label="수정일" group width="sm">
-          {() => (
-            <>
-              <input type="date" aria-label="수정일 시작" value={current.updatedFrom} disabled={byNumber} onChange={(e) => set({ updatedFrom: e.target.value })} />
-              <span className="rangesep" aria-hidden="true">~</span>
-              <input type="date" aria-label="수정일 끝" value={current.updatedTo} disabled={byNumber} onChange={(e) => set({ updatedTo: e.target.value })} />
-            </>
-          )}
-        </FilterField>
+        {/* D-GOV-008 ②('최초 저장일')·BIZ-GUIDE-ALIGN-001 §4.7(수정일 기간)은 아래 한 줄 '조회 기간'(trailing — 기준 토글)으로 옮겼다(사용자 요청 2026-11-30). 대표자명 조건은 없다(P-8). */}
         <FilterField label="계약 상태" width="sm">
           {(id) => (
             <select id={id} value={current.contractStatus} disabled={byNumber} onChange={(e) => set({ contractStatus: e.target.value })}>
@@ -1042,7 +1077,7 @@ export function BusinessesScreen({
                 // MERCHANT-IA-001 B2(D-ADMIN-UI-010 ⑦): 번호 조회 결과는 짧은 결과 모양 — 응답(BusinessLookupItem)에 있는 값만, '—' 칸을 그리지 않는다.
                 list.source === 'lookup' ? list.items.map((item) => (
                     <TableRow key={item.businessId}>
-                      <TableCell className="font-mono">{displayRegistrationNumber(item.registrationNumber)}</TableCell>
+                      <TableCell className="font-mono whitespace-nowrap tabular-nums">{displayRegistrationNumber(item.registrationNumber)}</TableCell>
                       <TableCell className="font-medium">{item.businessName}</TableCell>
                       <TableCell>{labelIn(REGISTRATION_STATUS_LABELS, item.registrationStatus)}</TableCell>
                       <TableCell>
@@ -1051,7 +1086,7 @@ export function BusinessesScreen({
                     </TableRow>
                 )) : list.items.map((item) => (
                     <TableRow key={item.businessId}>
-                      <TableCell className="font-mono">{displayRegistrationNumber(item.registrationNumber)}</TableCell>
+                      <TableCell className="font-mono whitespace-nowrap tabular-nums">{displayRegistrationNumber(item.registrationNumber)}</TableCell>
                       <TableCell className="font-medium">{item.businessName}</TableCell>
                       <TableCell>
                         <span data-name-view={item.representativeNameView} title={item.representativeNameView === 'MASKED' ? '권한에 따라 가린 이름' : undefined}>

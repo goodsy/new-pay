@@ -57,7 +57,7 @@ function renderCreate(overrides: Overrides = {}, extra: { onContinue?: (b: unkno
 async function confirmNumber() {
   await paste('사업자등록번호', BRN)
   await press('등록 여부 확인')
-  await screen.findByRole('region', { name: '사업자 기본' })
+  await screen.findByRole('region', { name: '회사' })
 }
 
 describe('BIZ-GUIDE-ALIGN-001 S3-2 — 누락 칸 자동 이동(§5.1 T3-01)', () => {

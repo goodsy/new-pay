@@ -28,3 +28,5 @@ export { default as TriangleAlertIcon } from 'lucide-react/dist/esm/icons/triang
 export { default as UserPlusIcon } from 'lucide-react/dist/esm/icons/user-plus.mjs'
 export { default as UserRoundIcon } from 'lucide-react/dist/esm/icons/user-round.mjs'
 export { default as UsersIcon } from 'lucide-react/dist/esm/icons/users.mjs'
+export { default as CalendarDaysIcon } from 'lucide-react/dist/esm/icons/calendar-days.mjs'
+export { default as RotateCcwIcon } from 'lucide-react/dist/esm/icons/rotate-ccw.mjs'

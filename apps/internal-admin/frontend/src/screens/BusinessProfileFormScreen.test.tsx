@@ -65,7 +65,7 @@ function renderEdit(detail: BusinessDetail, overrides: Overrides = {}) {
 async function confirmNumber(number = BRN) {
   await paste('사업자등록번호', number)
   await press('등록 여부 확인')
-  await screen.findByRole('region', { name: '사업자 기본' })
+  await screen.findByRole('region', { name: '회사' })
 }
 
 /** REGISTERED 필수값 전부(개인) — 번호는 1단계에서 확인한 값([confirmNumber]). */
@@ -109,11 +109,13 @@ describe('BusinessProfileFormScreen — 등록(생성) 모드 (BIZ-4-2, §8.3)',
     expect(screen.queryAllByRole('region')).toEqual([])
     await confirmNumber()
     // 기대값 변경(ADMIN-BIZ-UI-FB-001 B4 — D-GOV-028 ②·D-GOV-029 ②, 완화 아님): 6번 섹션 이름 '사업자 담당자'(옛 '등록 담당자'), 새 등록 완료의 '영업 담당자' 섹션(등록 완료 시 필수).
-    expect(screen.getAllByRole('region').map((r) => r.getAttribute('aria-label'))).toEqual(['사업자 기본', '사업 내용', '주소', '대표자', '사업체 연락', '사업자 담당자', '영업 담당자'])
+    // 기대값 변경(사용자 요청 2026-11-30 "등록 UI = 수정·상세 UI", 완화 아님 — 칸·검사·본문 그대로): 섹션 6개+영업 담당자 → 상세 편집 폼과 같은 회사(2열)·대표자·사업자 담당자·영업 담당자.
+    // 칸 순서·열·폭의 같음은 BusinessProfileFormScreen.sameLayout.test.tsx가 본다.
+    expect(screen.getAllByRole('region').map((r) => r.getAttribute('aria-label'))).toEqual(['회사', '대표자', '사업자 담당자', '영업 담당자'])
     expect(screen.queryByText(/증빙/)).toBeNull()
     expect(within(screen.getByRole('group', { name: '저장' })).getAllByRole('button').map((b) => b.textContent)).toEqual(['임시저장', '등록 완료', '취소'])
-    expect(field('국가')).toHaveValue('KR')
-    expect(field('국가')).toHaveAttribute('readonly')
+    // 기대값 변경(같은 요청 — 상세 편집 폼처럼 국가 줄 없음, Q-IA-2 늘 KR): 본문 countryCode "KR"은 아래 임시저장·등록 완료 시험이 그대로 본다.
+    expect(screen.queryByLabelText('국가')).toBeNull()
     // D-BIZ-005: 번호 줄 아래 고정 문구 + 저장 버튼 근처 같은 뜻 한 줄(확인 대화상자 없음). 기대값 변경(MERCHANT-IA-001 B5b — 사용자 결정 D-ADMIN-UI-011 ① "사업자 등록 = 사업자등록번호 먼저 확인"): 2단계 번호는 읽기 전용 줄(원문 하이픈).
     expect(screen.getByRole('group', { name: '사업자등록번호' })).toHaveTextContent('778-12-34566')
     expect(screen.getByRole('group', { name: '사업자등록번호' })).toHaveTextContent('사업자등록번호는 저장 후 변경할 수 없습니다. 저장 전에 번호를 확인하세요.')
@@ -128,7 +130,7 @@ describe('BusinessProfileFormScreen — 등록(생성) 모드 (BIZ-4-2, §8.3)',
     await paste('사업자등록번호', BRN)
     expect(field('사업자등록번호')).toHaveValue('778-12-34566')
     await press('등록 여부 확인')
-    await screen.findByRole('region', { name: '사업자 기본' })
+    await screen.findByRole('region', { name: '회사' })
     expect(screen.queryByLabelText('법인등록번호')).toBeNull()
     await user.click(screen.getByRole('radio', { name: '법인' }))
     await paste('법인등록번호', '1101111234567')
@@ -213,7 +215,7 @@ describe('BusinessProfileFormScreen — 등록(생성) 모드 (BIZ-4-2, §8.3)',
     expect(result).toHaveTextContent('이미 등록한 사업자입니다.')
     expect(result).toHaveTextContent('이미 있는 사업자 · 778-12-34571 (등록 완료)')
     expect(domOccurrences(view.container, 'biz_')).toEqual([])
-    expect(screen.queryByRole('region', { name: '사업자 기본' })).toBeNull()
+    expect(screen.queryByRole('region', { name: '회사' })).toBeNull()
     await user.click(within(result).getByRole('button', { name: '정보 보기' }))
     expect(onOpenBusiness).toHaveBeenCalledWith(BIZ)
     // 기대값 변경(MERCHANT-IA-001 B5b 리뷰 MINOR-2 — 다른 번호 조회 화면과 같은 "보낸 즉시 입력란 비움"(D-BIZLOOKUP-001)): 확인 뒤 입력란은 비어 있고, 다시 확인하려면 번호를 다시 입력한다.
@@ -223,7 +225,7 @@ describe('BusinessProfileFormScreen — 등록(생성) 모드 (BIZ-4-2, §8.3)',
     expect(screen.queryByRole('status', { name: '등록 여부 확인 결과' })).toBeNull()
     await user.type(field('사업자등록번호'), '781234566')
     await press('등록 여부 확인')
-    expect(await screen.findByRole('region', { name: '사업자 기본' })).toBeInTheDocument()
+    expect(await screen.findByRole('region', { name: '회사' })).toBeInTheDocument()
     expect(screen.getByRole('group', { name: '사업자등록번호' })).toHaveTextContent('778-12-34566')
     // 리뷰 MINOR-3: 정보 보기·그 밖 호출 인수에 원문 번호 없음(번호 조회만).
     expect(leakedCalls(api, BRN)).toEqual([])
@@ -260,7 +262,7 @@ describe('BusinessProfileFormScreen — 등록(생성) 모드 (BIZ-4-2, §8.3)',
     await user.clear(field('사업자등록번호'))
     await paste('사업자등록번호', BRN)
     await press('등록 여부 확인')
-    await screen.findByRole('region', { name: '사업자 기본' })
+    await screen.findByRole('region', { name: '회사' })
     expect(lookup).toHaveBeenCalledWith(BRN)
   })
 
@@ -309,9 +311,11 @@ describe('BusinessProfileFormScreen — 등록(생성) 모드 (BIZ-4-2, §8.3)',
     expect(await screen.findByRole('alert')).toHaveTextContent('입력을 확인하세요')
     expect(field('사업자 담당자 이메일')).toHaveAccessibleDescription('이메일 형식(예: name@example.com)이 아닙니다.')
     expect(field('종목')).toHaveAccessibleDescription('같은 이름이 이미 있습니다.')
-    expect(field('대표자 1 유형')).toHaveAccessibleDescription('필수 입력입니다.')
+    // 기대값 변경(사용자 요청 2026-11-30 — 설명은 '?' 말풍선): 대표자 1 유형은 말풍선 설명도 참조한다(오류 문구가 먼저).
+    expect(field('대표자 1 유형')).toHaveAccessibleDescription('필수 입력입니다. 단독 대표는 1명일 때만, 2명 이상이면 공동·각자를 고르세요.')
     expect(field('사업장 우편번호')).toHaveAccessibleDescription('우편번호는 숫자 5자리입니다.')
-    expect(region('사업 내용')).toHaveTextContent('개수 상한을 넘었습니다')
+    // 기대값 변경(사용자 요청 2026-11-30 — 등록 = 상세 편집 배치): 업태·종목 목록 오류는 '회사' 섹션에(상세 편집 폼과 같은 자리).
+    expect(region('회사')).toHaveTextContent('개수 상한을 넘었습니다')
     // 입력을 고쳐 다시 보낼 수 있다(400은 효과 없음 확정 — 잠금 없음, 새 submissionId).
     expect(screen.getByRole('button', { name: '등록 완료' })).toBeEnabled()
   })

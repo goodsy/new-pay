@@ -159,8 +159,10 @@ describe('BIZ-NORM-002 용어 화면 문구(D-GOV-008, BIZ.md §0)', () => {
   it("② 목록 조건·상세 메타 '등록일' → '최초 저장일'", async () => {
     renderList(REG, false)
     const form = await screen.findByRole('form', { name: '사업자 검색' })
-    expect(within(form).getByRole('group', { name: '최초 저장일' })).toContainElement(screen.getByLabelText('최초 저장일 시작'))
-    expect(within(form).getByRole('group', { name: '최초 저장일' })).toContainElement(screen.getByLabelText('최초 저장일 끝'))
+    // 기대값 변경(사용자 요청 2026-11-30 — 날짜 칸 둘을 '조회 기간' 한 칸 + 기준 토글로, 용어 '최초 저장일' 그대로·완화 아님): 기준 토글 이름과 날짜 칸 이름이 '최초 저장일'.
+    expect(within(form).getByRole('group', { name: '기간 기준' })).toContainElement(within(form).getByRole('button', { name: '최초 저장일' }))
+    expect(within(form).getByRole('group', { name: '조회 기간' })).toContainElement(screen.getByLabelText('최초 저장일 시작'))
+    expect(within(form).getByRole('group', { name: '조회 기간' })).toContainElement(screen.getByLabelText('최초 저장일 끝'))
     expect(within(form).queryByText('등록일')).toBeNull()
     const section = await openDetail()
     await within(section).findByText('사업자등록번호')

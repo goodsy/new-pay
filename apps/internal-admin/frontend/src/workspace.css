@@ -476,7 +476,8 @@ h2[tabindex="-1"]:focus-visible{outline:3px solid var(--ds-focus-ring)}
 .filterfield.wide,.filterfield:last-child:nth-child(odd){grid-column:1 / -1}
 .filterlabel{display:flex;align-items:center;padding:10px 14px;word-break:keep-all;background:var(--ds-table-head);font-size:var(--ds-fs-13);font-weight:500;color:var(--ds-text-secondary)}
 .filtercontrol{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;padding:8px 12px;min-width:0}
-.filtercontrol input,.filtercontrol select{flex:1 1 14ch;min-width:0;padding:10px 12px;border:1px solid var(--ds-control-border);border-radius:var(--ds-radius-7);background:var(--ds-input-bg);font-size:var(--ds-fs-14);color:var(--ds-text-body)}
+/* 사용자 요청 2026-11-30: 목록 필터 입력·선택 높이를 36px로 고정(위아래 여백 10px → 0 — .filtercontrol은 목록 필터 묶음(사업자·가맹점 조회)에만 있어 폼 입력 크기는 그대로). */
+.filtercontrol input,.filtercontrol select{flex:1 1 14ch;min-width:0;height:36px;padding:0 10px;border:1px solid var(--ds-control-border);border-radius:var(--ds-radius-8);background:var(--ds-input-bg);font-size:var(--ds-fs-14);color:var(--ds-text-body)}
 .filtercontrol input::placeholder{color:var(--ds-placeholder);opacity:1}
 .filtercontrol input:focus,.filtercontrol select:focus{outline:2px solid var(--ds-focus-ring)}
 .filtercontrol input:disabled,.filtercontrol select:disabled{opacity:.5;cursor:not-allowed}
@@ -485,6 +486,22 @@ h2[tabindex="-1"]:focus-visible{outline:3px solid var(--ds-focus-ring)}
 .filterhint{flex-basis:100%;margin:0;font-size:var(--ds-fs-12);color:var(--ds-text-muted)}
 .filteractions{display:flex;justify-content:flex-end;gap:8px;padding:10px 12px;background:var(--ds-surface-subtle)}
 .filteractions .btn{flex:none;white-space:nowrap}
+/* 필터 버튼 아이콘(초기화 ↺·검색 돋보기 — 장식, 사용자 요청 2026-11-30). */
+.filteractions .btn{display:inline-flex;align-items:center;gap:6px}
+.filteractions .btn svg{flex:none;width:14px;height:14px}
+/* 사업자 조회 '조회 기간'(사용자 요청 2026-11-30): 기준 토글(선택 = 옅은 회색 바탕·굵게) · 시작~끝(왼쪽 달력 아이콘) · 빠른 선택 칩. 기존 토큰만 — 새 색 없음. */
+.periodfilter{display:flex;flex-direction:column;align-items:flex-start;gap:8px;width:100%;min-width:0}
+.segtoggle{display:inline-flex;gap:2px;padding:3px;border:1px solid var(--ds-line);border-radius:var(--ds-radius-9);background:var(--ds-surface)}
+.segtoggle button{padding:5px 14px;border-radius:var(--ds-radius-7);font-size:var(--ds-fs-13);color:var(--ds-text-secondary)}
+.segtoggle button.on{background:var(--ds-tone-neutral-bg);color:var(--ds-text-heading);font-weight:700}
+.daterange{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;min-width:0}
+.datefield{position:relative;display:inline-flex;align-items:center;flex:0 1 20ch;min-width:0}
+.datefield svg{position:absolute;left:10px;width:16px;height:16px;color:var(--ds-text-muted);pointer-events:none}
+.filtercontrol .datefield input{width:100%;padding-left:32px}
+.rangechips{display:flex;flex-wrap:wrap;gap:6px}
+.rangechips button{padding:4px 12px;border:1px solid var(--ds-line);border-radius:var(--ds-radius-15);background:var(--ds-surface);font-size:var(--ds-fs-12);color:var(--ds-text-secondary)}
+.rangechips button:hover:not(:disabled),.segtoggle button:hover:not(:disabled,.on){background:var(--ds-surface-subtle)}
+.segtoggle button:disabled,.rangechips button:disabled{opacity:.5;cursor:not-allowed}
 .filterpanel.inset + .cardnote{padding-top:0}
 /* 필터 칸 입력 폭(ADMIN-BIZ-UI-FB-001 — FilterField [width]): 칸 안 입력·선택(기간의 두 날짜 칸 포함)이 반 칸을 다 채우지 않고 내용 길이 단계(.fw-* 폼 줄과 같은 ch 값)까지만. 720px 이하는 전체 폭. */
 .filtercontrol.fw-xs > :is(input,select){max-width:10ch}
@@ -533,3 +550,15 @@ button.task{width:100%;text-align:left}
    "이어받음"은 토큰 값으로 적을 수 없어 다크에만 선언한다. :where()로 명시도를 .btn과 같게(0,1,0) 둬 .cardtop button·.btn.primary 같은 더 구체적인 규칙이 지금처럼 이긴다. */
 :where(:root[data-theme=dark]) .btn{color:var(--ds-text-body)}
 }
+
+/*
+ * 폼 줄 이름·설명 말풍선(사용자 요청 2026-11-30): 이름 글자 굵게(600)·13px(옛 text-xs 12px보다 1px), 설명이 꼭 필요한 칸만 이름 뒤 동그라미 '?'(components/HelpTip) —
+ * 올리거나 초점이 가면 어두운 말풍선(토스트와 같은 토큰 쌍 --ds-toast-bg/--ds-toast-fg — 대비 검사 대상). 새 토큰·새 색 없음.
+ */
+.fieldlabel{font-size:var(--ds-fs-13);font-weight:600}
+.fieldlabelgroup{display:inline-flex;align-items:center;gap:4px;min-width:0}
+.helptip{position:relative;display:inline-flex;align-items:center}
+.helptipbtn{display:inline-grid;place-items:center;width:16px;height:16px;border:1px solid var(--ds-text-muted);border-radius:50%;color:var(--ds-text-muted);font-size:var(--ds-fs-10);font-weight:700;line-height:1;cursor:help;background:transparent;padding:0}
+.helptipbtn:focus-visible{outline:2px solid var(--ds-focus-ring);outline-offset:1px}
+.helptipbubble{position:absolute;left:0;bottom:calc(100% + 8px);z-index:20;width:max-content;max-width:min(360px,70vw);padding:10px 12px;border-radius:var(--ds-radius-8);background:var(--ds-toast-bg);color:var(--ds-toast-fg);font-size:var(--ds-fs-12);font-weight:400;line-height:1.5;white-space:normal;word-break:keep-all}
+.helptipbubble[hidden]{display:none}

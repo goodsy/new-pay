@@ -200,7 +200,7 @@ describe('ADMIN-UI-001: no runtime <style>, style attribute or external resource
     await userEvent.click(screen.getByLabelText('사업자등록번호'))
     await userEvent.paste('7781234566')
     await userEvent.click(screen.getByRole('button', { name: '등록 여부 확인' }))
-    await screen.findByRole('region', { name: '사업자 기본' })
+    await screen.findByRole('region', { name: '회사' })
     await userEvent.click(screen.getByRole('radio', { name: '법인' }))
     await userEvent.click(screen.getByRole('checkbox', { name: '실사업장이 사업장과 다름' }))
     expect(screen.getByLabelText('법인등록번호')).toBeInTheDocument()
