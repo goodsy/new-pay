@@ -7386,6 +7386,54 @@
       "humanAnswer": "권장안",
       "humanEvidence": "AskUserQuestion 답 (2026-11-30)",
       "appliedSpec": "D-GOV-043"
+    },
+    {
+      "id": "Q-KYC-9",
+      "status": "ANSWERED",
+      "question": "실소유자 2인 승인 적용 범위(해석 C-2)",
+      "recommended": "모든 상태 2인",
+      "alternative": "BIZ-KYC-CONTACT-001 rev 0.2 재리뷰 MAJOR-3·MINOR-5",
+      "impact": "S5 실소유자 2인·가림",
+      "dependentTasks": [
+        "BIZ-KYC-CONTACT-001"
+      ],
+      "askedAt": "2026-11-30",
+      "origin": "BIZ-KYC-CONTACT-001 rev 0.2 §15.2",
+      "humanAnswer": "권장안 — 임시저장 포함 모든 상태 2인",
+      "humanEvidence": "AskUserQuestion 답 (2026-11-30)",
+      "appliedSpec": "D-GOV-044"
+    },
+    {
+      "id": "Q-KYC-10",
+      "status": "ANSWERED",
+      "question": "대표자와 동일 연결 방식(해석 C-1)",
+      "recommended": "실시간 참조 + 연결 대표자 지분율·생년월일 변경·삭제도 2인",
+      "alternative": "BIZ-KYC-CONTACT-001 rev 0.2 재리뷰 MAJOR-3·MINOR-5",
+      "impact": "S5 실소유자 2인·가림",
+      "dependentTasks": [
+        "BIZ-KYC-CONTACT-001"
+      ],
+      "askedAt": "2026-11-30",
+      "origin": "BIZ-KYC-CONTACT-001 rev 0.2 §15.2",
+      "humanAnswer": "권장안",
+      "humanEvidence": "AskUserQuestion 답 (2026-11-30)",
+      "appliedSpec": "D-GOV-044"
+    },
+    {
+      "id": "Q-KYC-11",
+      "status": "ANSWERED",
+      "question": "실소유자 확인 근거 표시(해석 C-4)",
+      "recommended": "원문 표시",
+      "alternative": "BIZ-KYC-CONTACT-001 rev 0.2 재리뷰 MAJOR-3·MINOR-5",
+      "impact": "S5 실소유자 2인·가림",
+      "dependentTasks": [
+        "BIZ-KYC-CONTACT-001"
+      ],
+      "askedAt": "2026-11-30",
+      "origin": "BIZ-KYC-CONTACT-001 rev 0.2 §15.2",
+      "humanAnswer": "권장안 — 원문(성명·생년월일은 가림 유지)",
+      "humanEvidence": "AskUserQuestion 답 (2026-11-30)",
+      "appliedSpec": "D-GOV-044"
     }
   ]
 }
