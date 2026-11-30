@@ -304,6 +304,8 @@ export function App({ api: injected }: { api?: AdminApi } = {}) {
                 memory={businessesMemory}
                 canEdit={me.roles.includes('OPERATOR')}
                 canViewEvidence={me.roles.includes('APPROVER')}
+                // BIZ-GUIDE-ALIGN-001 §6.7(제안 BR-BIZ-468): 엑셀 내려받기 = 사업자 목록을 보는 역할(OPERATOR·APPROVER — 판정은 서버).
+                canExport={me.roles.includes('OPERATOR') || me.roles.includes('APPROVER')}
                 actorId={me.actorId}
                 actorName={me.displayName}
                 handoffState={() => registrationHandoffState(registrationMemory)}

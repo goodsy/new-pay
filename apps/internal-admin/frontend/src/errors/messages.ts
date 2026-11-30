@@ -51,6 +51,8 @@ export const ERROR_MESSAGES: Record<ConsoleErrorCode, string> = {
   BUSINESS_CHANGE_APPROVAL_NOT_REQUIRED: '이 변경은 승인 없이 저장할 수 있습니다. 다시 불러온 뒤 저장하세요.',
   APPROVAL_NOT_OPEN: '끝난 요청이라 변경 후 원문을 볼 수 없습니다(실행된 변경은 사업자 상세에서 확인).',
   PROPOSAL_ALREADY_USED: '이미 처리된 요청의 제출 번호입니다. 새로 입력해 다시 요청하세요.',
+  EXPORT_TOO_LARGE: '조건을 좁혀 주세요. 한 번에 내려받을 수 있는 행 수를 넘었습니다.',
+  UNAVAILABLE: '서비스에 연결할 수 없어 처리하지 않았습니다. 잠시 후 다시 시도해 주세요.',
   CSRF_MISSING: '보안 토큰이 없어 요청을 보내지 않았습니다. 다시 로그인해 주세요.',
   REQUEST_REJECTED: '요청이 거부되었습니다.',
   SERVER_ERROR: '일시적인 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.',

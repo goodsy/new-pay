@@ -62,6 +62,9 @@ const STATUS = {
   BUSINESS_CHANGE_APPROVAL_NOT_REQUIRED: [409],
   APPROVAL_NOT_OPEN: [409],
   PROPOSAL_ALREADY_USED: [409],
+  // BIZ-GUIDE-ALIGN-001 §6.3(S4 — 사업자 목록 엑셀 내려받기): 행 상한 초과(파일 없음)·MASTER 실패/해석 불가/파일 생성 실패.
+  EXPORT_TOO_LARGE: [422],
+  UNAVAILABLE: [503],
 } as const satisfies Record<string, readonly number[]>
 
 /** 서버 응답으로 받는 code + 클라이언트 전용(CSRF_MISSING) + 분류용 일반 code. */

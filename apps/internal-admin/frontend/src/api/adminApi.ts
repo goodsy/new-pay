@@ -1,4 +1,4 @@
-import { ApiError, apiFetch, type ApiDeps } from './client'
+import { ApiError, apiDownload, apiFetch, type ApiDeps, type DownloadedFile } from './client'
 
 export interface Me {
   actorId: string
@@ -1304,6 +1304,12 @@ export interface AdminApi {
    * 번호 조회는 POST 본문(번호가 URL·로그에 없음 — C-6), 상세는 서버가 열람마다 감사(BUSINESS_VIEWED).
    */
   searchBusinesses(input: BusinessSearchInput): Promise<BusinessSearchPage>
+  /**
+   * BIZ-GUIDE-ALIGN-001 §6.3·§6.7(S4 — 제안 BR-BIZ-468): 사업자 목록 엑셀 내려받기(`POST /api/businesses/exports` — 조건·사유를 URL·접근 로그에 두지 않는다).
+   * [criteria] = 마지막으로 검색한 목록 조건·정렬(`after`·`limit`은 보내지 않는다), [reason] = 입력한 사유(서버가 다시 판정 — 감사에는 입력 여부만).
+   * 오류: 400 INVALID_INPUT(사유 fieldErrors)·403·422 EXPORT_TOO_LARGE(limit.maxRows)·429 RATE_LIMITED(limit.window·perMinute)·503 UNAVAILABLE·AUDIT_UNAVAILABLE.
+   */
+  exportBusinesses(criteria: BusinessSearchInput, reason: string): Promise<DownloadedFile>
   lookupBusinessByRegistrationNumber(registrationNumber: string): Promise<{ items: BusinessLookupItem[] }>
   businessDetail(businessId: string): Promise<BusinessDetail>
   /** [after] 없으면 첫 쪽(`?after=<seq>`). */
@@ -1395,6 +1401,20 @@ export function businessSearchBody(input: BusinessSearchInput): Record<string, s
   return body
 }
 
+/** xlsx 형식(§6.3 성공 응답 Content-Type). */
+export const XLSX_MEDIA_TYPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+/** 서버 파일명 모양(`businesses-yyyyMMdd-HHmmss.xlsx` — 생성 시각만, §6.3). 아니면 [EXPORT_FALLBACK_NAME]. */
+const EXPORT_FILE_NAME = /^businesses-[0-9]{8}-[0-9]{6}\.xlsx$/
+const EXPORT_FALLBACK_NAME = 'businesses.xlsx'
+
+/** 내려받기 본문: 목록 검색 본문 규칙(빈 값 키 생략)에서 `after`·`limit`을 빼고 `reason`을 더한다(서버 parser는 `after`·`limit`이 오면 해석 실패). */
+export function businessExportBody(criteria: BusinessSearchInput, reason: string): Record<string, string> {
+  const body: Record<string, string> = {}
+  for (const [key, value] of Object.entries(businessSearchBody(criteria))) if (key !== 'after' && key !== 'limit' && typeof value === 'string') body[key] = value
+  body.reason = reason
+  return body
+}
+
 export function createAdminApi(deps?: ApiDeps): AdminApi {
   const call = <T,>(path: string, method = 'GET', body?: unknown) => apiFetch<T>(path, { method, body }, deps)
   return {
@@ -1441,6 +1461,8 @@ export function createAdminApi(deps?: ApiDeps): AdminApi {
     merchantDetail: (merchantId) => call(`/api/merchants/${segment(merchantId)}`),
     merchantHistory: (merchantId, after) => call(`/api/merchants/${segment(merchantId)}/history${after === undefined ? '' : `?after=${after}`}`),
     searchBusinesses: (input) => call('/api/businesses/searches', 'POST', businessSearchBody(input)),
+    exportBusinesses: (criteria, reason) =>
+      apiDownload('/api/businesses/exports', { method: 'POST', body: businessExportBody(criteria, reason), mediaType: XLSX_MEDIA_TYPE, safeName: EXPORT_FILE_NAME, fallbackName: EXPORT_FALLBACK_NAME }, deps),
     lookupBusinessByRegistrationNumber: (registrationNumber) => call('/api/businesses/registration-number-lookups', 'POST', { registrationNumber }),
     businessDetail: (businessId) => call(`/api/businesses/${segment(businessId)}`),
     businessHistory: (businessId, after) => call(`/api/businesses/${segment(businessId)}/history${after === undefined ? '' : `?after=${after}`}`),

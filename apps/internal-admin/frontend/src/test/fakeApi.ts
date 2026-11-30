@@ -46,6 +46,8 @@ export function fakeApi(overrides: Partial<AdminApi> = {}): AdminApi {
     merchantHistory: notStubbed('merchantHistory'),
     // BUSINESS-PROFILE-001 BIZ-4: 사업자 관리 API(옛 registerBusiness는 C-27로 제거).
     searchBusinesses: notStubbed('searchBusinesses'),
+    // BIZ-GUIDE-ALIGN-001 S4-4: 사업자 목록 엑셀 내려받기.
+    exportBusinesses: notStubbed('exportBusinesses'),
     lookupBusinessByRegistrationNumber: notStubbed('lookupBusinessByRegistrationNumber'),
     businessDetail: notStubbed('businessDetail'),
     businessHistory: notStubbed('businessHistory'),

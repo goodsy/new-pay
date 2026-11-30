@@ -30,6 +30,9 @@ import { BusinessProfileFormScreen } from './BusinessProfileFormScreen'
 import { BusinessContractProgressSection, BUSINESS_CONTRACT_STATUS_TONE } from './BusinessContractProgressSection'
 import { BusinessSalesManagerSection } from './BusinessSalesManagerSection'
 import { BUSINESS_CONTRACT_STATUS_LABELS, contractSummaryLabel, intakeProgressLabel, latestIntake } from '../lib/contractProgress'
+import { HelpTip } from '../components/HelpTip'
+import { EXPORT_DONE, EXPORT_HELP, EXPORT_SEARCH_AGAIN } from '../lib/businessExport'
+import { BusinessExportDialog } from './BusinessExportDialog'
 
 /**
  * 사업자 조회 탭(BUSINESS-PROFILE-001 §8.2 — BIZ-4): 목록·검색(keyset "더 보기") → 상세(섹션 1~6 원문 — D-BIZ-006 ②, 열람마다 서버 감사) → 이력·수정·등록 완료.
@@ -64,6 +67,8 @@ interface Props {
   canViewEvidence?: boolean
   /** '조회 기간' 빠른 선택의 오늘(KST `yyyy-MM-dd` — 사용자 요청 2026-11-30). 시험은 고정 날짜를 준다. */
   todayKst?: () => string
+  /** BIZ-GUIDE-ALIGN-001 §6.7(제안 BR-BIZ-468): '엑셀 내려받기'(OPERATOR·APPROVER — 표시만, 판정은 서버). 없으면 버튼 없음. */
+  canExport?: boolean
 }
 
 type View = { kind: 'list' } | { kind: 'detail'; businessId: string } | { kind: 'edit'; businessId: string }
@@ -96,6 +101,11 @@ type ListState =
     source: 'search'; criteria: BusinessSearchInput; items: BusinessListItem[]; next: string | null; /** 읽은 쪽 수(첫 쪽 + '더 보기' — 리뷰 m-1 다시 읽기 상한). 옛 메모리 값에는 없다. */ pages?: number
     /** BIZ-GUIDE-ALIGN-001 §4.2(리뷰 2): 이 목록 조건의 영업 담당자 참조를 고를 때의 표시명 — 참조가 만료되면 이 이름으로 다시 고른다(조건 입력칸의 지금 값이 아니라). */
     managerName?: string
+    /**
+     * BIZ-GUIDE-ALIGN-001 §6.7(S4-4 리뷰 MAJOR-1): false = 이 목록 조건이 **검색 밖에서 바뀌었다**(후보 다시 받기로 영업 담당자 참조가 옮겨지거나 풀림) 또는 내려받기가 조건 400을 받았다 —
+     * 화면에 보이는 목록과 조건이 어긋날 수 있어 **다음 첫 쪽 검색이 성공할 때까지** 내려받기를 막는다. 없음 = 내려받기 가능(첫 쪽 검색 성공이 만든 목록).
+     */
+    exportable?: false
   }
   | { source: 'lookup'; criteria: BusinessSearchInput; items: BusinessLookupItem[]; next: null }
 interface HistoryState { businessId: string; items: BusinessHistoryEntry[]; nextAfter: number | null }
@@ -211,7 +221,7 @@ const messageOf = (code: ConsoleErrorCode, lookup = false) =>
 
 export function BusinessesScreen({
   api, memory, canEdit, onContinue, onRegister, handoffState = () => 'empty', onSessionEnded, newSubmissionId = defaultSubmissionId, onOpenMerchant, actorId, actorName,
-  canViewEvidence = false, todayKst = () => kstDate(new Date()),
+  canViewEvidence = false, todayKst = () => kstDate(new Date()), canExport = false,
 }: Props) {
   const [view, setView] = useRemembered<View>(memory, 'view', LIST)
   const [filters, setFilters] = useRemembered<Filters>(memory, 'filters', NO_FILTERS)
@@ -249,6 +259,25 @@ export function BusinessesScreen({
    */
   const [stale, setStale] = useRemembered<boolean>(memory, 'list.stale', false)
   const [nextSteps, setNextSteps] = useRemembered<string | null>(memory, NEXT_STEPS_KEY, null)
+  /** §6.7: 내려받기 대화상자 열림·결과 안내(화면 상태만 — 사유는 대화상자 안에만, App 메모리에 두지 않는다). */
+  const [exporting, setExporting] = useState(false)
+  const [exportDone, setExportDone] = useState(false)
+  /** 리뷰 MINOR-2: 진행 중 잠금은 화면 수준 — 대화상자를 닫았다 다시 열어도 두 번째 요청을 보내지 않는다. */
+  const exportInFlight = useRef(false)
+  const [exportSending, setExportSending] = useState(false)
+  const exportDialogId = useId()
+  const exportButtonRef = useRef<HTMLButtonElement>(null)
+  const focusExportButton = useRef(false)
+  useEffect(() => {
+    if (!exporting && focusExportButton.current) {
+      focusExportButton.current = false
+      exportButtonRef.current?.focus()
+    }
+  }, [exporting])
+  // 목록을 떠나거나(상세) 목록이 번호 조회 결과로 바뀌거나 비면 대화상자를 닫는다 — 돌아왔을 때 저절로 다시 열리지 않는다(사유는 대화상자와 함께 사라진다).
+  useEffect(() => {
+    if (view.kind !== 'list' || list?.source !== 'search') setExporting(false)
+  }, [view.kind, list?.source])
   const restoreScroll = useRef<number | null>(null)
   const reloading = useRef(false)
   const reloadFailed = useRef(false)
@@ -306,7 +335,7 @@ export function BusinessesScreen({
       const movedList = migrateRef(current.criteria.salesManager, current.managerName, fresh)
       if (movedList.ref !== current.criteria.salesManager) {
         lost ||= movedList.lost
-        setList({ ...current, criteria: withManager(current.criteria, movedList.ref), managerName: movedList.ref ? current.managerName : undefined })
+        setList({ ...current, criteria: withManager(current.criteria, movedList.ref), managerName: movedList.ref ? current.managerName : undefined, exportable: false })
       }
     }
     if (lost) setListNotices([RESELECT_SALES_MANAGER])
@@ -346,6 +375,8 @@ export function BusinessesScreen({
       const page = await api.searchBusinesses(append && list?.next ? { ...criteria, after: list.next } : criteria)
       setList({
         source: 'search', criteria, items: prev ? [...prev.items, ...page.items] : page.items, next: page.next, pages: prev ? (prev.pages ?? 1) + 1 : 1, managerName: name,
+        // '더 보기'는 지금 목록에 이어 붙일 뿐이라 내려받기 불가 표시를 그대로 둔다(풀리는 것은 첫 쪽 검색 성공뿐 — MAJOR-1).
+        ...(prev?.exportable === false ? { exportable: false as const } : {}),
       })
       // B1 재리뷰 NIT-a: 첫 쪽부터 새로 읽은 검색이 지금 목록이다 — 저장 뒤 다시 읽기 실패로 남은 낡은 표시를 지운다(다음 실패에 엉뚱한 '다시 읽기'·다음 방문의 불필요한 다시 읽기 없음).
       // '더 보기'(append)는 낡은 목록에 이어 붙이므로 표시를 그대로 둔다.
@@ -939,6 +970,30 @@ export function BusinessesScreen({
     setList(null)
   }
   const byNumber = number !== ''
+  /** §6.7: 내려받기 기준 = 지금 목록의 '적용된 조건'(마지막 검색 — 입력 중 조건 아님). 번호 조회 결과·목록 전·번호 입력 중·검색 중에는 없음/막힘(C-6). */
+  const exportCriteria = list?.source === 'search' ? list.criteria : null
+  // MAJOR-1: 검색 밖에서 조건이 바뀐 목록(exportable false)은 다음 첫 쪽 검색 성공 전까지 내려받지 않는다. 결과 0행 목록은 내려받을 수 있다(머리글만 있는 파일 — NIT-3).
+  const exportBlocked = exportCriteria === null || (list?.source === 'search' && list.exportable === false) || byNumber || busy
+  // 목록이 번호 조회 결과로 바뀌거나 초기화되면 대화상자는 사라진다(사유도 함께).
+  const exportOpen = exporting && exportCriteria !== null
+  const closeExport = (done: boolean) => {
+    focusExportButton.current = true
+    setExportDone(done)
+    setExporting(false)
+  }
+  /**
+   * 사유 밖 400(리뷰 MAJOR-1 — Coordinator 결정): 대화상자를 닫고 목록을 '다시 검색 전 내려받기 불가'로 표시한 뒤 '목록을 다시 검색한 뒤 내려받으세요.' 안내.
+   * 고른 영업 담당자 참조가 있으면 후보도 다시 받고(목록 '다시 읽기'와 같은 규칙 — 입력칸·목록 조건의 참조를 옮긴다) 재선택 안내를 더한다. 자동으로 다시 보내지 않는다.
+   */
+  const exportCriteriaRejected = () => {
+    const current = memory.read('list') as ListState | null | undefined
+    const ref = current?.source === 'search' ? current.criteria.salesManager : undefined
+    if (current?.source === 'search') setList({ ...current, exportable: false })
+    closeExport(false)
+    setListNotices([EXPORT_SEARCH_AGAIN])
+    if (ref === undefined || ref === MINE) return
+    void loadManagers().then(() => setListNotices([EXPORT_SEARCH_AGAIN, RESELECT_SALES_MANAGER]))
+  }
   // ── 조회 기간(사용자 요청 2026-11-30): 기준 토글 하나 + 시작~끝 한 줄 + 빠른 선택. 기준을 바꾸면 넣은 기간을 새 기준으로 옮기고 옛 기준은 비운다. ──
   const basis: DateBasis = current.dateBasis === 'UPDATED' ? 'UPDATED' : 'CREATED'
   const basisLabel = DATE_BASES.find((b) => b.value === basis)!.label
@@ -1060,6 +1115,34 @@ export function BusinessesScreen({
           {list !== null && stale && list.source === 'search' && (
             <div><Button type="button" variant="outline" size="sm" disabled={busy} onClick={reloadCurrent}>다시 읽기</Button></div>
           )}
+        </div>
+      )}
+      {canExport && (
+        <div className="flex flex-col gap-2">
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            <Button ref={exportButtonRef} type="button" variant="outline" size="sm" disabled={exportBlocked || exportOpen || exportSending} aria-expanded={exportOpen}
+              aria-controls={exportOpen ? exportDialogId : undefined}
+              onClick={() => { setExportDone(false); setExporting(true) }}>
+              엑셀 내려받기
+            </Button>
+            <HelpTip label="엑셀 내려받기">{EXPORT_HELP}</HelpTip>
+          </div>
+          {exportOpen && (
+            <BusinessExportDialog
+              id={exportDialogId}
+              api={api}
+              inFlight={exportInFlight}
+              sending={exportSending}
+              onSendingChange={setExportSending}
+              criteria={exportCriteria}
+              blocked={exportBlocked}
+              onClose={() => closeExport(false)}
+              onDone={() => closeExport(true)}
+              onCriteriaRejected={exportCriteriaRejected}
+              onSessionEnded={onSessionEnded}
+            />
+          )}
+          {exportDone && <StatusNotice tone="success">{EXPORT_DONE}</StatusNotice>}
         </div>
       )}
       {list && (
