@@ -1008,7 +1008,7 @@ export function BusinessesScreen({
     set({ dateBasis: next, ...moved })
   }
   const periodField = (
-    <FilterField label="조회 기간" group wide width="sm">
+    <FilterField label="조회 기간" group wide>
       {() => (
         <div className="periodfilter">
           <div role="group" aria-label="기간 기준" className="segtoggle">

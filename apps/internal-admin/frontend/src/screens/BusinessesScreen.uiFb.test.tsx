@@ -57,9 +57,10 @@ describe('ADMIN-BIZ-UI-FB-001 ① 사업자 목록 검색 조건 폭', () => {
     expect(controlWidth(screen.getByLabelText('상호'))).toBe('fw-md')
     expect(controlWidth(screen.getByLabelText('사업체 구분'))).toBe('fw-xs')
     expect(controlWidth(screen.getByLabelText('등록 상태'))).toBe('fw-sm')
-    // 기대값 변경(사용자 요청 2026-11-30 — 날짜 칸이 '조회 기간' 한 칸 안 기준 토글·시작~끝·빠른 선택으로): 날짜 칸 폭은 .datefield(20ch)가 정하고 칸 묶음은 sm 그대로.
-    expect(controlWidth(screen.getByLabelText('최초 저장일 시작'))).toBe('fw-sm')
-    expect(screen.getByRole('group', { name: '조회 기간' })).toHaveClass('fw-sm')
+    // 기대값 변경(사용자 Demo 검토 2026-11-30 — fw-sm이 '조회 기간' 묶음 전체(.periodfilter)를 20ch로 눌러 토글·날짜·빠른 선택이 세로로 깨짐): 묶음은 한 줄 전체(full), 날짜 칸 폭은 .datefield(20ch)가 정한다.
+    expect(controlWidth(screen.getByLabelText('최초 저장일 시작'))).toBe('full')
+    expect(screen.getByRole('group', { name: '조회 기간' })).not.toHaveClass('fw-sm')
+    expect(screen.getByLabelText('최초 저장일 시작').closest('.datefield')).not.toBeNull()
     expect(screen.getByLabelText('최초 저장일 시작').closest('.datefield')).not.toBeNull()
   })
 })
