@@ -330,6 +330,32 @@ internal sealed interface MasterResponseShape {
             "next" to opt(CURSOR),
         )
 
+        /** 내보내기 한 응답의 항목 상한(MASTER `BusinessExportFilter.MAX_LIMIT`). */
+        const val EXPORT_MAX_ITEMS = 1_000
+
+        /** 내보내기 번호 마스크 `123-45-*****`. 원문 10자리는 통과하지 않는다. */
+        private val EXPORT_MASKED_NUMBER = Text(Regex("^[0-9]{3}-[0-9]{2}-\\*{5}$"))
+
+        /** 대표자 마스크: 첫 code point(제어문자·서로게이트 조각 아님, `*` 허용) + `*` 1~49개. 둘째 code point부터 `*`가 아니면 원문으로 보고 거절한다. */
+        private val EXPORT_MASKED_NAME = Text(Regex("^[^\\p{Cc}\\p{Cs}]\\*{1,49}$"))
+
+        /**
+         * 사업자 목록 내보내기(골든 `business-export-response-shape-v1` — D-GOV-035): 항목은 정확히 9키, 내부 키·원문·영업 담당자 키가 오면 해석 불가다. 최상위는 `items`·`more`·`evaluatedAt`(MASTER 판정 시각)이다.
+         * `items` 길이 ≤ 요청 `limit`과 `more`이면 빈 `items`는 gateway가 따로 본다. MASTER와 같은 배포 단위다.
+         */
+        val BUSINESS_EXPORT: MasterResponseShape = obj(
+            "items" to Arr(
+                obj(
+                    "businessName" to DISPLAY_NAME, "registrationNumberMasked" to EXPORT_MASKED_NUMBER, "representativeNameMasked" to opt(EXPORT_MASKED_NAME),
+                    "businessType" to opt(BUSINESS_TYPE), "registrationStatus" to REGISTRATION_STATUS, "contractSummary" to BUSINESS_CONTRACT_SUMMARY,
+                    "merchantCount" to COUNT, "createdAt" to TIME, "updatedAt" to TIME,
+                ),
+                max = EXPORT_MAX_ITEMS,
+            ),
+            "more" to Flag,
+            "evaluatedAt" to TIME,
+        )
+
         /**
          * 번호 조회(§6.3 — 0/1, 찾음·못 찾음 같은 모양). 항목 = 요약 5키(BIZ-GUIDE-ALIGN-001 S3 `merchantCount` 포함) + `businessContractStatus`(MERCHANT-FLOW-001 FLOW-2d — Coordinator 결정 (a): 최신 사업자 계약 상태 5개 중 하나,
          * 계약 없음 null — 가맹점 등록 ① 사전 안내용 표시값, 판정은 MASTER 등록 관문). 중복 거절 `existing`은 요약 5키 그대로. 상태 목록은 아래 섹션의 사업자 계약 상태와 같다

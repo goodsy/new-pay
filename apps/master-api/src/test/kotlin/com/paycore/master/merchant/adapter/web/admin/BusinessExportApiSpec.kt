@@ -26,7 +26,7 @@ import java.util.UUID
 /**
  * BIZ-GUIDE-ALIGN-001 S4-2 **T4-06 채널 보호(NIT-B10)·T4-07 원문 0건**(명세 rev 0.3b §6.2 — 실제 보안 필터 체인 + MVC + MySQL 8.4):
  * `POST /internal/v1/admin/businesses/exports`는 기존 관리 채널 아래다 — 서명 없음·위조 서명(다른 키)·만료 서명 401(Reader 문장 0개), 16 KiB 초과 413, 본문 위반 400 `REQUEST_MALFORMED`.
- * 정상 호출은 한 읽기 전용 REPEATABLE READ TX에서 읽고, 응답에는 MASTER 마스크만(원문 번호·대표자 원문·내부 키 0건). 모양 고정(골든 v1)은 Q-GUIDE-18 답 뒤(rev 0.3b MINOR-R1).
+ * 정상 호출은 한 읽기 전용 REPEATABLE READ TX에서 읽고, 응답에는 MASTER 마스크만(원문 번호·대표자 원문·내부 키 0건). 모양 고정은 골든 v1(`BusinessExportShapeSpec` — D-GOV-035).
  */
 @MasterDbTest
 class BusinessExportApiSpec(
@@ -99,6 +99,7 @@ class BusinessExportApiSpec(
             withClue(r.body()) { r.response.status shouldBe 200 }
             val tree = json.readTree(r.body())
             tree.get("more").asBoolean() shouldBe false
+            tree.get("evaluatedAt").asString().matches(Regex("^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\\.[0-9]{3}Z$")) shouldBe true
             val item = tree.get("items").single()
             item.get("businessName").asString() shouldBe "${p}상호"
             item.get("registrationNumberMasked").asString() shouldBe created.number.exportMasked()
@@ -129,7 +130,11 @@ class BusinessExportApiSpec(
             BusinessCommandFixture.withoutMerchants(businesses, name = "${p}둘째")
             post("""{"limit":1,"displayNamePrefix":"$p"}""").let {
                 it.response.status shouldBe 200
-                it.body() shouldBe """{"items":[],"more":true}"""
+                val over = json.readTree(it.body())
+                over.propertyNames().toList() shouldBe listOf("items", "more", "evaluatedAt")
+                json.writeValueAsString(over.get("items")) shouldBe "[]"
+                over.get("more").asBoolean() shouldBe true
+                java.time.Instant.parse(over.get("evaluatedAt").asString()) // ISO-8601 UTC
             }
         }
     }

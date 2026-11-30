@@ -1,8 +1,10 @@
 package com.paycore.admin.merchantops.adapter.integration
 
+import com.paycore.admin.merchantops.application.required.BusinessExportMetrics
 import com.paycore.admin.merchantops.application.required.BusinessOpsMetrics
 import com.paycore.admin.merchantops.application.required.MerchantOpsMetrics
 import com.paycore.admin.merchantops.application.required.MerchantTargetLabelMetrics
+import io.micrometer.core.instrument.DistributionSummary
 import io.micrometer.core.instrument.MeterRegistry
 import org.springframework.stereotype.Component
 
@@ -12,7 +14,7 @@ import org.springframework.stereotype.Component
  * [MerchantTargetLabelMetrics](MERCHANT-CODE-001 MC-3b): `paycore.admin.ops.merchant_target_labels{result}` — label 값은 고정 분류 6개뿐(그 밖 값은 거부 — 키·상호가 label로 새지 않게).
  */
 @Component
-class MicrometerMerchantOpsMetrics(private val registry: MeterRegistry) : MerchantOpsMetrics, MerchantTargetLabelMetrics, BusinessOpsMetrics {
+class MicrometerMerchantOpsMetrics(private val registry: MeterRegistry) : MerchantOpsMetrics, MerchantTargetLabelMetrics, BusinessOpsMetrics, BusinessExportMetrics {
     /** BUSINESS-PROFILE-001 §11: 번호 조회 결과(고정 분류만 — 그 밖 값은 거부). */
     override fun lookup(result: String) {
         require(result in BUSINESS_LOOKUP_RESULTS) { "business lookup result class" }
@@ -29,6 +31,16 @@ class MicrometerMerchantOpsMetrics(private val registry: MeterRegistry) : Mercha
     override fun listRawNamesReturned(count: Int) {
         require(count >= 0) { "raw name count" }
         registry.counter(BUSINESS_LIST_RAW_NAMES).increment(count.toDouble())
+    }
+
+    override fun exported(result: String) {
+        require(result in BUSINESS_EXPORT_RESULTS) { "business export result class" }
+        registry.counter(BUSINESS_LIST_EXPORT, "result", result).increment()
+    }
+
+    override fun exportedRows(rows: Int) {
+        require(rows >= 0) { "business export rows" }
+        DistributionSummary.builder(BUSINESS_LIST_EXPORT_ROWS).register(registry).record(rows.toDouble())
     }
 
     override fun rateLimited(kind: String) {
@@ -62,6 +74,9 @@ class MicrometerMerchantOpsMetrics(private val registry: MeterRegistry) : Mercha
         const val BUSINESS_LOOKUP = "paycore.admin.merchant_ops.business_lookup"
         const val BUSINESS_RULE_DRIFT = "paycore.admin.merchant_ops.business_rule_drift"
         const val BUSINESS_LIST_RAW_NAMES = "paycore.admin.ops.business_list_raw_names_returned"
+        const val BUSINESS_LIST_EXPORT = "paycore.admin.ops.business_list_export"
+        const val BUSINESS_LIST_EXPORT_ROWS = "paycore.admin.ops.business_list_export_rows"
+        val BUSINESS_EXPORT_RESULTS = setOf("OK", "FORBIDDEN_FRONT", "FORBIDDEN", "INVALID_INPUT", "RATE_LIMITED", "LIMIT_EXCEEDED", "UNAVAILABLE", "AUDIT_UNAVAILABLE")
         const val REGISTRATION_NUMBER_NORMALIZED = "paycore.admin.ops.registration_number_normalized"
         val NORMALIZED_PATHS = setOf("create", "lookup", "merchant_search")
         val BUSINESS_LOOKUP_RESULTS = setOf("FORBIDDEN_FRONT", "FORBIDDEN", "INVALID_INPUT", "RATE_LIMITED", "OK", "UNAVAILABLE", "AUDIT_UNAVAILABLE")

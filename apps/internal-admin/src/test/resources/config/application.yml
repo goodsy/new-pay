@@ -79,6 +79,11 @@ paycore:
     merchant-ops:
       # BUSINESS-PROFILE-001 §7.1 m-2(시험 값 = Demo 값 30 — 운영값 아님): 사업자 조회 창(목록·상세·이력·번호 조회 공용). BIZ-3-2가 31번째 429를 이 값으로 시험한다.
       business-reads-per-minute: 30
+      # BIZ-GUIDE-ALIGN-001 S4-3(시험 값 — 행 상한·분당 횟수는 Demo 값과 같다, 운영값 아님): read-timeout만 짧게(대역 지연 시험).
+      business-export:
+        max-rows: 1000
+        per-minute: 3
+        read-timeout: 2s
       approval:
         execution-window: 1h
         deadline-grace: 2m

@@ -1,0 +1,55 @@
+{
+  "export": {
+    "items": [
+      {
+        "businessName": "DEMO 사업자 (운영값 아님)",
+        "registrationNumberMasked": "000-00-*****",
+        "representativeNameMasked": "D******",
+        "businessType": "INDIVIDUAL",
+        "registrationStatus": "REGISTERED",
+        "contractSummary": {
+          "kind": "CONTRACT",
+          "status": "ACTIVE"
+        },
+        "merchantCount": 1,
+        "createdAt": "2026-11-17T00:30:00.000Z",
+        "updatedAt": "2026-11-17T01:00:00.000Z"
+      },
+      {
+        "businessName": "DEMO 법인 (운영값 아님)",
+        "registrationNumberMasked": "000-00-*****",
+        "representativeNameMasked": "D*****",
+        "businessType": "CORPORATION",
+        "registrationStatus": "REGISTERED",
+        "contractSummary": {
+          "kind": "INTAKE",
+          "status": "CONSULTING"
+        },
+        "merchantCount": 0,
+        "createdAt": "2026-11-16T00:30:00.000Z",
+        "updatedAt": "2026-11-16T00:30:00.000Z"
+      },
+      {
+        "businessName": "DEMO 옛 사업자",
+        "registrationNumberMasked": "999-99-*****",
+        "representativeNameMasked": null,
+        "businessType": null,
+        "registrationStatus": "DRAFT",
+        "contractSummary": {
+          "kind": "NONE",
+          "status": null
+        },
+        "merchantCount": 0,
+        "createdAt": "2026-10-09T02:00:00.000Z",
+        "updatedAt": "2026-10-09T02:00:00.000Z"
+      }
+    ],
+    "more": false,
+    "evaluatedAt": "2026-11-17T02:00:00.123Z"
+  },
+  "exportOverLimit": {
+    "items": [],
+    "more": true,
+    "evaluatedAt": "2026-11-17T02:00:00.123Z"
+  }
+}

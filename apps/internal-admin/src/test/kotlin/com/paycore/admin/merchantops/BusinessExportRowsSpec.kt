@@ -80,7 +80,7 @@ class BusinessExportRowsSpec : BehaviorSpec({
             val row = BusinessExportRows.row(item())
             row.businessType shouldBe "개인"
             row.registrationStatus shouldBe "등록 완료"
-            row.contractStatus shouldBe "계약 진행 · 상담 중"
+            row.contractStatus shouldBe "상담 중"
             row.createdAt shouldBe "2026-11-30 00:00:00"
             row.updatedAt shouldBe "2026-11-30 10:02:03"
             row.merchantCount shouldBe 3L
@@ -110,6 +110,7 @@ class BusinessExportRowsSpec : BehaviorSpec({
 }) {
     companion object {
         /** 화면 `frontend/src/lib/businessExportLabels.test.ts`와 같은 값(한쪽만 바꾸면 RED). */
-        const val EXPORT_LABELS_SHA256 = "f94fd66f2af319c75a0f7afe731eae686e63041d8abeaee41b578e27f5bebe26"
+        // 기대값 변경(2026-11-30 사용자 요청 — 접수 상태 표기에서 '계약 진행 · ' 접두 제거, BR-BIZ-467에 따라 화면과 함께 바꿈): 새 상수.
+        const val EXPORT_LABELS_SHA256 = "e33e391cf476a1f7cbcf1a5e857dc82bc542b8c05bfb2639b9a3654b42cd2904"
     }
 }

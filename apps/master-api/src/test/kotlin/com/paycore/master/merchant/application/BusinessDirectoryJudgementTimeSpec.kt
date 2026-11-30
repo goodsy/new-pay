@@ -134,6 +134,7 @@ class BusinessDirectoryJudgementTimeSpec : BehaviorSpec({
             clock.reads.size shouldBe 1
             reader.instants shouldContainExactly listOf(Instant.parse("2026-11-26T01:00:00.987Z"))
             page.more shouldBe false
+            page.evaluatedAt shouldBe Instant.parse("2026-11-26T01:00:00.987Z")
             page.items.map { it.registrationNumberMasked } shouldBe listOf("123-45-*****", "000-00-*****")
             page.items.map { it.representativeNameMasked } shouldBe listOf("홍**", null)
             page.items.map { it.contractSummary } shouldBe listOf(BusinessContractSummary(BusinessContractSummary.Kind.INTAKE, "CONSULTING"), BusinessContractSummary.NONE)
@@ -149,6 +150,7 @@ class BusinessDirectoryJudgementTimeSpec : BehaviorSpec({
             val page = service.export(BusinessExportFilter(BusinessListCriteria(), 1))
             page.more shouldBe true
             page.items shouldBe emptyList()
+            page.evaluatedAt shouldBe Instant.parse("2026-11-26T01:00:00Z")
         }
         Then("drift on the contract condition is counted as on the list") {
             val metrics = CountingMetrics()

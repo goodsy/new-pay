@@ -495,6 +495,8 @@ class BusinessHttpSpec(
             // 기대값 변경(MERCHANT-FLOW-001 FLOW-2c §4B.11 표 2c 행 — 추가형): 사업자 계약 정지·정지 해제·해지 경로 3개가 더해진다. documents·deactivate는 여전히 없다.
             routes.filter { it.startsWith("/api/businesses") }.sorted() shouldBe listOf(
                 "/api/businesses", "/api/businesses/registration-number-lookups", "/api/businesses/searches", "/api/businesses/{businessId}",
+                // 기대값 변경(BIZ-GUIDE-ALIGN-001 S4-3 — 추가형): 사업자 목록 엑셀 내려받기 경로 1개. documents·deactivate는 여전히 없다.
+                "/api/businesses/exports",
                 "/api/businesses/{businessId}", "/api/businesses/{businessId}/business-contracts/{contractSeq}/resumptions",
                 "/api/businesses/{businessId}/business-contracts/{contractSeq}/suspensions", "/api/businesses/{businessId}/business-contracts/{contractSeq}/termination",
                 // 기대값 변경(BIZ-CRIT-APPROVAL-001 S3 — 추가형): 1인 근거 원문 조회 경로.

@@ -1,12 +1,17 @@
 package com.paycore.admin.merchantops.adapter.web
 
 import com.paycore.admin.account.application.provided.AdminRequestContext
+import com.paycore.admin.merchantops.application.BusinessExportFileName
+import com.paycore.admin.merchantops.application.provided.BusinessExportResult
+import com.paycore.admin.merchantops.application.provided.BusinessExportUseCase
 import com.paycore.admin.merchantops.application.provided.BusinessLookupUseCase
 import com.paycore.admin.merchantops.application.provided.BusinessQueryResult
 import com.paycore.admin.merchantops.application.provided.BusinessQueryUseCase
 import io.micrometer.core.instrument.MeterRegistry
 import jakarta.servlet.http.HttpServletRequest
 import org.springframework.http.CacheControl
+import org.springframework.http.ContentDisposition
+import org.springframework.http.HttpHeaders
 import org.springframework.http.HttpStatus
 import org.springframework.http.MediaType
 import org.springframework.http.ResponseEntity
@@ -31,6 +36,7 @@ class BusinessQueryController(
     private val lookups: BusinessLookupUseCase,
     private val registry: MeterRegistry,
     private val salesManagers: SalesManagerReferences,
+    private val exports: BusinessExportUseCase,
 ) {
 
     @PostMapping("/api/businesses/searches")
@@ -40,6 +46,18 @@ class BusinessQueryController(
         val criteria = BusinessSearchBodyParser.parse(body) { ref -> salesManagers.resolve(request.getSession(false), SalesManagerReferences.Purpose.LIST_FILTER, ref) }
             ?: return respond(query.rejectMalformedSearch(authentication.name, context(request)))
         return respond(query.search(authentication.name, criteria, context(request)))
+    }
+
+    /**
+     * 사업자 목록 마스킹 엑셀 내려받기(BIZ-GUIDE-ALIGN-001 §6.3). 영업 담당자 참조는 이 세션의 목록 조건 대응표로만 푼다.
+     * 200은 xlsx 바이트(`attachment`, 파일 이름은 생성 시각만, `no-store`), 오류는 JSON이다.
+     */
+    @PostMapping("/api/businesses/exports")
+    fun export(authentication: Authentication, request: HttpServletRequest): ResponseEntity<out Any> {
+        val body = readBody(request) ?: return rejectedBody(request)
+        val parsed = BusinessSearchBodyParser.parseExport(body) { ref -> salesManagers.resolve(request.getSession(false), SalesManagerReferences.Purpose.LIST_FILTER, ref) }
+            ?: return respondExport(exports.rejectMalformed(authentication.name, context(request)))
+        return respondExport(exports.export(authentication.name, parsed, context(request)))
     }
 
     /** 합친 MERCHANT-BIZ-LOOKUP-001: 단일 목적 endpoint — 413·415 뒤 모든 본문이 시도(해석 실패도 감사 `brn=INVALID`, BIZ-LOOKUP C-5). */
@@ -93,6 +111,32 @@ class BusinessQueryController(
         is BusinessQueryResult.Unavailable -> error(HttpStatus.SERVICE_UNAVAILABLE, "MASTER_UNAVAILABLE")
     }
 
+    private fun respondExport(result: BusinessExportResult): ResponseEntity<out Any> = when (result) {
+        is BusinessExportResult.File -> ResponseEntity.ok()
+            .contentType(MediaType.parseMediaType(BusinessExportFileName.CONTENT_TYPE))
+            .contentLength(result.bytes.size.toLong())
+            .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment().filename(BusinessExportFileName.of(result.createdAt)).build().toString())
+            .cacheControl(CacheControl.noStore())
+            .header(HttpHeaders.PRAGMA, "no-cache")
+            .header(NOSNIFF_HEADER, "nosniff")
+            .body(result.bytes)
+        is BusinessExportResult.InvalidInput -> errorBody(
+            HttpStatus.BAD_REQUEST,
+            linkedMapOf<String, Any>("error" to "INVALID_INPUT").apply {
+                if (result.fieldErrors.isNotEmpty()) put("fieldErrors", result.fieldErrors.map { linkedMapOf("path" to it.path, "code" to it.code) })
+            },
+        )
+        BusinessExportResult.Forbidden -> errorBody(HttpStatus.FORBIDDEN, mapOf("error" to "FORBIDDEN"))
+        is BusinessExportResult.RateLimited ->
+            errorBody(HttpStatus.TOO_MANY_REQUESTS, linkedMapOf("error" to "RATE_LIMITED", "window" to result.window.name, "perMinute" to result.perMinute))
+        is BusinessExportResult.TooLarge -> errorBody(HttpStatus.UNPROCESSABLE_CONTENT, linkedMapOf("error" to "EXPORT_TOO_LARGE", "maxRows" to result.maxRows))
+        is BusinessExportResult.Unavailable -> errorBody(HttpStatus.SERVICE_UNAVAILABLE, mapOf("error" to "UNAVAILABLE"))
+        BusinessExportResult.AuditUnavailable -> errorBody(HttpStatus.SERVICE_UNAVAILABLE, mapOf("error" to "AUDIT_UNAVAILABLE"))
+    }
+
+    private fun errorBody(status: HttpStatus, body: Map<String, Any>): ResponseEntity<Any> =
+        ResponseEntity.status(status).contentType(MediaType.APPLICATION_JSON).cacheControl(CacheControl.noStore()).body(body)
+
     private fun isJson(contentType: String?): Boolean =
         contentType != null && runCatching { MediaType.APPLICATION_JSON.equalsTypeAndSubtype(MediaType.parseMediaType(contentType)) }.getOrDefault(false)
 
@@ -108,5 +152,6 @@ class BusinessQueryController(
         const val BODY_REJECTED_METRIC = "paycore.admin.merchant_ops.business_body_rejected"
         private val SEQ = Regex("^[0-9]{1,19}$")
         private const val REMOTE_IP_MAX = 45
+        private const val NOSNIFF_HEADER = "X-Content-Type-Options"
     }
 }

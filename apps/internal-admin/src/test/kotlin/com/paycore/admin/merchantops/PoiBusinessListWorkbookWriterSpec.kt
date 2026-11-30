@@ -82,7 +82,7 @@ class PoiBusinessListWorkbookWriterSpec : BehaviorSpec({
                 sheet.getRow(2).getCell(2).stringCellValue shouldBe ""
                 sheet.getRow(2).getCell(5).stringCellValue shouldBe "없음"
                 sheet.getRow(3).getCell(1).stringCellValue shouldBe "'@상호"
-                sheet.getRow(3).getCell(5).stringCellValue shouldBe "계약 진행 · 상담 중"
+                sheet.getRow(3).getCell(5).stringCellValue shouldBe "상담 중"
                 sheet.flatMap { row -> row.toList() }.count { it.cellType == CellType.FORMULA } shouldBe 0
                 sheet.hyperlinkList.shouldBeEmpty()
                 sheet.cellComments.isEmpty() shouldBe true

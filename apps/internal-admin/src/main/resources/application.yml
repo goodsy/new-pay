@@ -163,6 +163,12 @@ paycore:
       # BUSINESS-PROFILE-001 §7.1 m-2(Demo 값, 운영값 아님 — LIVE Gate L-14, 기본값 없음 1..10000): 사업자 조회 창 — actor별 분당, 목록·상세·이력·번호 조회 공용
       # (가맹점 조회 창 master-ops.lookup-per-minute·라벨 창과 별개).
       business-reads-per-minute: 30
+      # BIZ-GUIDE-ALIGN-001 §6.2·§6.3(D-GOV-031 — Demo 값, 운영값 아님, LIVE Gate, 기본값 없음): 사업자 목록 엑셀 내려받기 — 한 파일 행 상한(1..1000),
+      # actor별 분당 횟수(1..60, 사업자 조회 창도 1회 소비), MASTER 내보내기 읽기 timeout(1..60s — MASTER 읽기 예산 12s + 1s보다 길게).
+      business-export:
+        max-rows: 1000
+        per-minute: 3
+        read-timeout: 15s
       approval:
         execution-window: 1h
         deadline-grace: 2m

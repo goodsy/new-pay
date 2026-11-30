@@ -67,6 +67,8 @@ export const AUDIT_ACTION_LABELS: Readonly<Record<string, string>> = {
   BUSINESS_VIEWED: '사업자 상세 조회',
   // ADMIN-BIZ-UI-FB-001 B3(D-GOV-028 ① — 사업자 목록 조회 1회마다 감사)
   BUSINESS_LIST_VIEWED: '사업자 목록 조회',
+  // BIZ-GUIDE-ALIGN-001 §6.4(D-GOV-031 — 사업자 목록 엑셀 내려받기마다 감사)
+  BUSINESS_LIST_EXPORTED: '사업자 목록 엑셀 내려받기',
   // D-GOV-008 ②: '사업자 생성' → '사업자 등록(저장)'(action code 그대로).
   BUSINESS_CREATE: '사업자 등록(저장)',
   BUSINESS_UPDATE: '사업자 수정',

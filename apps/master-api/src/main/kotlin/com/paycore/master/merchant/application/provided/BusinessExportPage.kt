@@ -4,8 +4,9 @@ import java.time.Instant
 
 /**
  * 내보내기 읽기 결과(BIZ-GUIDE-ALIGN-001 §6.2): [more] = 조건에 맞는 행이 `limit`보다 많음. **[more]이면 [items]는 비어 있다**(MASTER는 초과 사실만 알린다 — 부분 파일 없음, E-2).
+ * [evaluatedAt]은 읽기와 칸 계산에 쓴 판정 시각(ms)이다. ADMIN 감사가 이 값을 남긴다.
  */
-data class BusinessExportPage(val items: List<BusinessExportItem>, val more: Boolean) {
+data class BusinessExportPage(val items: List<BusinessExportItem>, val more: Boolean, val evaluatedAt: Instant) {
     init {
         require(!more || items.isEmpty()) { "an over-limit export carries no items" }
     }
@@ -14,7 +15,7 @@ data class BusinessExportPage(val items: List<BusinessExportItem>, val more: Boo
 /**
  * 내보내기 항목(§6.2 — 내보내기 전용 9키, 데이터 최소화 MINOR-B4): 상호 원문(E-3), 번호 [registrationNumberMasked] = `123-45-*****`(`BusinessRegistrationNumber.exportMasked`),
  * 대표자 [representativeNameMasked] = `BusinessPiiMask.name`(현재 첫 순서 대표자 — 없으면 null). **원문 번호·대표자 원문·내부 키·영업 담당자 키는 없다**(MASTER에서 가린다 — 제안 BR-BIZ-460).
- * Q-GUIDE-18 답이 ⓑ·ⓒ면 행별 키(`businessId`) 또는 응답 `keysDigest`가 더해질 수 있다(rev 0.3b MINOR-R1 — 답 전 모양은 잠정).
+ * 행별 키·digest는 싣지 않는다(D-GOV-035 — 내보내기 감사는 파일 키를 기록하지 않는다).
  */
 data class BusinessExportItem(
     val businessName: String,

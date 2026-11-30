@@ -70,13 +70,13 @@ class BusinessProfileQueryService(
     override fun export(filter: BusinessExportFilter): BusinessExportPage {
         val at = clock.now().truncatedTo(ChronoUnit.MILLIS)
         val snapshot = loading("businessExport") { exports.read(filter, at) }
-        if (snapshot.more) return BusinessExportPage(emptyList(), more = true)
+        if (snapshot.more) return BusinessExportPage(emptyList(), more = true, evaluatedAt = at)
         val items = snapshot.rows.map { row ->
             val id = BusinessId(row.businessId)
             row.toExportItem(BusinessContractSummary.of(snapshot.latestContracts[id], snapshot.latestIntakeStatuses[id], at))
         }
         detectDrift(filter.criteria.contractStatus, items.map { it.contractSummary })
-        return BusinessExportPage(items, more = false)
+        return BusinessExportPage(items, more = false, evaluatedAt = at)
     }
 
     private fun <T> loading(scope: String, read: () -> T): T = try {

@@ -1,5 +1,6 @@
 package com.paycore.admin.merchantops.adapter.web
 
+import com.paycore.admin.merchantops.application.provided.BusinessExportRequest
 import com.paycore.admin.merchantops.application.provided.BusinessListSalesManagerFilter
 import com.paycore.admin.merchantops.application.provided.BusinessSearchCriteria
 import tools.jackson.core.JacksonException
@@ -23,6 +24,8 @@ object BusinessSearchBodyParser {
         "displayNamePrefix", "businessType", "registrationStatus", "createdFrom", "createdTo", "after", "sort", "direction", "updatedFrom", "updatedTo", "contractStatus",
         "salesManager",
     )
+    private const val REASON = "reason"
+    private val EXPORT_TEXT_FIELDS = TEXT_FIELDS - "after"
 
     private val strict: JsonMapper = JsonMapper.builder()
         .enable(StreamReadFeature.STRICT_DUPLICATE_DETECTION)
@@ -30,23 +33,50 @@ object BusinessSearchBodyParser {
         .build()
 
     fun parse(body: ByteArray, resolve: (String) -> String? = { null }): BusinessSearchCriteria? {
-        val root = try {
-            strict.readTree(body)
-        } catch (e: JacksonException) {
-            null
-        }
-        if (root == null || !root.isObject) return null
+        val root = objectOf(body) ?: return null
         val names = root.propertyNames().toList()
         if (names.any { it != LIMIT && it !in TEXT_FIELDS }) return null
         if (names.any { it in TEXT_FIELDS && !root.get(it).isString }) return null
         val limit = root.get(LIMIT)
         if (limit != null && !(limit.isIntegralNumber && limit.canConvertToInt())) return null
+        return criteria(root, limit?.asInt(), resolve)
+    }
+
+    /**
+     * 내려받기 본문: 목록 조건·정렬 필드(`after`·`limit` 없음) + `reason`. 조건 필드 규칙은 [parse]와 같다. `reason`은 해석 실패가 아니라 값으로 넘긴다
+     * (없음·null = Absent, 문자열 아님 = NotText — 형식 판정은 Use Case). 그 밖 필드·중복 key·비객체는 null이다.
+     */
+    fun parseExport(body: ByteArray, resolve: (String) -> String? = { null }): BusinessExportRequest? {
+        val root = objectOf(body) ?: return null
+        val names = root.propertyNames().toList()
+        if (names.any { it != REASON && it !in EXPORT_TEXT_FIELDS }) return null
+        if (names.any { it in EXPORT_TEXT_FIELDS && !root.get(it).isString }) return null
+        val reason = root.get(REASON).let {
+            when {
+                it == null || it.isNull -> BusinessExportRequest.Reason.Absent
+                it.isString -> BusinessExportRequest.Reason.Text(it.asString())
+                else -> BusinessExportRequest.Reason.NotText
+            }
+        }
+        return BusinessExportRequest(criteria(root, null, resolve), reason)
+    }
+
+    private fun objectOf(body: ByteArray): JsonNode? {
+        val root = try {
+            strict.readTree(body)
+        } catch (e: JacksonException) {
+            null
+        }
+        return root?.takeIf { it.isObject }
+    }
+
+    private fun criteria(root: JsonNode, limit: Int?, resolve: (String) -> String?): BusinessSearchCriteria {
         fun text(name: String): String? = root.get(name)?.asString()
         val salesManager = text("salesManager")?.let { value ->
             if (value == MINE) BusinessListSalesManagerFilter.Mine else resolve(value)?.let(BusinessListSalesManagerFilter::Account) ?: BusinessListSalesManagerFilter.Unresolved
         }
         return BusinessSearchCriteria(
-            text("displayNamePrefix"), text("businessType"), text("registrationStatus"), text("createdFrom"), text("createdTo"), text("after"), limit?.asInt(),
+            text("displayNamePrefix"), text("businessType"), text("registrationStatus"), text("createdFrom"), text("createdTo"), text("after"), limit,
             text("sort"), text("direction"), text("updatedFrom"), text("updatedTo"), text("contractStatus"), salesManager,
         )
     }

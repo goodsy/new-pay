@@ -19,7 +19,7 @@ import java.util.Base64
  *   호출 권한이 되지 않게. paymentops 설정 타입에 의존하지 않고 Environment 속성만 읽는다(모듈 경계). 실패 메시지에 키·kid가 없다.
  */
 @Configuration(proxyBeanMethods = false)
-@EnableConfigurationProperties(MasterOpsSettings::class, MerchantApprovalSettings::class, BusinessOpsSettings::class)
+@EnableConfigurationProperties(MasterOpsSettings::class, MerchantApprovalSettings::class, BusinessOpsSettings::class, BusinessExportSettings::class)
 class MasterOpsConfiguration {
 
     /**
@@ -28,8 +28,8 @@ class MasterOpsConfiguration {
      */
     @Bean
     @DependsOn("masterOpsGateway")
-    fun masterBusinessGateway(settings: MasterOpsSettings): HttpMasterBusinessGateway =
-        HttpMasterBusinessGateway(settings, MasterCallSigner(settings.keyId, settings.signingKey())) { Instant.now() }
+    fun masterBusinessGateway(settings: MasterOpsSettings, export: BusinessExportSettings): HttpMasterBusinessGateway =
+        HttpMasterBusinessGateway(settings, MasterCallSigner(settings.keyId, settings.signingKey()), export.readTimeout) { Instant.now() }
 
     /** 가맹점 2인 승인 실행 시간 정책(MERCHANT-OPS-002 C-19 — Demo 값, 기본값 없음). stale = master-ops connect + read + 30초. */
     @Bean

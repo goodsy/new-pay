@@ -15,6 +15,9 @@ object BusinessPermissions {
      */
     val LIST_REPRESENTATIVE_RAW: Set<String> = setOf("OPERATOR", "APPROVER")
 
+    /** 사업자 목록 마스킹 엑셀 내려받기(D-GOV-030 ⑦). [VIEW]와 같은 집합이지만 공유하지 않는다. */
+    val EXPORT: Set<String> = setOf("OPERATOR", "APPROVER")
+
     /** 생성(DRAFT·REGISTERED — D-BIZ-006 ①). */
     val CREATE: Set<String> = setOf("OPERATOR")
 

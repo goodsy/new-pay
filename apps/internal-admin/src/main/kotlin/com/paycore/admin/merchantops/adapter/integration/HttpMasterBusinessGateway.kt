@@ -5,6 +5,7 @@ import com.paycore.admin.merchantops.application.provided.BusinessListSalesManag
 import com.paycore.admin.merchantops.application.provided.BusinessSearchCriteria
 import com.paycore.admin.merchantops.application.required.MasterBusinessCommand
 import com.paycore.admin.merchantops.application.required.MasterBusinessCommandResult
+import com.paycore.admin.merchantops.application.required.MasterBusinessExportGateway
 import com.paycore.admin.merchantops.application.required.MasterBusinessGateway
 import com.paycore.admin.merchantops.application.required.MasterCallResult
 import com.paycore.admin.merchantops.application.required.MasterContractIntakeCommand
@@ -24,6 +25,7 @@ import java.io.InputStream
 import java.net.ConnectException
 import java.net.http.HttpClient
 import java.net.http.HttpTimeoutException
+import java.time.Duration
 import java.time.Instant
 import java.util.concurrent.Semaphore
 
@@ -40,21 +42,46 @@ import java.util.concurrent.Semaphore
  * - timeout·연결 끊김·모양 위반(fieldErrors 문법 위반 포함)·그 밖 상태 → Unknown(효과 유무를 모른다 — 효과 없음으로 단정하지 않는다).
  * 목록 검색은 null 필드를 **보내지 않는다**(MASTER parser는 생략만 허용 — BIZ-2 인계 ④). 로그는 연산·결과 분류만(본문·서명·키·번호·이름 없음).
  */
-class HttpMasterBusinessGateway(private val settings: MasterOpsSettings, private val signer: MasterCallSigner, private val clock: () -> Instant) :
-    MasterBusinessGateway, MasterContractIntakeGateway, MasterSalesManagerGateway {
+class HttpMasterBusinessGateway(
+    private val settings: MasterOpsSettings,
+    private val signer: MasterCallSigner,
+    exportReadTimeout: Duration = settings.readTimeout,
+    private val clock: () -> Instant,
+) : MasterBusinessGateway, MasterContractIntakeGateway, MasterSalesManagerGateway, MasterBusinessExportGateway {
 
     private val json: JsonMapper = JsonMapper.builder().enable(StreamReadFeature.STRICT_DUPLICATE_DETECTION).build()
     private val permits = Semaphore(settings.permits)
     private val writePermits = Semaphore(settings.writePermits)
-    private val client: RestClient = RestClient.builder()
+    private val client: RestClient = restClient(settings.readTimeout)
+    private val exportClient: RestClient = restClient(exportReadTimeout)
+
+    private fun restClient(readTimeout: Duration): RestClient = RestClient.builder()
         .requestFactory(
             JdkClientHttpRequestFactory(
                 HttpClient.newBuilder().proxy(HttpClient.Builder.NO_PROXY).followRedirects(HttpClient.Redirect.NEVER).connectTimeout(settings.connectTimeout).build(),
-            ).apply { setReadTimeout(settings.readTimeout) },
+            ).apply { setReadTimeout(readTimeout) },
         )
         .build()
 
-    override fun search(criteria: BusinessSearchCriteria): MasterCallResult {
+    override fun search(criteria: BusinessSearchCriteria): MasterCallResult =
+        query("business-search", HttpMethod.POST, "$BASE/searches", json.writeValueAsBytes(listBody(criteria)), MasterResponseShape.BUSINESS_LIST)
+
+    /**
+     * 내보내기는 목록과 같은 조건 본문 + `limit`이다. 전용 read timeout·응답 상한([EXPORT_RESPONSE_MAX_BYTES])을 쓰고 조회 permit을 공유한다.
+     * 모양 검사 뒤에도 `items`가 [limit]을 넘거나 `more`인데 `items`가 있으면 해석 불가다.
+     */
+    override fun export(criteria: BusinessSearchCriteria, limit: Int): MasterCallResult {
+        require(criteria.after == null && criteria.limit == null) { "export has no cursor or page limit" }
+        require(limit in 1..MasterResponseShape.EXPORT_MAX_ITEMS) { "export limit" }
+        val body = json.writeValueAsBytes(listBody(criteria).apply { put("limit", limit) })
+        val result = query("business-export", HttpMethod.POST, "$BASE/exports", body, MasterResponseShape.BUSINESS_EXPORT, maxBytes = EXPORT_RESPONSE_MAX_BYTES, client = exportClient)
+        if (result !is MasterCallResult.Found) return result
+        val items = result.document["items"] as List<*>
+        val coherent = items.size <= limit && (result.document["more"] != true || items.isEmpty())
+        return if (coherent) result else MasterCallResult.Unavailable(UNREADABLE).also { log("business-export", it) }
+    }
+
+    private fun listBody(criteria: BusinessSearchCriteria): LinkedHashMap<String, Any> {
         val body = linkedMapOf<String, Any>()
         criteria.displayNamePrefix?.let { body["displayNamePrefix"] = it }
         criteria.businessType?.let { body["businessType"] = it }
@@ -73,7 +100,7 @@ class HttpMasterBusinessGateway(private val settings: MasterOpsSettings, private
             require(manager is BusinessListSalesManagerFilter.Account) { "sales manager filter must be resolved to an account before MASTER" }
             body["salesManager"] = "admin:" + manager.actorId
         }
-        return query("business-search", HttpMethod.POST, "$BASE/searches", json.writeValueAsBytes(body), MasterResponseShape.BUSINESS_LIST)
+        return body
     }
 
     override fun lookup(registrationNumber: String): MasterCallResult {
@@ -293,11 +320,13 @@ class HttpMasterBusinessGateway(private val settings: MasterOpsSettings, private
         body: ByteArray,
         shape: MasterResponseShape,
         notFoundCode: String = "BUSINESS_NOT_FOUND",
+        maxBytes: Int = QUERY_RESPONSE_MAX_BYTES,
+        client: RestClient = this.client,
     ): MasterCallResult {
         check(!TransactionSynchronizationManager.isActualTransactionActive()) { "MASTER is never called inside a database transaction (BUSINESS-PROFILE-001 §7.2)" }
         if (!permits.tryAcquire()) return MasterCallResult.Unavailable(BUSY).also { log(operation, it) }
         try {
-            val result = when (val response = exchange(method, path, body, QUERY_RESPONSE_MAX_BYTES)) {
+            val result = when (val response = exchange(method, path, body, maxBytes, client)) {
                 is Raw.Failed -> MasterCallResult.Unavailable(response.failure)
                 is Raw.Http -> when (response.status) {
                     OK -> read(response.body, shape)?.let { MasterCallResult.Found(it) } ?: MasterCallResult.Unavailable(UNREADABLE)
@@ -334,7 +363,7 @@ class HttpMasterBusinessGateway(private val settings: MasterOpsSettings, private
         class Failed(val failure: String) : Raw
     }
 
-    private fun exchange(method: HttpMethod, path: String, body: ByteArray, maxBytes: Int): Raw = try {
+    private fun exchange(method: HttpMethod, path: String, body: ByteArray, maxBytes: Int, client: RestClient = this.client): Raw = try {
         val request = client.method(method).uri(settings.baseUrl.resolve(path))
             .header(MasterCallSigner.HEADER, signer.header(method.name(), path, clock().epochSecond, body))
             .accept(MediaType.APPLICATION_JSON)
@@ -390,6 +419,9 @@ class HttpMasterBusinessGateway(private val settings: MasterOpsSettings, private
         /** 응답 읽기 상한(§7.2 — 조회 32 KiB·명령 8 KiB). */
         const val QUERY_RESPONSE_MAX_BYTES = 32 * 1024
         const val COMMAND_RESPONSE_MAX_BYTES = 8 * 1024
+
+        /** 내보내기 응답 읽기 상한 1 MiB = ⌈최악 직렬화 실측 × 1.25 / 64 KiB⌉ × 64 KiB(MASTER `BusinessExportShapeSpec` 실측 789,024바이트). */
+        const val EXPORT_RESPONSE_MAX_BYTES = 1024 * 1024
         private const val DUPLICATE = "BUSINESS_REGISTRATION_NUMBER_DUPLICATE"
         private const val BUSY = "MASTER_OPS_BUSY"
         private const val UNREADABLE = "RESPONSE_UNREADABLE"

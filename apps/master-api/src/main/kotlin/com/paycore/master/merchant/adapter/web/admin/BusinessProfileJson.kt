@@ -29,7 +29,7 @@ object BusinessProfileJson {
     )
 
     /**
-     * 목록 내보내기(BIZ-GUIDE-ALIGN-001 §6.2 — 내보내기 전용 9키 + `more`; **Q-GUIDE-18 답 전 잠정 모양** — 골든 `business-export-response-shape-v1`은 답 뒤 고정, rev 0.3b MINOR-R1).
+     * 목록 내보내기(BIZ-GUIDE-ALIGN-001 §6.2 — 내보내기 전용 9키 + `more` + 판정 시각 `evaluatedAt`; 골든 `business-export-response-shape-v1` — D-GOV-035).
      * 번호·대표자는 MASTER에서 가린 값만, 내부 키·원문 없음. `more = true`면 `items`는 빈 배열.
      */
     fun export(page: BusinessExportPage): Map<String, Any?> = linkedMapOf(
@@ -42,6 +42,7 @@ object BusinessProfileJson {
             )
         },
         "more" to page.more,
+        "evaluatedAt" to AdminChannelResponses.time(page.evaluatedAt),
     )
 
     /**

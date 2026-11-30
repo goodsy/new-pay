@@ -18,9 +18,6 @@ import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.stereotype.Service
 import org.springframework.transaction.PlatformTransactionManager
 import java.time.Instant
-import java.time.LocalDate
-import java.time.format.DateTimeFormatter
-import java.time.format.ResolverStyle
 
 /**
  * [BusinessQueryUseCase](BUSINESS-PROFILE-001 §7.2). 순서 = 앞단(감사 없음) → 권한 [BusinessPermissions.VIEW](D-BIZ-006 ①) → 형식(MASTER `BusinessSearchRequestParser` 규칙 복제 — 400, MASTER 미호출)
@@ -72,7 +69,7 @@ class BusinessQueryService internal constructor(
 
         // BIZ-GUIDE-ALIGN-001 S3-3(D-GOV-032 ⑤): 목록 VIEW(= 조회 범위)를 조건보다 먼저 본다 — 범위 밖이면 조건 값과 무관하게 403 + 감사.
         val scope = BusinessListViewScope.of(view) ?: return audited("FORBIDDEN", BusinessQueryResult.Forbidden)
-        if (!wellFormed(criteria)) return BusinessQueryResult.InvalidInput
+        if (!BusinessListCriteriaRules.wellFormed(criteria)) return BusinessQueryResult.InvalidInput
         // 풀린 담당자 계정이 조회 범위 밖이면(지금 범위는 전체라 없음 — 범위가 좁아질 때의 방어) 못 푼 참조와 같이 400(MASTER 미호출·감사 없음). 조건은 좁히기만 한다(D-GOV-032 ③).
         if ((criteria.salesManager as? BusinessListSalesManagerFilter.Account)?.let { scope.admitsManager(it.actorId) } == false) return BusinessQueryResult.InvalidInput
         if (!window.admit(actorId)) {
@@ -123,37 +120,14 @@ class BusinessQueryService internal constructor(
      * BIZ-GUIDE-ALIGN-001 §4.6(제안 BR-BIZ-449): 기존 키의 상대 순서·값은 그대로, 새 키는 `to`와 `after` 사이 — `ufrom`·`uto`(수정일), `contract`(계약 상태), `sm`(`MINE` / 풀린 계정 키
      * `adm_<ULID>` / `-` / `INVALID` = 참조 실패), `sort`·`dir`(없으면 기본 `CREATED_AT`·`DESC`). `after`는 값 커서의 **앞 사업자 키만**(뒤 조각 = 상호 원문 base64 — 감사·로그에 남기지 않는다).
      */
-    private fun listDetail(c: BusinessSearchCriteria, count: Int, more: Boolean): String {
-        fun token(value: String?, ok: (String) -> Boolean) = when {
-            value == null -> NONE
-            ok(value) -> value
-            else -> INVALID
-        }
-        val name = c.displayNamePrefix?.let { "name=Y;nameLen=" + it.codePointCount(0, it.length) } ?: "name=N"
-        val salesManager = when (val sm = c.salesManager) {
-            null -> NONE
-            BusinessListSalesManagerFilter.Mine -> MINE
-            is BusinessListSalesManagerFilter.Account -> if (ACCOUNT_ID.matches(sm.actorId)) sm.actorId else INVALID
-            BusinessListSalesManagerFilter.Unresolved -> INVALID
-        }
-        return listOf(
-            name,
-            "type=" + token(c.businessType) { it in BUSINESS_TYPES },
-            "status=" + token(c.registrationStatus) { it in REGISTRATION_STATUSES },
-            "from=" + token(c.createdFrom) { date(it) != null },
-            "to=" + token(c.createdTo) { date(it) != null },
-            "ufrom=" + token(c.updatedFrom) { date(it) != null },
-            "uto=" + token(c.updatedTo) { date(it) != null },
-            "contract=" + token(c.contractStatus) { it in CONTRACT_STATUSES },
-            "sm=$salesManager",
-            "sort=" + (c.sort?.let { if (it in SORTS) it else INVALID } ?: DEFAULT_SORT),
-            "dir=" + (c.direction?.let { if (it in DIRECTIONS) it else INVALID } ?: DEFAULT_DIRECTION),
-            "after=" + (c.after?.let { if (cursor(it)) it.substringBefore('.') else INVALID } ?: NONE),
-            "limit=" + (c.limit?.let { if (it in 1..MAX_LIMIT) it.toString() else INVALID } ?: DEFAULT_LIMIT.toString()),
+    private fun listDetail(c: BusinessSearchCriteria, count: Int, more: Boolean): String = (
+        BusinessListCriteriaRules.conditionDetail(c) + listOf(
+            "after=" + (c.after?.let { if (BusinessListCriteriaRules.cursor(it)) it.substringBefore('.') else INVALID } ?: NONE),
+            "limit=" + (c.limit?.let { if (it in 1..BusinessListCriteriaRules.MAX_LIMIT) it.toString() else INVALID } ?: BusinessListCriteriaRules.DEFAULT_LIMIT.toString()),
             "count=$count",
             "more=" + if (more) "Y" else "N",
+        )
         ).joinToString(";")
-    }
 
     override fun detail(actorId: String, businessId: String, context: AdminRequestContext): BusinessQueryResult {
         val view = audit.frontGate(actorId) ?: return BusinessQueryResult.Forbidden
@@ -244,74 +218,18 @@ class BusinessQueryService internal constructor(
         return BusinessQueryResult.RateLimited
     }
 
-    /**
-     * MASTER `BusinessSearchRequestParser` 값 규칙 복제(§6.2 — 모든 필드 선택, 상호 접두 = 상호 문자 규칙, KST 날짜 from ≤ to, limit 1..50). BIZ-GUIDE-ALIGN-001 S2: 정렬·방향은 짝으로,
-     * 수정일 기간은 최초 저장일과 같은 규칙, 계약 상태 10값, 영업 담당자 참조 풀림(계정 키 형식), `after`는 MASTER 값 커서 **모양만**([cursor] — 불투명, 정렬 일치·값 해독은 MASTER가 본다).
-     */
-    private fun wellFormed(c: BusinessSearchCriteria): Boolean {
-        if (c.displayNamePrefix != null && !BusinessProfileInputRules.displayNameWellFormed(c.displayNamePrefix)) return false
-        if (c.businessType != null && c.businessType !in BUSINESS_TYPES) return false
-        if (c.registrationStatus != null && c.registrationStatus !in REGISTRATION_STATUSES) return false
-        if (c.after != null && !cursor(c.after)) return false
-        if (c.limit != null && c.limit !in 1..MAX_LIMIT) return false
-        if ((c.sort == null) != (c.direction == null)) return false
-        if (c.sort != null && c.sort !in SORTS) return false
-        if (c.direction != null && c.direction !in DIRECTIONS) return false
-        if (c.contractStatus != null && c.contractStatus !in CONTRACT_STATUSES) return false
-        when (val sm = c.salesManager) {
-            null, BusinessListSalesManagerFilter.Mine -> Unit
-            is BusinessListSalesManagerFilter.Account -> if (!ACCOUNT_ID.matches(sm.actorId)) return false
-            BusinessListSalesManagerFilter.Unresolved -> return false
-        }
-        return ordered(c.createdFrom, c.createdTo) && ordered(c.updatedFrom, c.updatedTo)
-    }
-
-    private fun ordered(fromText: String?, toText: String?): Boolean {
-        val from = fromText?.let { date(it) ?: return false }
-        val to = toText?.let { date(it) ?: return false }
-        return from == null || to == null || !from.isAfter(to)
-    }
-
-    /** MASTER 값 커서 모양(BIZ-GUIDE-ALIGN-001 §4.2 — 정규식 + 전체 길이 ≤ 1,024 따로). */
-    private fun cursor(value: String): Boolean = value.length <= CURSOR_MAX_LENGTH && CURSOR.matches(value)
-
-    private fun date(value: String): LocalDate? =
-        value.takeIf { DATE_TEXT.matches(it) }?.let { runCatching { LocalDate.parse(it, DATE) }.getOrNull() }
-
     private companion object {
         val log = LoggerFactory.getLogger(BusinessQueryService::class.java)
         const val VIEWED = "BUSINESS_VIEWED"
         const val LIST_VIEWED = "BUSINESS_LIST_VIEWED"
         const val MALFORMED_BODY = "body=MALFORMED"
-        const val NONE = "-"
-        const val INVALID = "INVALID"
+        const val NONE = BusinessListCriteriaRules.NONE
+        const val INVALID = BusinessListCriteriaRules.INVALID
         const val UNREADABLE = "RESPONSE_UNREADABLE"
-        const val DEFAULT_LIMIT = 20
         const val EVIDENCE_VIEWED = "BUSINESS_CHANGE_EVIDENCE_VIEWED"
         const val APPROVER = "APPROVER"
         const val ACTOR_PREFIX = "admin:"
         const val BUSINESS_READ = "BUSINESS_READ"
         const val UNEXPECTED_NOT_FOUND = "UNEXPECTED_NOT_FOUND"
-        const val MAX_LIMIT = 50
-        val BUSINESS_TYPES = setOf("INDIVIDUAL", "CORPORATION")
-        val REGISTRATION_STATUSES = setOf("DRAFT", "REGISTERED", "INACTIVE")
-        val DATE_TEXT = Regex("^[0-9]{4}-[0-9]{2}-[0-9]{2}$")
-        const val MINE = "MINE"
-        const val DEFAULT_SORT = "CREATED_AT"
-        const val DEFAULT_DIRECTION = "DESC"
-        val SORTS = setOf("CREATED_AT", "UPDATED_AT", "DISPLAY_NAME")
-        val DIRECTIONS = setOf("ASC", "DESC")
-
-        /** MASTER `BusinessListContractStatus` 값 복제(목록 '계약 상태' 칸과 같은 값 — BIZ-GUIDE-ALIGN-001 §4.3). */
-        val CONTRACT_STATUSES = setOf(
-            "NONE", "INTAKE_CONSULTING", "INTAKE_DOCUMENT_RECEIVED", "INTAKE_COMPLETED", "INTAKE_REJECTED", "CONTRACT_NOT_YET_EFFECTIVE", "CONTRACT_ACTIVE",
-            "CONTRACT_SUSPENDED", "CONTRACT_TERMINATED", "CONTRACT_EXPIRED",
-        )
-        val ACCOUNT_ID = Regex("^adm_[0-9A-HJKMNP-TV-Z]{26}$")
-
-        /** MASTER 값 커서 모양(앞 고정부 37자 + 987 = 1,024자 — MASTER 전체 상한과 같다, r2 ③). */
-        val CURSOR = Regex("^biz_[0-9A-HJKMNP-TV-Z]{26}\\.1\\.[CUN]\\.[AD]\\.[A-Za-z0-9_-]{1,987}$")
-        const val CURSOR_MAX_LENGTH = 1_024
-        val DATE: DateTimeFormatter = DateTimeFormatter.ofPattern("uuuu-MM-dd").withResolverStyle(ResolverStyle.STRICT)
     }
 }

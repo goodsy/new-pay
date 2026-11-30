@@ -59,10 +59,10 @@ export const NOT_CHANGEABLE_NOTE = '계약이 해지·만료되어 계약 불가
 const label = (labels: Readonly<Record<string, string>>, code: string) => labels[code] ?? code
 
 // ── ADMIN-BIZ-UI-FB-001 B2 '계약 상태' 한 줄(목록 칸·상세 머리 배지) ─────────────
-// 계약이 있으면 사업자 계약 상태 이름(효력 전·유효·정지·해지·만료), 계약 전이면 "계약 진행 · <접수 건 상태>"(상세 '계약 진행' 섹션과 같은 이름), 둘 다 없으면 '없음'.
+// 계약이 있으면 사업자 계약 상태 이름(효력 전·유효·정지·해지·만료), 계약 전이면 접수 건 상태 이름(상담 중·계약서 접수·계약 완료·계약 불가 — 2026-11-30 사용자 요청으로
+// '계약 진행 · ' 접두 제거, 상세 '계약 진행' 섹션 제목·'계약 진행으로 이동' 버튼은 그대로), 둘 다 없으면 '없음'.
 // '계약 완료'는 영업 기록이다 — '승인'이라는 말을 쓰지 않는다(D-GOV-008 ⑥).
-export const CONTRACT_PROGRESS_PREFIX = '계약 진행'
-export const intakeProgressLabel = (status: string) => `${CONTRACT_PROGRESS_PREFIX} · ${label(CONTRACT_STATUS_LABELS, status)}`
+export const intakeProgressLabel = (status: string) => label(CONTRACT_STATUS_LABELS, status)
 
 /** 목록 '계약 상태' 칸(MASTER가 계산한 값의 이름표만 고른다 — 상태 규칙을 화면이 다시 만들지 않는다). */
 export function contractSummaryLabel(summary: BusinessContractSummary): string {
