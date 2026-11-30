@@ -1026,11 +1026,11 @@ export function BusinessesScreen({
               <CalendarDaysIcon aria-hidden="true" />
               <input type="date" aria-label={`${basisLabel} 끝`} value={range.to} disabled={byNumber} onChange={(e) => setRange(range.from, e.target.value)} />
             </span>
-          </div>
-          <div role="group" aria-label="빠른 기간" className="rangechips">
-            {QUICK_DATE_RANGES.map((q) => (
-              <button key={q.kind} type="button" disabled={byNumber} onClick={() => { const r = quickDateRange(q.kind, todayKst()); setRange(r.from, r.to) }}>{q.label}</button>
-            ))}
+            <div role="group" aria-label="빠른 기간" className="rangechips">
+              {QUICK_DATE_RANGES.map((q) => (
+                <button key={q.kind} type="button" disabled={byNumber} onClick={() => { const r = quickDateRange(q.kind, todayKst()); setRange(r.from, r.to) }}>{q.label}</button>
+              ))}
+            </div>
           </div>
         </div>
       )}

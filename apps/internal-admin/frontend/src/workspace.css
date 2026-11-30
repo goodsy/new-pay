@@ -476,8 +476,8 @@ h2[tabindex="-1"]:focus-visible{outline:3px solid var(--ds-focus-ring)}
 .filterfield.wide,.filterfield:last-child:nth-child(odd){grid-column:1 / -1}
 .filterlabel{display:flex;align-items:center;padding:10px 14px;word-break:keep-all;background:var(--ds-table-head);font-size:var(--ds-fs-13);font-weight:500;color:var(--ds-text-secondary)}
 .filtercontrol{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;padding:8px 12px;min-width:0}
-/* 사용자 요청 2026-11-30: 목록 필터 입력·선택 높이를 36px로 고정(위아래 여백 10px → 0 — .filtercontrol은 목록 필터 묶음(사업자·가맹점 조회)에만 있어 폼 입력 크기는 그대로). */
-.filtercontrol input,.filtercontrol select{flex:1 1 14ch;min-width:0;height:36px;padding:0 10px;border:1px solid var(--ds-control-border);border-radius:var(--ds-radius-8);background:var(--ds-input-bg);font-size:var(--ds-fs-14);color:var(--ds-text-body)}
+/* 사용자 요청 2026-11-30: 목록 필터 입력·선택 높이를 34px로 고정(사용자 요청 2026-11-30 — 36→34)(위아래 여백 10px → 0 — .filtercontrol은 목록 필터 묶음(사업자·가맹점 조회)에만 있어 폼 입력 크기는 그대로). */
+.filtercontrol input,.filtercontrol select{flex:1 1 14ch;min-width:0;height:34px;padding:0 10px;border:1px solid var(--ds-control-border);border-radius:var(--ds-radius-8);background:var(--ds-input-bg);font-size:var(--ds-fs-14);color:var(--ds-text-body)}
 .filtercontrol input::placeholder{color:var(--ds-placeholder);opacity:1}
 .filtercontrol input:focus,.filtercontrol select:focus{outline:2px solid var(--ds-focus-ring)}
 .filtercontrol input:disabled,.filtercontrol select:disabled{opacity:.5;cursor:not-allowed}
@@ -498,7 +498,7 @@ h2[tabindex="-1"]:focus-visible{outline:3px solid var(--ds-focus-ring)}
 .datefield{position:relative;display:inline-flex;align-items:center;flex:0 1 20ch;min-width:16ch}
 .datefield svg{position:absolute;left:10px;width:16px;height:16px;color:var(--ds-text-muted);pointer-events:none}
 .filtercontrol .datefield input{width:100%;padding-left:32px}
-.rangechips{display:flex;flex-wrap:wrap;gap:6px}
+.rangechips{display:flex;flex-wrap:nowrap;gap:6px;margin-left:4px}
 .rangechips button{white-space:nowrap;padding:4px 12px;border:1px solid var(--ds-line);border-radius:var(--ds-radius-15);background:var(--ds-surface);font-size:var(--ds-fs-12);color:var(--ds-text-secondary)}
 .rangechips button:hover:not(:disabled),.segtoggle button:hover:not(:disabled,.on){background:var(--ds-surface-subtle)}
 .segtoggle button:disabled,.rangechips button:disabled{opacity:.5;cursor:not-allowed}
