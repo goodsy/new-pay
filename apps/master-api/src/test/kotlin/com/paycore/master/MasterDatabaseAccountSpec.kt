@@ -213,6 +213,8 @@ class MasterDatabaseAccountSpec(
             "business_address" to "SELECT, INSERT, UPDATE",
             "business_category" to "SELECT, INSERT, UPDATE",
             "business_contact" to "SELECT, INSERT, UPDATE",
+            // 기대값 변경(BIZ-KYC-CONTACT-001 S2 V34 — 목록 증가): 업무 담당자 역할 INSERT 전용(SELECT, INSERT만 — UPDATE·DELETE 1142).
+            "business_contact_role" to "SELECT, INSERT",
             "business_registration" to "SELECT, INSERT, UPDATE",
             "business_representative" to "SELECT, INSERT, UPDATE",
             // 기대값 변경(MERCHANT-FLOW-001 FLOW-2a V22 — 목록 증가): 사업자 계약 표 5개 INSERT 전용(SELECT, INSERT만 — UPDATE·DELETE 1142, §4B.10 V22·§4A.14 M-2).

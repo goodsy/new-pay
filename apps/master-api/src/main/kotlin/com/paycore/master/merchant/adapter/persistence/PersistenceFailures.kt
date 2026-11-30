@@ -139,6 +139,9 @@ internal object PersistenceFailures {
         "merchant_registration_basis.PRIMARY" to StoreConstraint.BUSINESS_CONTRACT_ROW,
         // ADMIN-BIZ-UI-FB-001 B4(V29): 사업자 담당자 현재 1명·영업 담당자 현재 1행·순번 PK — 사업자 행 잠금 직렬화·Domain이 먼저 막으므로 위반은 결함(businessKey = false, 재판정 없음).
         "business_contact.uk_bcon_current_business" to StoreConstraint.BUSINESS_PROFILE_ROW,
+        // BIZ-KYC-CONTACT-001 S2(V32): V32가 uk_bcon_current_business·uk_bcon_current_primary를 지웠다 — 두 옛 키 행은 옛 로그·시험 해석용으로 남긴다(§5.3). 역할 PK(담당자 한 행 안 같은 역할)는
+        // Domain 집합이라 생기지 않는 결함 — 같은 분류(businessKey = false, 재판정 없음).
+        "business_contact_role.PRIMARY" to StoreConstraint.BUSINESS_PROFILE_ROW,
         "business_sales_manager.PRIMARY" to StoreConstraint.BUSINESS_SALES_MANAGER_ROW,
         "business_sales_manager.uk_bsm_current" to StoreConstraint.BUSINESS_SALES_MANAGER_ROW,
         "business.PRIMARY" to StoreConstraint.IDENTIFIER,

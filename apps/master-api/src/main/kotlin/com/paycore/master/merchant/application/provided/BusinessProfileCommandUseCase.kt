@@ -38,6 +38,11 @@ data class CreateBusinessCommand(
     val displayName: DisplayName,
     val profile: BusinessProfile,
     val salesManager: SalesManagerRef? = null,
+    /**
+     * BIZ-KYC-CONTACT-001 S2(§6.1·§6.9): 담당자 행마다 본문에 `roles` key가 있었는가(요청 순서, 없는 자리 = false). false 행의 역할은 해석기가 `primary`에서 임시로 정한 값이며
+     * TX 안에서 같은 현재 행의 역할을 유지한다([com.paycore.master.merchant.domain.BusinessContact.keepStoredRoles]). 하나라도 true면 지문은 확장 형식(`fp2`). 빈 목록 = 옛 본문.
+     */
+    val contactRolesGiven: List<Boolean> = emptyList(),
 ) {
     init {
         require(registrationStatus == BusinessRegistrationStatus.DRAFT || registrationStatus == BusinessRegistrationStatus.REGISTERED) {
@@ -58,6 +63,11 @@ data class UpdateBusinessCommand(
     val profile: BusinessProfile,
     /** BIZ-CRIT-APPROVAL-001 BR-BIZ-391(R3-m2): 1인 경로 선택 근거 참조. 원문은 `business_change_evidence`에만, 이력 detail은 `evidence=PRESENT|ABSENT`. */
     val evidenceRef: EvidenceRef? = null,
+    /**
+     * BIZ-KYC-CONTACT-001 S2(§6.1·§6.9): 담당자 행마다 본문에 `roles` key가 있었는가(요청 순서, 없는 자리 = false). false 행의 역할은 해석기가 `primary`에서 임시로 정한 값이며
+     * TX 안에서 같은 현재 행의 역할을 유지한다([com.paycore.master.merchant.domain.BusinessContact.keepStoredRoles]). 하나라도 true면 지문은 확장 형식(`fp2`). 빈 목록 = 옛 본문.
+     */
+    val contactRolesGiven: List<Boolean> = emptyList(),
 ) {
     init {
         require(version >= 0) { "version must not be negative" }
@@ -80,6 +90,11 @@ data class CompleteBusinessRegistrationCommand(
      * `BUSINESS_SALES_MANAGER_CHANGED`(교체는 배정 명령으로 — MINOR-A).
      */
     val salesManager: SalesManagerRef? = null,
+    /**
+     * BIZ-KYC-CONTACT-001 S2(§6.1·§6.9): 담당자 행마다 본문에 `roles` key가 있었는가(요청 순서, 없는 자리 = false). false 행의 역할은 해석기가 `primary`에서 임시로 정한 값이며
+     * TX 안에서 같은 현재 행의 역할을 유지한다([com.paycore.master.merchant.domain.BusinessContact.keepStoredRoles]). 하나라도 true면 지문은 확장 형식(`fp2`). 빈 목록 = 옛 본문.
+     */
+    val contactRolesGiven: List<Boolean> = emptyList(),
 ) {
     init {
         require(version >= 0) { "version must not be negative" }

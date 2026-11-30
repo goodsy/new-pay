@@ -204,8 +204,8 @@ describe('BusinessesScreen — 상세·이력 (BIZ-4-3·BIZ-4-5, §8.2·§9)', (
     expect(api.businessHistory).toHaveBeenLastCalledWith(bizId(1), 41)
     await vi.waitFor(() => expect(table).toHaveTextContent('상호 정정'))
     expect(table).toHaveTextContent('상호: 데모 사업자 (구) → 데모 사업자')
-    // 기대값 변경(ADMIN-BIZ-UI-FB-001 B4 — D-GOV-028 ② 용어 변경): 이력 항목 이름 '사업자 담당자'(옛 '등록 담당자').
-    expect(table).toHaveTextContent('사업자 담당자: 종료 김**')
+    // 기대값 변경(ADMIN-BIZ-UI-FB-001 B4 — D-GOV-028 ② 용어 변경): 이력 항목 이름 '업무 담당자'(옛 '등록 담당자').
+    expect(table).toHaveTextContent('업무 담당자: 종료 김**')
     expect(table).not.toHaveTextContent('contact.demo@example.test')
     expect(domOccurrences(view.container, 'biz_')).toEqual([])
   })

@@ -134,7 +134,8 @@ class BusinessChangeApprovalHttpSpec(
 
             // 상세: MASTER 상세(REGISTERED, 가맹점 0) + 섹션(계약 없음) → APPROVAL / ALLOWED_WITH_APPROVAL, 대기 요청이 있으면 pendingCriticalChange.
             val (_, pendingBiz) = f.requested()
-            val golden = json.readTree(requireNotNull(javaClass.getResourceAsStream("/contracts/business-profile-response-shapes-v4.golden.json")).readAllBytes())
+            // 기대값 변경(BIZ-KYC-CONTACT-001 S2 — D-GOV-040 ⑤⑥): MASTER 현재 응답 = 골든 v5(상세 업무 담당자 roles).
+            val golden = json.readTree(requireNotNull(javaClass.getResourceAsStream("/contracts/business-profile-response-shapes-v5.golden.json")).readAllBytes())
             val detail = json.writeValueAsString(golden.get("detail")).replace(Regex("\"businessId\":\"biz_[0-9A-HJKMNP-TV-Z]{26}\""), "\"businessId\":\"$pendingBiz\"")
                 .replace("\"merchantCount\":1", "\"merchantCount\":0")
             StubMasterOpsServer.reply("$masterBase/$pendingBiz", Reply(200, detail))

@@ -8,7 +8,7 @@ import jakarta.persistence.Id
 import jakarta.persistence.Table
 import java.time.Instant
 
-/** business_contact 행(사업자 측 등록 담당자 — 역할 REGISTRATION, 현재 기본 담당자 최대 하나). 공통 규칙은 [JpaBusinessRepresentativeEntity] 파일 머리 주석. */
+/** business_contact 행(사업자 측 등록 담당자 — 역할 REGISTRATION, 현재 담당자 여러 명(BR-BIZ-472·490 — 역할은 business_contact_role)). 공통 규칙은 [JpaBusinessRepresentativeEntity] 파일 머리 주석. */
 @Entity
 @Table(name = "business_contact")
 class JpaBusinessContactEntity protected constructor() {

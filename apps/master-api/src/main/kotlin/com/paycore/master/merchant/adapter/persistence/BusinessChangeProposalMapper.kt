@@ -18,6 +18,7 @@ import com.paycore.master.merchant.domain.BusinessRegistration
 import com.paycore.master.merchant.domain.BusinessRepresentative
 import com.paycore.master.merchant.domain.BusinessType
 import com.paycore.master.merchant.domain.CategoryName
+import com.paycore.master.merchant.domain.ContactRole
 import com.paycore.master.merchant.domain.CorporateRegistrationNumber
 import com.paycore.master.merchant.domain.DisplayName
 import com.paycore.master.merchant.domain.EmailAddress
@@ -69,12 +70,24 @@ internal object BusinessChangeProposalMapper {
                 BusinessAddress(BusinessAddressType.valueOf(it.get("type").asString()), PostalCode(it.get("postalCode").asString()), AddressLine(it.get("baseAddress").asString()),
                     opt(it, "detailAddress")?.let(::AddressLine))
             },
-            list(n, "contacts") {
-                BusinessContact(PersonName(it.get("name").asString()), EmailAddress(it.get("email").asString()), PhoneNumber(it.get("phoneNumber").asString()), it.get("primary").asBoolean())
-            },
+            list(n, "contacts", ::contact),
         )
         return BusinessContent(opt(n, "businessType")?.let(BusinessType::valueOf), DisplayName(n.get("displayName").asString()), profile)
     }
+
+    /**
+     * BIZ-KYC-CONTACT-001 S2(§5.7): `roles` 키가 없으면 옛 content — 역할은 `primary`에서(true → {PRIMARY}). 있으면 그 배열(정규 순서)이고 `primary`와 맞아야 한다(다르면 저장 결함 — 예외).
+     * 이 대칭 규칙이라 옛 content를 복원해 다시 쓴 digest 입력이 저장 당시와 같다(T2-09).
+     */
+    private fun contact(it: JsonNode): BusinessContact {
+        val primary = it.get("primary").asBoolean()
+        val roles = it.get("roles")?.let { a -> (0 until a.size()).map { i -> ContactRole.valueOf(a.get(i).asString()) }.toSet() } ?: BusinessContact.rolesFromPrimary(primary)
+        check((ContactRole.PRIMARY in roles) == primary) { "stored proposal contact roles must agree with primary" }
+        return BusinessContact(PersonName(it.get("name").asString()), EmailAddress(it.get("email").asString()), PhoneNumber(it.get("phoneNumber").asString()), roles)
+    }
+
+    /** [changesJson]의 역(왕복 시험 T2-03·T2-10 — rev 0.3a MINOR-1: 담당자 행 `roles`는 문자열 스칼라라 [rows] 규칙 그대로). */
+    fun changesOf(json: String): List<BusinessChangeEntry> = changes(mapper.readTree(json))
 
     private fun changes(a: JsonNode): List<BusinessChangeEntry> = (0 until a.size()).map { i ->
         val e = a.get(i)

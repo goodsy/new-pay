@@ -22,7 +22,7 @@ data class BusinessFieldError(val path: String, val code: String) {
                 "|representatives($INDEX\\.(name|type))?" +
                 "|categories($INDEX\\.(type|name))?" +
                 "|addresses($INDEX\\.(type|postalCode|baseAddress|detailAddress))?" +
-                "|contacts($INDEX\\.(name|email|phoneNumber|primary))?)$",
+                "|contacts($INDEX\\.(name|email|phoneNumber|primary|roles))?)$",
         )
 
         /**
@@ -37,6 +37,8 @@ data class BusinessFieldError(val path: String, val code: String) {
         val CODES = setOf(
             "REQUIRED", "FORMAT", "TOO_LONG", "TOO_MANY", "DUPLICATE", "NOT_ALLOWED", "SOLE_WITH_OTHERS", "PRIMARY_REQUIRED", "PRIMARY_MULTIPLE",
             "ACTUAL_SAME_AS_REGISTERED", "BUSINESS_TYPE_ITEM_REQUIRED",
+            // BIZ-KYC-CONTACT-001 S2(§6.5): 등록 완료 주 담당자 0명(`contacts`)·담당자 역할 0개(`contacts[i].roles`). 옛 PRIMARY_REQUIRED·PRIMARY_MULTIPLE은 담당자에 더 쓰지 않는다(집합 호환 유지).
+            "PRIMARY_CONTACT_REQUIRED", "ROLE_REQUIRED",
             // SEC-BIZ-001 M-1(BR-BIZ-305): '사유 및 비고' 카드번호 패턴. 이 code를 만드는 곳은 `reason` 검사뿐이다(ADMIN 복제 규칙·MASTER `BusinessChangeReason`).
             // 집합 검사는 path와 짝짓지 않는다(다른 code와 같은 방식 — MASTER 400 응답 모양 검사도 path·code를 따로 본다).
             "CARD_NUMBER_PATTERN",

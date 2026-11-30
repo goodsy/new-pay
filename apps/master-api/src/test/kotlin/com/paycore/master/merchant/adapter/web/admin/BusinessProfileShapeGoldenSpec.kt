@@ -24,7 +24,7 @@ import java.time.LocalDate
 
 /**
  * BUSINESS-PROFILE-001 §6.8(BIZ-2 골든 — 교차 배치 계약): 고정 Demo 값 view를 응답 Map 생성기 [BusinessProfileJson]으로 만들고 기본 `JsonMapper`(관리 채널 `AdminChannelResponses`와 같은
- * 빌더 호출)로 직렬화한 **압축 JSON 문자열**이 골든 `business-profile-response-shapes-v4.golden.json`(BIZ-GUIDE-ALIGN-001 S2·S3 — v3·v2는 보존)의 항목을 같은 mapper로 다시 직렬화한 문자열과 같다(키 순서·값 비교).
+ * 빌더 호출)로 직렬화한 **압축 JSON 문자열**이 골든 `business-profile-response-shapes-v5.golden.json`(BIZ-KYC-CONTACT-001 S2 — v4·v3·v2는 보존)의 항목을 같은 mapper로 다시 직렬화한 문자열과 같다(키 순서·값 비교).
  * 항목: 목록·번호 조회 찾음/못 찾음·상세·이력·명령 성공·재생·중복 거절(existing)·다른 거절·400 fieldErrors(정확히 10개 — 값은 모두 Demo 값, 운영값 아님). 실제 HTTP 응답의 키 구조가 이 골든과 같음은 BusinessProfileApiSpec이 확인한다.
  * **ADMIN 사본은 BIZ-3에서 바이트 동일로 추가한다**(`apps/internal-admin/src/test/resources/contracts/` — ADMIN `MasterResponseShape` 해석, MERCHANT-CODE-001 §1.5 교훈). 이 골든을 바꾸면
  * 그 사본도 함께 바꾼다.
@@ -34,7 +34,9 @@ class BusinessProfileShapeGoldenSpec : BehaviorSpec({
     val mapper = JsonMapper.builder().build()
     fun resource(name: String): JsonNode = mapper.readTree(BusinessProfileShapeGoldenSpec::class.java.getResource("/contracts/$name")!!.readText(Charsets.UTF_8))
     // BIZ-GUIDE-ALIGN-001 S2·S3(한 배포 단위 — 골든 v4 하나): 목록 `next` 값 커서, 번호 조회 항목·중복 existing `merchantCount`. v2·v3 파일은 바이트 그대로 보존만 한다(읽기 대조용).
-    val golden: JsonNode = resource("business-profile-response-shapes-v4.golden.json")
+    // 기대값 변경(BIZ-KYC-CONTACT-001 S2 — D-GOV-040 ⑤⑥, 추가형): 현재 계약 = v5(상세 contacts[].roles·담당자 2명). v4는 바이트 그대로 보존(읽기 대조용).
+    val golden: JsonNode = resource("business-profile-response-shapes-v5.golden.json")
+    val v4: JsonNode = resource("business-profile-response-shapes-v4.golden.json")
     val v3: JsonNode = resource("business-profile-response-shapes-v3.golden.json")
     fun same(produced: Map<String, Any?>, key: String) = mapper.writeValueAsString(produced) shouldBe mapper.writeValueAsString(golden.get(key))
     fun at(text: String) = Instant.parse(text)
@@ -73,16 +75,29 @@ class BusinessProfileShapeGoldenSpec : BehaviorSpec({
 
         Then("BIZ-GUIDE-ALIGN-001 T2-08·T3-04: v4 = v3 except list.next (value cursor) and merchantCount after registrationStatus in the lookup item and the duplicate existing; v3·v2 files are kept") {
             fun text(node: JsonNode) = mapper.writeValueAsString(node)
-            v3.propertyNames().toList() shouldBe golden.propertyNames().toList()
-            golden.propertyNames().toList().filter { it !in setOf("list", "lookupFound", "duplicateRejected") }.forEach { key -> withClue(key) { text(golden.get(key)) shouldBe text(v3.get(key)) } }
-            text(golden.get("list").get("items")) shouldBe text(v3.get("list").get("items"))
+            v3.propertyNames().toList() shouldBe v4.propertyNames().toList()
+            v4.propertyNames().toList().filter { it !in setOf("list", "lookupFound", "duplicateRejected") }.forEach { key -> withClue(key) { text(v4.get(key)) shouldBe text(v3.get(key)) } }
+            text(v4.get("list").get("items")) shouldBe text(v3.get("list").get("items"))
             v3.get("list").get("next").asString() shouldBe "biz_01JC0000000000000000000000"
-            golden.get("list").get("next").asString() shouldBe "biz_01JC0000000000000000000000.1.C.D.MTc5MTUxMTIwMDAwMA" // base64url("1791511200000") = 2026-10-09T02:00:00Z
-            golden.get("lookupFound").get("items").get(0).propertyNames().toList() shouldBe
+            v4.get("list").get("next").asString() shouldBe "biz_01JC0000000000000000000000.1.C.D.MTc5MTUxMTIwMDAwMA" // base64url("1791511200000") = 2026-10-09T02:00:00Z
+            v4.get("lookupFound").get("items").get(0).propertyNames().toList() shouldBe
                 listOf("businessId", "businessName", "registrationNumber", "registrationStatus", "merchantCount", "businessContractStatus")
             v3.get("lookupFound").get("items").get(0).propertyNames().toList() shouldBe listOf("businessId", "businessName", "registrationNumber", "registrationStatus", "businessContractStatus")
             v3.get("duplicateRejected").get("existing").has("merchantCount") shouldBe false
-            text(golden.get("lookupNotFound")) shouldBe text(v3.get("lookupNotFound"))
+            text(v4.get("lookupNotFound")) shouldBe text(v3.get("lookupNotFound"))
+        }
+
+        Then("BIZ-KYC-CONTACT-001 T2-06 (§6.8): v5 = v4 except detail.contacts (roles added after primary, a second contact); v4 is kept") {
+            fun text(node: JsonNode) = mapper.writeValueAsString(node)
+            golden.propertyNames().toList() shouldBe v4.propertyNames().toList()
+            golden.propertyNames().toList().filter { it != "detail" }.forEach { key -> withClue(key) { text(golden.get(key)) shouldBe text(v4.get(key)) } }
+            golden.get("detail").propertyNames().toList() shouldBe v4.get("detail").propertyNames().toList()
+            golden.get("detail").propertyNames().toList().filter { it != "contacts" }.forEach { key -> withClue(key) { text(golden.get("detail").get(key)) shouldBe text(v4.get("detail").get(key)) } }
+            val contacts = golden.get("detail").get("contacts")
+            contacts.size() shouldBe 2
+            contacts.get(0).propertyNames().toList() shouldBe v4.get("detail").get("contacts").get(0).propertyNames().toList() + "roles"
+            text(contacts.get(0).get("roles")) shouldBe "[\"PRIMARY\"]"
+            text(contacts.get(1).get("roles")) shouldBe "[\"CONTRACT\",\"SETTLEMENT\"]"
         }
 
         Then("NIT-1 the golden holds exactly the ten §6.8 shapes (no extra or missing top-level key)") {
@@ -130,7 +145,11 @@ class BusinessProfileShapeGoldenSpec : BehaviorSpec({
                         listOf(BusinessDetailView.Representative("DEMO 대표", "SOLE")),
                         listOf(BusinessDetailView.Category("BUSINESS_TYPE", "DEMO 업태"), BusinessDetailView.Category("BUSINESS_ITEM", "DEMO 종목")),
                         listOf(BusinessDetailView.Address("REGISTERED", "00000", "DEMO 주소 (운영값 아님)", null)),
-                        listOf(BusinessDetailView.Contact("DEMO 담당", "demo@paycore.test", "01000000000", true)),
+                        // 기대값 변경(BIZ-KYC-CONTACT-001 S2 — D-GOV-040 ⑤⑥, v5): 업무 담당자 2명·역할(정규 순서).
+                        listOf(
+                            BusinessDetailView.Contact("DEMO 담당", "demo@paycore.test", "01000000000", true, listOf("PRIMARY")),
+                            BusinessDetailView.Contact("DEMO 정산", "settle@paycore.test", "01000000001", false, listOf("CONTRACT", "SETTLEMENT")),
+                        ),
                         // 기대값 변경(ADMIN-BIZ-UI-FB-001 B4 §4.7 — 추가형): 현재 영업 담당자·최신 배정 순번·필수 표시.
                         BusinessDetailView.SalesManager(salesManager, 1, at("2026-11-17T01:00:00Z")), 1, true,
                     ),

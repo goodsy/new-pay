@@ -9,7 +9,7 @@ import { draftMinimalDetail } from '../test/businessFixtures'
 /**
  * 사용자 요청(2026-11-30): "등록하기 UI를 수정 및 상세보기 UI와 동일하게" — 사업자 등록 2단계 입력 폼(사업자 등록 탭, workspace)과 사업자 상세 편집 폼(layout 'detail')이
  * 같은 섹션·칸 배치를 쓴다. 기대값 변경(D-GOV-038 — BIZ-KYC-CONTACT-001 S1 §10.1): 섹션 사업자 정보(옛 '회사' — 2열 grid 줄 짝 구분|번호 · 상호|영문 상호 · (법인번호)|개업일 ·
- * 업태|종목, 그 아래 전체 폭 주소) / 대표자 / 사업자 담당자(+ 아래 '사업체 연락처(선택)' 줄 — 사업체 전화·이메일) / 영업 담당자.
+ * 업태|종목, 그 아래 전체 폭 주소) / 대표자 / 업무 담당자(+ 아래 '사업체 연락처(선택)' 줄 — 사업체 전화·이메일) / 영업 담당자.
  * 칸 이름·순서·열·입력 폭이 같다. 저장 줄·안내·1단계 번호 확인 같은 등록 고유 동작은 따로(기존 시험이 지킨다).
  * 명시 Demo Fixture: 시험 입력 전용 사업자등록번호(실제 번호 아님)·임시저장 사업자 fixture(draftMinimalDetail — 같은 '영업 담당자' 섹션이 보이는 상태).
  */
@@ -59,14 +59,14 @@ describe('사업자 등록 2단계 폼 = 사업자 상세 편집 폼과 같은 �
     const edited = render(<BusinessProfileFormScreen api={fakeApi()} mode={{ kind: 'edit', detail: draftMinimalDetail(2) }} layout="detail" memory={createScreenMemory()} onSaved={vi.fn()} onOpenBusiness={vi.fn()} />)
     const editStructure = structureOf(edited.container.querySelector('form')!)
 
-    expect(createStructure.map((s) => s.section)).toEqual(['사업자 정보', '대표자', '사업자 담당자', '영업 담당자']) // 기대값 변경(D-GOV-038)
+    expect(createStructure.map((s) => s.section)).toEqual(['사업자 정보', '대표자', '업무 담당자', '영업 담당자']) // 기대값 변경(D-GOV-038)
     // 번호 줄만 모드 고유(기대값 변경(D-GOV-038): 구조에 줄 목록·grid 칸 두 곳이 있어 둘 다 맞춘다 — replaceAll): 수정은 '변경 미지원' 설명 말풍선, 등록은 D-BIZ-005 경고(저장 후 변경 불가)를 입력 열 아래 늘 보이는 글자 + '번호 다시 입력'. 나머지는 글자 그대로 같다.
     const sameAsCreate = JSON.parse(JSON.stringify(editStructure).replaceAll('사업자등록번호 [?] (fw-sm)', '사업자등록번호 (fw-sm)'))
     expect(JSON.stringify(editStructure)).toContain('사업자등록번호 [?] (fw-sm)')
     expect(createStructure).toEqual(sameAsCreate)
     // '?' 말풍선은 설명이 필요한 칸에만(등록·수정 같은 자리).
     const helpRows = createStructure.flatMap((s) => s.rows).filter((r) => r.includes('[?]'))
-    expect(helpRows).toEqual(['대표자 1 유형 [?] (fw-sm)', '사업자 담당자 이름 [?] (fw-md)', '영업 담당자 [?] (fw-md)'])
+    expect(helpRows).toEqual(['대표자 1 유형 [?] (fw-sm)', '업무 담당자 이름 [?] (fw-md)', '영업 담당자 [?] (fw-md)'])
     const company = createStructure[0]!
     // 기대값 변경(D-GOV-038 — §10.1): 옛 열별 묶음(왼쪽 구분…영문 상호 / 오른쪽 업태·종목·사업체 전화·이메일) → 줄 짝 grid. 칸 이름·폭은 그대로, 사업체 전화·이메일은 담당자 섹션으로.
     expect(company.heading).toBe('사업자 정보')
@@ -77,10 +77,11 @@ describe('사업자 등록 2단계 폼 = 사업자 상세 편집 폼과 같은 �
       ['업태 (fw-md)'], ['종목 (fw-md)'],
       ['span2:사업장 우편번호 (fw-xs)', 'span2:사업장 기본주소', 'span2:사업장 상세주소(선택)', 'span2:[ ] 실사업장이 사업장과 다름'],
     ]])
-    expect(company.rows).not.toContain('사업체 전화 (fw-sm)')
+    // 기대값 변경(BIZ-KYC-CONTACT-001 S2 — D-GOV-040 ①, §10.1): 사업체 전화는 선택 — 이름 '사업체 전화(선택)'.
+    expect(company.rows).not.toContain('사업체 전화(선택) (fw-sm)')
     const contacts = createStructure[2]!
-    expect(contacts.rows.slice(-2)).toEqual(['사업체 전화 (fw-sm)', '사업체 이메일(선택)'])
-    expect(contacts.grids).toEqual([[['사업체 전화 (fw-sm)'], ['사업체 이메일(선택)']]])
+    expect(contacts.rows.slice(-2)).toEqual(['사업체 전화(선택) (fw-sm)', '사업체 이메일(선택)'])
+    expect(contacts.grids).toEqual([[['사업체 전화(선택) (fw-sm)'], ['사업체 이메일(선택)']]])
     // 국가 줄 없음(늘 KR — Q-IA-2, 본문은 그대로 KR).
     expect(screen.queryByLabelText('국가')).toBeNull()
   })
@@ -94,7 +95,8 @@ describe('사업자 등록 2단계 폼 = 사업자 상세 편집 폼과 같은 �
     await user.click(screen.getByRole('button', { name: '등록 여부 확인' }))
     await screen.findByRole('region', { name: '사업자 정보' }) // 기대값 변경(D-GOV-038): 카드 이름 '회사' → '사업자 정보'
     expect(tip('대표자 1 유형')).toHaveTextContent('단독 대표는 1명일 때만, 2명 이상이면 공동·각자를 고르세요.')
-    expect(tip('사업자 담당자 이름')).toHaveTextContent('사업자 측에서 PayCore와 연락하는 담당자 1명입니다(PayCore 내부 등록·영업 담당자와 다릅니다).')
+    // 기대값 변경(BIZ-KYC-CONTACT-001 S2 — D-GOV-040 ⑤⑧, §10.4 문구 원문).
+    expect(tip('업무 담당자 이름')).toHaveTextContent('사업자 측에서 PayCore와 실제로 연락하는 담당자입니다. 등록 완료에는 주 담당자 1명 이상이 필요합니다(PayCore 내부 등록·영업 담당자와 다릅니다).')
     expect(tip('영업 담당자')).toHaveTextContent('활성 운영자 중에서 고릅니다(임시저장에는 보내지 않습니다).')
     expect(tip('영업 담당자')).toHaveAttribute('role', 'tooltip')
     // 등록의 번호 줄: 말풍선 없음 — '저장 후 변경할 수 없습니다'(D-BIZ-005)는 결과 경고라 입력 열 아래 늘 보인다.

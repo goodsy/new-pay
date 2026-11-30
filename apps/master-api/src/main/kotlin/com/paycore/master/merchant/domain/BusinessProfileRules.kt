@@ -11,10 +11,10 @@ object BusinessProfileRules {
     const val MAX_CATEGORIES_PER_TYPE = 10
     const val MAX_ADDRESSES = 2
     /**
-     * ADMIN-BIZ-UI-FB-001 B4(명세 rev 0.3a §4.2 — D-GOV-028 ②, BR-BIZ-403·414): 사업자 담당자는 1명(업무 규칙 — 옛 기술 상한 5 대체). 2명 이상 = `contacts` TOO_MANY(parser는 구조 상한으로
-     * 먼저 REQUEST_MALFORMED). 저장된 옛 제안·이력의 5명 원문은 읽기만 한다(재검사는 실행 때 — V28이 위반 대기 제안 사업자의 version을 올려 업무 거절로 닫는다).
+     * BIZ-KYC-CONTACT-001 S2(§4.2 — D-GOV-040 ⑤, BR-BIZ-470·490): 업무 담당자는 여러 명 — 기술 상한 5명(기존 `ck_bcon_order` 1~5, 서명 채널 본문 16 KiB 안). 옛 B4 '1명' 규칙(BR-BIZ-403·414) 대체.
+     * 6명 이상 = `contacts` TOO_MANY(parser는 구조 상한으로 먼저 REQUEST_MALFORMED).
      */
-    const val MAX_CONTACTS = 1
+    const val MAX_CONTACTS = 5
     const val MAX_ERRORS = 50
 
     @Suppress("CyclomaticComplexMethod", "LongMethod")
@@ -64,15 +64,13 @@ object BusinessProfileRules {
 
         val contacts = profile.contacts
         if (contacts.size > MAX_CONTACTS) add("contacts", BusinessFieldErrorCode.TOO_MANY)
-        val primaries = contacts.count { it.primary }
-        if (primaries > 1) add("contacts", BusinessFieldErrorCode.PRIMARY_MULTIPLE)
-        // B4 §4.2(BR-BIZ-414): 담당자 1명이면 그 사람이 기본 담당자다(상태 무관 — DRAFT 0~1명, REGISTERED 정확히 1명).
-        if (contacts.size == 1 && primaries == 0) add("contacts", BusinessFieldErrorCode.PRIMARY_REQUIRED)
+        // BIZ-KYC-CONTACT-001 S2(§4.2 — BR-BIZ-490): 담당자마다 역할 1개 이상(상태 무관), 같은 사람(이름·이메일·전화) 두 행 DUPLICATE. 같은 역할 여러 명·주 담당자 여러 명 허용.
+        contacts.forEachIndexed { i, c -> if (c.roles.isEmpty()) add("contacts[$i].roles", BusinessFieldErrorCode.ROLE_REQUIRED) }
+        contacts.forEachIndexed { i, c -> if (contacts.subList(0, i).any { it.samePersonAs(c) }) add("contacts[$i].name", BusinessFieldErrorCode.DUPLICATE) }
 
         if (target == BusinessRegistrationStatus.REGISTERED) {
-            // 지침서 §4·정책 §5 REGISTERED 필수. 선택: 사업체 이메일·영문 상호·실사업장 주소·상세주소(C-31).
+            // 지침서 §4·정책 §5 REGISTERED 필수. 선택: 사업체 전화·이메일(BIZ-KYC-CONTACT-001 S2 — D-GOV-040 ①, BR-BIZ-473)·영문 상호·실사업장 주소·상세주소(C-31).
             if (registration.openingDate == null) add("registration.openingDate", BusinessFieldErrorCode.REQUIRED)
-            if (registration.phoneNumber == null) add("registration.phoneNumber", BusinessFieldErrorCode.REQUIRED)
             if (type == BusinessType.CORPORATION && registration.corporateRegistrationNumber == null) {
                 add("registration.corporateRegistrationNumber", BusinessFieldErrorCode.REQUIRED)
             }
@@ -81,12 +79,8 @@ object BusinessProfileRules {
             if (categories.none { it.type == BusinessCategoryType.BUSINESS_TYPE } || categories.none { it.type == BusinessCategoryType.BUSINESS_ITEM }) {
                 add("categories", BusinessFieldErrorCode.BUSINESS_TYPE_ITEM_REQUIRED)
             }
-            // B4 §4.2(BR-BIZ-414 — 옛 F-006 "기본 등록 담당자 1명" 대체): 사업자 담당자 정확히 1명(기본 담당자). 1명 비기본은 위 공통 규칙, 2명 이상은 TOO_MANY.
-            if (contacts.isEmpty()) {
-                add("contacts", BusinessFieldErrorCode.REQUIRED)
-            } else if (primaries == 0) {
-                add("contacts", BusinessFieldErrorCode.PRIMARY_REQUIRED)
-            }
+            // BIZ-KYC-CONTACT-001 S2(§7 — D-GOV-040 ⑧, BR-BIZ-472 — 옛 B4 '정확히 1명' BR-BIZ-414 대체): 주 담당자 1명 이상. 전화·이메일은 모든 담당자 필수 값 객체라 여기 닿으면 유효하다.
+            if (contacts.none { it.primary }) add("contacts", BusinessFieldErrorCode.PRIMARY_CONTACT_REQUIRED)
         }
         return errors.distinct().sortedWith(compareBy({ it.path }, { it.code.name })).take(MAX_ERRORS)
     }

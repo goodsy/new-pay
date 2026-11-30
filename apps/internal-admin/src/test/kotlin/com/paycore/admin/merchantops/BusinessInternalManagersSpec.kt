@@ -22,7 +22,8 @@ import java.time.Duration
 class BusinessInternalManagersSpec : BehaviorSpec({
 
     val json = JsonMapper.builder().build()
-    val golden = json.readTree(requireNotNull(javaClass.getResourceAsStream("/contracts/business-profile-response-shapes-v4.golden.json")).readAllBytes())
+    // 기대값 변경(BIZ-KYC-CONTACT-001 S2 — D-GOV-040 ⑤⑥): MASTER 현재 응답 = 골든 v5(상세 업무 담당자 roles).
+    val golden = json.readTree(requireNotNull(javaClass.getResourceAsStream("/contracts/business-profile-response-shapes-v5.golden.json")).readAllBytes())
     @Suppress("UNCHECKED_CAST")
     fun read(name: String, shape: MasterResponseShape, edit: (tools.jackson.databind.node.ObjectNode) -> Unit = {}): Map<String, Any?> =
         shape.read((golden.get(name).deepCopy() as tools.jackson.databind.node.ObjectNode).also(edit)) as Map<String, Any?>

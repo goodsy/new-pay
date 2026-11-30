@@ -58,7 +58,8 @@ data class BusinessDetailView(
 
     data class Address(val addressType: String, val postalCode: String, val baseAddress: String, val detailAddress: String?)
 
-    data class Contact(val name: String, val email: String, val phoneNumber: String, val primary: Boolean)
+    /** 업무 담당자(BIZ-KYC-CONTACT-001 S2): [roles] = 역할 이름(정규 순서 — 주 담당자·계약·정산·기술·보안), [primary] = 호환 파생(PRIMARY 포함). */
+    data class Contact(val name: String, val email: String, val phoneNumber: String, val primary: Boolean, val roles: List<String>)
 
     /** 현재 영업 담당자(원 참조 — 계정 키는 ADMIN 투영에서만 제거, toString에 싣지 않는다). */
     data class SalesManager(val managerRef: String, val assignmentSeq: Int, val since: Instant) {

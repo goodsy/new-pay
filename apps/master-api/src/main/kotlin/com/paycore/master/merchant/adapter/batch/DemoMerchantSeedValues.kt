@@ -15,6 +15,7 @@ import com.paycore.master.merchant.domain.BusinessRegistrationNumber
 import com.paycore.master.merchant.domain.BusinessRepresentative
 import com.paycore.master.merchant.domain.BusinessType
 import com.paycore.master.merchant.domain.CategoryName
+import com.paycore.master.merchant.domain.ContactRole
 import com.paycore.master.merchant.domain.CurrencyCode
 import com.paycore.master.merchant.domain.DecisionReason
 import com.paycore.master.merchant.domain.DisplayName
@@ -64,7 +65,7 @@ object DemoMerchantSeedValues {
                 BusinessCategory(BusinessCategoryType.BUSINESS_ITEM, CategoryName("DEMO 종목")),
             ),
             addresses = listOf(BusinessAddress(BusinessAddressType.REGISTERED, PostalCode("00000"), AddressLine("DEMO 주소 (운영값 아님)"), null)),
-            contacts = listOf(BusinessContact(PersonName("DEMO 담당"), EmailAddress("demo@paycore.test"), PhoneNumber("01000000000"), primary = true)),
+            contacts = listOf(BusinessContact(PersonName("DEMO 담당"), EmailAddress("demo@paycore.test"), PhoneNumber("01000000000"), roles = setOf(ContactRole.PRIMARY))), // BIZ-KYC-CONTACT-001 S2: 주 담당자
         ),
         merchantName = DisplayName("DEMO 가맹점 (운영값 아님)"),
         // MERCHANT-CODE-001 C-6: 새 DB seed 코드. 예약어 접두 `demo`의 유일한 예외(MerchantCodeReservedWords.DEMO_SEED_CODES).

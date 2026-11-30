@@ -113,7 +113,7 @@ export function BusinessSalesManagerSection({ detail, api, memory, canEdit, newS
           {required && <span className="text-xs text-muted-foreground">새 등록 완료 사업자 — 해제할 수 없고 바꾸기만 할 수 있습니다</span>}
         </Row>
       </dl>
-      <p className="m-0 text-xs text-muted-foreground">등록 담당자·영업 담당자는 PayCore 운영자이며, 사업자 측 연락 담당자(사업자 담당자)·계약 접수의 계약 담당자와 다릅니다.</p>
+      <p className="m-0 text-xs text-muted-foreground">등록 담당자·영업 담당자는 PayCore 운영자이며, 사업자 측 연락 담당자(업무 담당자)·계약 접수의 계약 담당자와 다릅니다.</p>
       {changeable && !editor && (
         <div className="flex flex-wrap gap-2">
           <Button type="button" variant="outline" size="sm" onClick={() => open('assign')}>{manager ? '영업 담당자 변경' : '영업 담당자 지정'}</Button>

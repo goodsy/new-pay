@@ -43,13 +43,20 @@ object BusinessProfileBodyParser {
     private val CATEGORY = setOf("categoryType", "name")
     private val ADDRESS = setOf("addressType", "postalCode", "baseAddress", "detailAddress")
     private val CONTACT = setOf("name", "email", "phoneNumber", "primary")
+
+    /**
+     * BIZ-KYC-CONTACT-001 S2(§6.2·§6.7 — MASTER `BusinessProfileRequestParser`와 같은 구조 규칙): 담당자 행의 **선택 key** `roles`(문자열 배열 — 역할 집합). 문자열 아님·같은 이름 두 번·
+     * (이름이 모두 알려졌을 때) `primary` ≠ `roles ∋ PRIMARY` = 구조 위반. 모르는 이름은 값 규칙(`contacts[i].roles` FORMAT — [com.paycore.admin.merchantops.application.BusinessProfileInputRules]).
+     */
+    private const val ROLES = "roles"
+    private val CONTACT_ROLES = listOf("PRIMARY", "CONTRACT", "SETTLEMENT", "TECHNICAL", "SECURITY")
     private val CREATE_STATUSES = setOf("DRAFT", "REGISTERED")
 
     // 목록 전체 상한(구조 — MASTER와 같다, C-19). 업태·종목 유형별 10 초과는 값 규칙(categories TOO_MANY — MINOR-2).
     private const val MAX_REPRESENTATIVES = 5
     private const val MAX_CATEGORIES = 20
     private const val MAX_ADDRESSES = 2
-    private const val MAX_CONTACTS = 1
+    private const val MAX_CONTACTS = 5 // BIZ-KYC-CONTACT-001 S2(D-GOV-040 ⑤ — 옛 B4 1명 대체, MASTER 구조 상한과 같다)
 
     /**
      * [resolveSalesManager]: 영업 담당자 불투명 참조 → 계정 키(이 세션 대응표 — 풀 수 없으면 null). 기본값은 늘 null(참조를 받지 않는 호출자 — 승인 요청 본문 등).
@@ -101,12 +108,21 @@ object BusinessProfileBodyParser {
                 exact(it, ADDRESS).let { a -> BusinessAddressInput(text(a, "addressType"), text(a, "postalCode"), text(a, "baseAddress"), optText(a, "detailAddress")) }
             },
             contacts = array(root.get("contacts"), MAX_CONTACTS).map {
-                exact(it, CONTACT).let { c ->
+                val hasRoles = it.isObject && it.has(ROLES)
+                exact(it, if (hasRoles) CONTACT + ROLES else CONTACT).let { c ->
                     val primary = c.get("primary").also { p -> if (!p.isBoolean) throw Malformed() }.asBoolean()
-                    BusinessContactInput(text(c, "name"), text(c, "email"), text(c, "phoneNumber"), primary)
+                    BusinessContactInput(text(c, "name"), text(c, "email"), text(c, "phoneNumber"), primary, if (hasRoles) roles(c.get(ROLES), primary) else null)
                 }
             },
         )
+    }
+
+    /** `roles` 구조 규칙(위 [ROLES] 주석). 이름 집합이 다 알려졌을 때만 `primary`와 대조한다(모르는 이름은 값 규칙 FORMAT — MASTER와 같은 판정 순서). */
+    private fun roles(node: JsonNode?, primary: Boolean): List<String> {
+        val names = array(node, CONTACT_ROLES.size).map { r -> if (!r.isString) throw Malformed() else r.asString() }
+        if (names.toSet().size != names.size) throw Malformed()
+        if (names.all { it in CONTACT_ROLES } && ("PRIMARY" in names) != primary) throw Malformed()
+        return names
     }
 
     /** 구조 위반 신호(제어 흐름 전용 — 스택 추적 없음). */

@@ -18,6 +18,11 @@ internal object BusinessCommandBodies {
         body["addresses"] = c.addresses.map {
             linkedMapOf("addressType" to it.addressType, "postalCode" to it.postalCode, "baseAddress" to it.baseAddress, "detailAddress" to it.detailAddress)
         }
-        body["contacts"] = c.contacts.map { linkedMapOf("name" to it.name, "email" to it.email, "phoneNumber" to it.phoneNumber, "primary" to it.primary) }
+        // BIZ-KYC-CONTACT-001 S2(§6.1): `roles`는 화면 본문에 있을 때만 보낸다(없으면 MASTER가 같은 현재 행 역할 유지 — 옛 본문 의미). 입력 순서 그대로(MASTER가 집합으로 정규화).
+        body["contacts"] = c.contacts.map {
+            linkedMapOf<String, Any?>("name" to it.name, "email" to it.email, "phoneNumber" to it.phoneNumber, "primary" to it.primary).apply {
+                it.roles?.let { roles -> put("roles", roles) }
+            }
+        }
     }
 }

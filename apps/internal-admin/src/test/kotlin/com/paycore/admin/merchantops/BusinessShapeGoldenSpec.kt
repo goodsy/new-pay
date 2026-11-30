@@ -19,7 +19,8 @@ class BusinessShapeGoldenSpec : BehaviorSpec({
 
     val mapper = JsonMapper.builder().build()
     // BIZ-GUIDE-ALIGN-001 S2·S3(한 배포 단위 — 골든 v4): 목록 `next` 값 커서, 번호 조회 항목·중복 existing `merchantCount`. v3 사본은 보존만(바이트 동일 대조).
-    val resource = BusinessShapeGoldenSpec::class.java.getResource("/contracts/business-profile-response-shapes-v4.golden.json")!!
+    // 기대값 변경(BIZ-KYC-CONTACT-001 S2 — D-GOV-040 ⑤⑥): 현재 계약 = v5(상세 업무 담당자 2명·`roles`). v4 사본은 보존만(바이트 동일 대조).
+    val resource = BusinessShapeGoldenSpec::class.java.getResource("/contracts/business-profile-response-shapes-v5.golden.json")!!
     val golden: JsonNode = mapper.readTree(resource.readText(Charsets.UTF_8))
     fun copy(name: String): ObjectNode = golden.get(name).deepCopy() as ObjectNode
     fun parses(shape: MasterResponseShape, node: JsonNode): Boolean = runCatching { shape.read(node) }.isSuccess
@@ -34,9 +35,11 @@ class BusinessShapeGoldenSpec : BehaviorSpec({
 
     Given("BIZ-3 인계 ① the golden produced by MASTER (BIZ-2)") {
         Then("the ADMIN copy is byte-identical to the MASTER golden (no silent drift between the two apps)") {
-            val master = File(System.getProperty("user.dir")).resolve("../master-api/src/test/resources/contracts/business-profile-response-shapes-v4.golden.json")
+            val master = File(System.getProperty("user.dir")).resolve("../master-api/src/test/resources/contracts/business-profile-response-shapes-v5.golden.json")
             master.isFile shouldBe true
             resource.readBytes().toList() shouldBe master.readBytes().toList()
+            val masterV4 = File(System.getProperty("user.dir")).resolve("../master-api/src/test/resources/contracts/business-profile-response-shapes-v4.golden.json")
+            BusinessShapeGoldenSpec::class.java.getResource("/contracts/business-profile-response-shapes-v4.golden.json")!!.readBytes().toList() shouldBe masterV4.readBytes().toList()
             // 보존 사본(v3)도 MASTER 사본과 바이트 동일(읽기 대조용 — 지금 모양 검사는 v4).
             val masterV3 = File(System.getProperty("user.dir")).resolve("../master-api/src/test/resources/contracts/business-profile-response-shapes-v3.golden.json")
             BusinessShapeGoldenSpec::class.java.getResource("/contracts/business-profile-response-shapes-v3.golden.json")!!.readBytes().toList() shouldBe masterV3.readBytes().toList()
@@ -231,17 +234,26 @@ class BusinessShapeGoldenSpec : BehaviorSpec({
             ) shouldBe false
         }
 
-        Then("ADMIN-BIZ-UI-FB-001 B4 T4-06: detail contacts ≤ 1 (2 → unreadable 503), registeredBy·salesManager·latestAssignmentSeq·salesManagerRequired exact; old proposal originals and history rows keep 5 contacts") {
+        Then("B4 T4-06 / BIZ-KYC-CONTACT-001 T2-06: detail contacts ≤ 5 with roles (6 → unreadable 503), registeredBy·salesManager·latestAssignmentSeq·salesManagerRequired exact; proposal originals and history rows keep 5 contacts") {
             fun detail() = copy("detail")
             fun business(node: ObjectNode) = node.get("business") as ObjectNode
             fun manager(node: ObjectNode) = node.get("salesManager") as ObjectNode
             val goldenDetail = golden.get("detail")
             goldenDetail.get("business").get("registeredBy").asString() shouldBe "admin:adm_01JC00000000000000000000V1"
             goldenDetail.get("salesManager").propertyNames().toList() shouldBe listOf("managerRef", "assignmentSeq", "since")
-            goldenDetail.get("contacts").size() shouldBe 1
-            // 사업자 담당자 1명(D-GOV-028 ②): 2명은 해석 불가, 0명(DRAFT)은 통과.
-            parses(MasterResponseShape.BUSINESS_DETAIL, detail().also { (it.get("contacts") as ArrayNode).add(it.get("contacts").get(0).deepCopy()) }) shouldBe false
+            // 기대값 변경(BIZ-KYC-CONTACT-001 S2 — D-GOV-040 ⑤, 옛 B4 '2명 해석 불가' 대체): 업무 담당자 2명(v5 골든)·5명 통과, 6명 해석 불가, 0명(DRAFT) 통과.
+            goldenDetail.get("contacts").size() shouldBe 2
+            parses(MasterResponseShape.BUSINESS_DETAIL, detail().also { a -> repeat(3) { (a.get("contacts") as ArrayNode).add(a.get("contacts").get(1).deepCopy()) } }) shouldBe true
+            parses(MasterResponseShape.BUSINESS_DETAIL, detail().also { a -> repeat(4) { (a.get("contacts") as ArrayNode).add(a.get("contacts").get(1).deepCopy()) } }) shouldBe false
             parses(MasterResponseShape.BUSINESS_DETAIL, detail().also { it.set("contacts", mapper.createArrayNode()) }) shouldBe true
+            // 역할: 옛 v4 모양(roles 없음)·빈 배열·모르는 이름·중복·문자열이 아닌 값 해석 불가(fail-closed).
+            fun firstContact(node: ObjectNode) = (node.get("contacts") as ArrayNode).get(0) as ObjectNode
+            parses(MasterResponseShape.BUSINESS_DETAIL, detail().also { firstContact(it).remove("roles") }) shouldBe false
+            parses(MasterResponseShape.BUSINESS_DETAIL, detail().also { firstContact(it).putArray("roles") }) shouldBe false
+            parses(MasterResponseShape.BUSINESS_DETAIL, detail().also { firstContact(it).putArray("roles").add("PRIMARY").add("OWNER") }) shouldBe false
+            parses(MasterResponseShape.BUSINESS_DETAIL, detail().also { firstContact(it).putArray("roles").add("PRIMARY").add("PRIMARY") }) shouldBe false
+            parses(MasterResponseShape.BUSINESS_DETAIL, detail().also { firstContact(it).putArray("roles").add(1) }) shouldBe false
+            parses(MasterResponseShape.BUSINESS_DETAIL, detail().also { firstContact(it).putArray("roles").add("PRIMARY").add("CONTRACT").add("SETTLEMENT").add("TECHNICAL").add("SECURITY") }) shouldBe true
             // 등록 담당자 원 참조: 행위자 문법(관리자·Demo seed·이관 시스템 행위자 통과), 누락·null·형식 밖 거부.
             listOf("admin:adm_01JC00000000000000000000V2", "system:demo-seed", "system:migration").forEach { v ->
                 withClue(v) { parses(MasterResponseShape.BUSINESS_DETAIL, detail().also { business(it).put("registeredBy", v) }) shouldBe true }
@@ -284,6 +296,31 @@ class BusinessShapeGoldenSpec : BehaviorSpec({
                 (row.get("ended") as ArrayNode).let { ended -> repeat(3) { ended.add(ended.get(0).deepCopy()) } }
             }
             parses(MasterResponseShape.BUSINESS_HISTORY, consolidated) shouldBe true
+            // BIZ-KYC-CONTACT-001 S2(§6.8 — rev 0.3a MINOR-1 (b)): 이력·제안 원문 담당자 행의 `roles`(이력 = enum 순서 문자열, 원문 = 배열 — 기본값이면 키 없음).
+            val withRoles = copy("history").also { h ->
+                val items = h.get("items") as ArrayNode
+                val row = (0 until items.size()).map { items.get(it) }.first { it.get("changeType")?.asString() == "BusinessContactsConsolidated" }.get("changes").get(0) as ObjectNode
+                ((row.get("ended") as ArrayNode).get(0) as ObjectNode).let { r -> r.remove("order"); r.put("roles", "CONTRACT,SETTLEMENT"); r.put("order", 1) }
+            }
+            parses(MasterResponseShape.BUSINESS_HISTORY, withRoles) shouldBe true
+            listOf("OWNER", "PRIMARY,", ",PRIMARY", "PRIMARY SETTLEMENT", "").forEach { v ->
+                withClue(v) {
+                    val bad = withRoles.deepCopy().also { h ->
+                        val items = h.get("items") as ArrayNode
+                        val row = (0 until items.size()).map { items.get(it) }.first { it.get("changeType")?.asString() == "BusinessContactsConsolidated" }.get("changes").get(0) as ObjectNode
+                        ((row.get("ended") as ArrayNode).get(0) as ObjectNode).put("roles", v)
+                    }
+                    parses(MasterResponseShape.BUSINESS_HISTORY, bad) shouldBe false
+                }
+            }
+            parses(
+                MasterResponseShape.BUSINESS_PROPOSAL_ORIGINAL,
+                original.deepCopy().also { (((it.get("content") as ObjectNode).get("contacts") as ArrayNode).get(0) as ObjectNode).putArray("roles").add("SETTLEMENT") },
+            ) shouldBe true
+            parses(
+                MasterResponseShape.BUSINESS_PROPOSAL_ORIGINAL,
+                original.deepCopy().also { (((it.get("content") as ObjectNode).get("contacts") as ArrayNode).get(0) as ObjectNode).putArray("roles") },
+            ) shouldBe false
         }
 
         Then("ADMIN-BIZ-UI-FB-001 B4 T4-18: the history salesManager entry is a dedicated variant — refs or null only; arbitrary strings, other system:* and the generic value forms with field salesManager fail") {

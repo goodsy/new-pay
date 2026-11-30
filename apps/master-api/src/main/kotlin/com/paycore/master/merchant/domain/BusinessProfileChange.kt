@@ -101,11 +101,17 @@ class BusinessProfileChange private constructor(
                     "detailAddress" to addr.detailAddress?.value?.let(BusinessPiiMask::detailAddress),
                 )
             }?.let { entries += it }
+            // BIZ-KYC-CONTACT-001 S2(§6.8 — rev 0.3a MINOR-1 (b)): 업무 담당자 행 동일성 = 내용(역할 포함) + 순서 — 역할만 바뀌어도 종료 + 추가(일반). `roles`는 기본값({PRIMARY})이 아닐 때만
+            // enum 순서로 이은 문자열(옛 이력·옛 제안 changes와 같은 모양, 제안 Mapper의 스칼라 값 규칙 그대로). 역할은 개인정보가 아니라 원문.
             rows("contacts", b?.contacts.orEmpty().mapIndexed { i, c -> c to i + 1 }, a.contacts.mapIndexed { i, c -> c to i + 1 }) { c, order ->
-                mapOf(
-                    "name" to BusinessPiiMask.name(c.name.value), "email" to BusinessPiiMask.email(c.email.value), "phoneNumber" to BusinessPiiMask.phone(c.phoneNumber.value),
-                    "primary" to c.primary, "order" to order,
-                )
+                buildMap {
+                    put("name", BusinessPiiMask.name(c.name.value))
+                    put("email", BusinessPiiMask.email(c.email.value))
+                    put("phoneNumber", BusinessPiiMask.phone(c.phoneNumber.value))
+                    put("primary", c.primary)
+                    if (c.roles != ContactRole.DEFAULT) put("roles", rolesText(c.roles))
+                    put("order", order)
+                }
             }?.let { entries += it }
             // BIZ-CRIT-APPROVAL-001 §3.6: 정정 대상 = 기존 값이 있던 구분·법인등록번호의 중요 변경(첫 입력은 위 importance 규칙상 중요가 아니다).
             val subjectCorrection = importantFields.any { it in SUBJECT_FIELDS }
@@ -114,6 +120,9 @@ class BusinessProfileChange private constructor(
                 representativeChanged = before != null && reps != null, subjectCorrection = subjectCorrection,
             )
         }
+
+        /** 변경 행·이력의 역할 표기(rev 0.3a MINOR-1 (b)): enum 선언 순서로 `,` 연결 — 예 `PRIMARY,SETTLEMENT`. */
+        fun rolesText(roles: Set<ContactRole>): String = ContactRole.ordered(roles).joinToString(",") { it.name }
 
         /** 동일성 키 = (내용, 순서). 바뀐 것이 없으면 null. */
         private fun <T> rows(

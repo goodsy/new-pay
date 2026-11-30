@@ -1,8 +1,9 @@
-# BIZ-KYC-CONTACT-001 사업자 정보 화면 정리·업종분류 코드·대표자/실소유자 KYC·업무 담당자 복수 역할 명세 (초안 rev 0.3)
+# BIZ-KYC-CONTACT-001 사업자 정보 화면 정리·업종분류 코드·대표자/실소유자 KYC·업무 담당자 복수 역할 명세 (rev 0.3a)
 
 - rev 0.1(2026-11-30): 첫 초안(질문 Q-KYC-1~8).
 - rev 0.2(2026-11-30, **커밋 `f42dd86`**): 사용자 답 D-GOV-043 + rev 0.1 리뷰(MAJOR 4·MINOR 10·NIT 5) 반영. 대응표 §19.
 - **rev 0.3(2026-11-30, 미커밋)**: 사용자 답 **D-GOV-044**(Q-KYC-9~11 — 실소유자 2인은 모든 상태, '대표자와 동일' = 실시간 참조·연결 대표자 지분율·생년월일·삭제는 실소유자 2인 경로로만, 근거 원문) + rev 0.2 재리뷰 CHANGES_REQUIRED(MAJOR 3·MINOR 8·NIT 4)와 Coordinator 결정 반영. 대응표 §20. **문서만** — 소스·시험·migration·대장·DECISIONS·`harness/*.json`·PII 문서 변경 없음, 커밋 없음. 구현자 자기 완료 판정 아님.
+- **rev 0.3a(2026-11-30, S2 S-1, 미커밋)**: 3차 리뷰의 S2 항목(MINOR-1~5)과 Coordinator 결정 반영 — 제안 변경 행의 역할 표현, `fp2` 꼬리·고정 자리·비충돌 논증, digest 성립 조건 (a)(b) 판정 방법, precheck 위치(V32 첫 문장)·복구 절차, `roles` 없음 + 주 담당자 여부 불일치 처리. 대응표 §21. S2 구현 기록 §22.
 - 기준 revision: `main` `9a787e2`(BIZ-GUIDE-ALIGN-001 DONE. 작업 트리에 S1 화면 작업 `BusinessProfileFormScreen*` 미커밋 — 이 문서는 그 파일을 바꾸지 않았다). §3 file:line은 rev 0.1 조사(`e61e120`) 값이며 그 뒤 커밋은 문서·화면만이라 MASTER·ADMIN 서버 줄 번호는 그대로다. 각 단계 S-1에서 다시 확인한다.
 - 근거 결정(원문 `docs/DECISIONS.md:294-300`): **D-GOV-038**(화면), **D-GOV-039**(대표자 항목), **D-GOV-040**(연락처 구조), **D-GOV-041**(실소유자), **D-GOV-042**(업종분류), **D-GOV-043**(Q-KYC-1~8 답), **D-GOV-044**(Q-KYC-9~11 답). 조사: `docs/governance/INDUSTRY-CLASSIFICATION-RESEARCH.md` §4.1·§5·§6.
 - 관련: BR-BIZ-010·042·292·294~302·306·307·309·373~395·403·407·414, BUSINESS-PROFILE-001, MERCHANT-FLOW-001 §4A.10~§4A.15(FLOW-7·FLOW-10 — **미구현**), BIZ-CRIT-APPROVAL-001, ADMIN-BIZ-UI-FB-001 B4, PII-MASKING-POLICY, ARCHITECTURE-CONVENTIONS §14, `docs/TECHNOLOGY-AND-PRINCIPLES.md`.
@@ -218,6 +219,8 @@ enum class IndustryReviewLevel { STANDARD, ENHANCED, RESTRICTED }   // 일반·�
 - ALGORITHM 명시: 열 추가 `INSTANT`, 새 표 `CREATE TABLE`, 색인 삭제 `INPLACE, LOCK = NONE`, CHECK·FK·NOT NULL·STORED 생성 열 추가 `COPY, LOCK = SHARED`(작은 표, Demo 즉시, 운영 적용 창 = LIVE Gate).
 - 단계마다 recovery SQL `db/recovery/master/<step>-{precheck,inspect,revert}.sql` + Testcontainers 정확성 시험.
 - **migration 안 precheck 실패 방식(SIGNAL 없음 — 리뷰 MINOR-4)**: Flyway SQL에 저장 프로시저·`SIGNAL`을 쓰지 않는다. DML 파일 첫 문장으로 **위반 행에 기존 CHECK를 일부러 어기는 UPDATE**를 둔다 — 위반 행이 0이면 0행 갱신(무해), 1행 이상이면 CHECK 오류(3819)로 DML TX 전체 rollback·migration 실패. 예 V33: `UPDATE business_contact SET is_primary = 9 WHERE effective_to IS NULL AND is_primary = 0;`(`ck_bcon_primary` `is_primary IN (0, 1)` 위반). 쓸 CHECK가 없는 조건은 같은 파일에서 그 조건을 표현하는 CHECK가 있는 열로 같은 방식을 쓰거나 다음 DDL의 NOT NULL·UNIQUE 추가가 실패하게 둔다(V39 → V40 NOT NULL). 정확성 시험이 '위반 데이터 → migration 실패·데이터 불변'을 고정한다.
+  - **위치(rev 0.3a MINOR-4)**: 단계의 precheck UPDATE는 그 단계 **첫 migration 파일의 첫 문장**(DDL보다 앞)에 둔다 — DDL 암묵 commit 전에 실패해야 스키마가 반쯤 바뀐 상태가 남지 않는다. DML 파일에서 같은 UPDATE를 한 번 더 둘 수 있다(같은 TX 안 방어). 위반 UPDATE 바로 위에는 '이 문장은 일부러 CHECK `<이름>`을 어겨 위반 데이터가 있으면 migration을 멈춘다'는 설명 주석을 둔다.
+  - **복구 절차**: precheck 실패 → 위반 데이터를 수동 판단으로 고침(recovery precheck SQL로 대상 확인) → `flyway repair`(실패 이력 행 정리) → `flyway migrate` 재실행. 실패한 첫 문장은 0행도 바꾸지 못한 채 끝났으므로 되돌릴 것이 없다.
 - **배포**: 단계마다 **전면 정지 배포**(MASTER·ADMIN 정지 → MASTER migrate·기동 → ADMIN migrate·기동 — V28/V29 관례). COPY ALTER는 정지 중에만.
 - **되돌리기(MASTER 이전 판으로) 미지원 지점** — 명시: **V32 뒤**(복수 담당자·복수 주 담당자 데이터가 생기면 옛 코드의 1명 규칙·옛 UNIQUE 재생성 불가), **V38/V40 뒤**(`representative_key` NOT NULL — 옛 코드는 key 없이 대표자 행을 INSERT해 실패), V42 뒤(실소유자 데이터를 옛 코드가 모름 — 읽지 않으므로 기동은 되지만 2인 대기 건이 남는다). 이 지점 뒤의 장애 대응은 **앞으로 수정 배포**다. 각 단계 recovery revert SQL은 '그 migration 중간 실패' 복구용이지 운영 되돌림용이 아니다.
 - 기존 열·데이터 유지: `business_registration.phone_number`·`email`, `business_contact.is_primary`·`contact_role`, 종료 행.
@@ -251,8 +254,11 @@ ALTER TABLE business_contact DROP INDEX uk_bcon_current_primary,  ALGORITHM = IN
 -- 생성 열(current_business_key·current_primary_key)은 남긴다(STORED 열 삭제 = COPY, 읽는 곳 없음).
 ```
 
-- **V33 DML(한 TX)**: 현재 행(`effective_to IS NULL`) 중 `is_primary = 1`에 `PRIMARY` 1행 INSERT. 종료 행에는 역할을 만들지 않는다(종료 행은 Aggregate에 싣지 않고 이력은 `master_change_history` 마스킹 값으로 읽음 — 리뷰 MINOR-9). 불변식 "현재 행 역할 ≥1"은 **현재 행에만** 적용.
-  - precheck: 현재 비기본 행 수 = 0(V28 뒤 기대). V33 첫 문장이 §5.1 방식(`is_primary = 9` UPDATE)으로 위반 시 실패(fail-closed — 수동 판단). recovery precheck SQL은 같은 조건을 배포 전 수동 점검용으로 SELECT.
+- **V32 첫 문장(precheck — rev 0.3a MINOR-3 (a)·MINOR-4, DDL 앞)**:
+  1. `UPDATE business_contact SET is_primary = 9 WHERE effective_to IS NULL AND is_primary = 0;` — 일부러 `ck_bcon_primary`(`is_primary IN (0, 1)`)를 어긴다(현재 비기본 행이 있으면 실패 — V33 백필 전제).
+  2. `UPDATE business_change_proposal p JOIN business b ON b.business_id = p.business_id AND p.base_version = b.version SET p.base_version = -1 WHERE JSON_CONTAINS(JSON_EXTRACT(p.content, '$.contacts[*].primary'), 'false');` — 일부러 `ck_bcp_base_version`(`base_version >= 0`)을 어긴다. **살아 있는 제안만**(V28 `proposal_target`과 같은 JOIN — 실행된 제안은 base < version) 본다: `primary:false` 담당자가 든 대기 제안이 있으면 §5.7 (a) 의미 동치가 깨지므로 실패.
+- **V33 DML(한 TX)**: 첫 문장에 위 1번 UPDATE를 한 번 더 둔다(같은 TX 방어). 그다음 현재 행(`effective_to IS NULL`) 중 `is_primary = 1`에 `PRIMARY` 1행 INSERT. 종료 행에는 역할을 만들지 않는다(종료 행은 Aggregate에 싣지 않고 이력은 `master_change_history` 마스킹 값으로 읽음 — 리뷰 MINOR-9). 불변식 "현재 행 역할 ≥1"은 **현재 행에만** 적용.
+  - precheck: 현재 비기본 행 수 = 0(V28 뒤 기대). V32 첫 문장(과 V33 첫 문장)이 §5.1 방식(`is_primary = 9` UPDATE)으로 위반 시 실패(fail-closed — 수동 판단, 복구 절차 §5.1). recovery precheck SQL은 같은 조건을 배포 전 수동 점검용으로 SELECT.
   - inspect: `SELECT COUNT(*) FROM business_contact c WHERE c.effective_to IS NULL AND NOT EXISTS (SELECT 1 FROM business_contact_role r WHERE r.contact_id = c.contact_id)` = 0, PRIMARY 행 수 = 현재 기본 행 수.
   - revert: `DELETE FROM business_contact_role`(migration 계정) + 색인 재생성(현재 2명 이상이 생겼으면 revert 불가 — 그 경우 앞으로 수정으로 복구).
 - V34 권한: `business_contact_role` `SELECT, INSERT`.
@@ -438,8 +444,8 @@ ALTER TABLE business_change_proposal ADD COLUMN base_ownership_seq INT NULL, ALG
   - S4: 대표자 map에 `key`는 **값이 있을 때만**(옛 content는 key 없음 → 실행 때 '내용 동일 행 DB key 유지' 규칙). 추가 정보·KYC는 2인 제안에 담지 않는다(§4.6 섞인 저장 거절) → contentMap에 추가 없음.
   - S5: 실소유자는 별도 제안 종류(§8.3) — 기존 contentMap 불변.
 - **성립 조건(리뷰 MINOR-3)** — 셋 다 S-1 시험으로 증명하고, 하나라도 깨지면 그 단계는 무효화 DML(V28 선례)로 바꾼다:
-  - (a) **의미 동치**: 배포 시점의 모든 대기 제안 content에서 새 항목의 실제 의미가 기본값과 같다 — 담당자 primary 전부 true(V28 뒤 — 같은 precheck UPDATE 방식으로 `business_change_proposal` content의 `primary:false`를 찾으면 실패), 업종 없음(S3 전 content에 키 자체가 없음), 대표자 key 없음.
-  - (b) **읽기·쓰기 왕복**: Mapper가 옛 content를 읽어 Domain으로 만들고 `contentMap`이 다시 쓴 정규 JSON(`CanonicalJson` 키 사전순)이 **저장된 원문과 바이트 동일**(고정 벡터 T2-09·T3-08·T4-10).
+  - (a) **의미 동치**: 배포 시점의 모든 대기 제안 content에서 새 항목의 실제 의미가 기본값과 같다 — 담당자 primary 전부 true(V28 뒤 — **살아 있는 제안만**(`JOIN business b ON p.base_version = b.version`) 대상으로 V32 첫 문장이 content의 `primary:false`를 찾으면 `ck_bcp_base_version`(base_version = -1)을 일부러 어겨 실패 — §5.3), 업종 없음(S3 전 content에 키 자체가 없음), 대표자 key 없음.
+  - (b) **읽기·쓰기 왕복**(rev 0.3a MINOR-3 (b) — 판정 기준을 digest로 고정): Mapper가 옛 content를 읽어 Domain으로 복원하고 `digestInput()`의 HMAC이 **저장된 `content_digest`와 같다**(실행 판정이 실제로 비교하는 값). MySQL JSON 열은 저장 시 키 순서·공백을 정규화하므로 JSON 바이트 비교는 하지 않는다(고정 벡터 T2-09·T3-08·T4-10).
   - (c) **생략 규칙의 대칭**: 새 키는 '기본값일 때만' 생략하고 기본값이 아니면 항상 낸다 — 같은 Domain 값은 늘 같은 JSON.
 - **생략과 null 구분**: 업종 없음 = `registration.industry` **키 자체를 내지 않음**(`"industry": null`을 쓰지 않음 — 옛 content와 같게). 업종이 있으면 `industry` 객체는 `code`·`listVersion`·`otherText` **세 키를 항상** 가진다(`OTHER`가 아니면 `"otherText": null`). 지분율 등 십진 값은 정규화(§6.9) 뒤의 문자열.
 - `digestInput`의 `baseOwnershipSeq`도 같은 규칙 — 0이면 키를 내지 않는다(옛 제안 digest 유지), 1 이상이면 낸다.
@@ -457,7 +463,7 @@ ALTER TABLE business_change_proposal ADD COLUMN base_ownership_seq INT NULL, ALG
 - **key 없음 규칙 하나(리뷰 MAJOR-2)**: *"key가 없으면 그 값은 현재 저장된 값을 유지한다. 비교 대상 현재 값이 없을 때만 옛 본문 의미로 정한다."*
   - 대표자 `representativeKey` 없음 → 내용 + 순서가 같은 현재 행의 key(없으면 새 key).
   - 대표자 추가 정보·KYC key 없음 → 그 key의 현재 값 유지(새 대표자면 없음).
-  - 담당자 `roles` 없음 → 이름·이메일·전화·순서가 같은 현재 행의 역할 유지, 같은 현재 행이 없으면 `primary`에서 정함(true → `{PRIMARY}`, false → `ROLE_REQUIRED`).
+  - 담당자 `roles` 없음 → 이름·이메일·전화·순서가 같은 현재 행의 역할 유지, 같은 현재 행이 없으면 `primary`에서 정함(true → `{PRIMARY}`, false → `ROLE_REQUIRED`). **같은 현재 행이 있어도 그 행의 PRIMARY 포함 여부가 본문 `primary`와 다르면 같은 행이 없는 것으로 본다**(역할은 `primary`에서 — rev 0.3a MINOR-5: 본문의 명시 값 `primary`가 저장 값보다 우선, 주 담당자 여부가 조용히 뒤집히지 않게).
   - `registration.industry` 없음 → 현재 업종 유지(생성은 미분류).
   - 이 규칙이라 옛 ADMIN으로 되돌려도 옛 ADMIN이 모르는 값(역할·추가 정보·업종)을 지우지 않는다. 단 옛 ADMIN은 담당자 2명 이상 상세를 해석하지 못한다(ADMIN `BusinessShapeGoldenSpec` T4-06) → **S2 데이터가 생긴 뒤 ADMIN을 S2 이전으로 되돌리는 것은 지원하지 않는다**(되돌림 = 앞으로 수정 배포). 화면에 원문이 채워지지 않는 KYC 칸이 '유지'로 처리되는 것도 같은 규칙이다(T2-11).
 - 오류는 path·code만. 시각·날짜·필드 순서 고정, 지분율은 문자열 십진.
@@ -557,7 +563,7 @@ ALTER TABLE business_change_proposal ADD COLUMN base_ownership_seq INT NULL, ALG
 | `…-v6` | `registration.industry` | S3 |
 | `…-v7` | `representatives[]` key·추가 정보·가림 KYC | S4 |
 | `…-v8` | `beneficialOwnership` | S5 |
-| 이력 응답 | 키 불변. `changes`: `contacts` 행 map에 `roles`(값이 `{PRIMARY}`이면 생략 — 옛 이력과 같은 모양), `registration.industry`(코드·이름·버전, 기타 설명 원문), `representatives.details`(영문 이름 마스킹·휴대전화 `****5678`·지분율), `representatives.kyc`·`beneficialOwnership`(값·칸 이름 없음 — BR-BIZ-299 개정) | S2~S5 |
+| 이력 응답 | 키 불변. `changes`: `contacts` 행 map에 `roles`(값이 `{PRIMARY}`이면 생략 — 옛 이력과 같은 모양. 값은 enum 순서로 이은 **문자열** `"PRIMARY,SETTLEMENT"` — rev 0.3a MINOR-1 (b): 2인 제안 `changes` 열도 같은 항목이라 `BusinessChangeProposalMapper.rows()`의 스칼라 값 규칙이 그대로 맞는다), `registration.industry`(코드·이름·버전, 기타 설명 원문), `representatives.details`(영문 이름 마스킹·휴대전화 `****5678`·지분율), `representatives.kyc`·`beneficialOwnership`(값·칸 이름 없음 — BR-BIZ-299 개정) | S2~S5 |
 | `industry-classification-list-v1`, `beneficial-ownership-proposal-v1`, `business-kyc-original-v1`, `beneficial-ownership-proposal-original-v1` | 신규 | S3·S5·S6 |
 | 목록 v4·내보내기 v1 | 불변 | — |
 
@@ -567,16 +573,17 @@ ALTER TABLE business_change_proposal ADD COLUMN base_ownership_seq INT NULL, ALG
 
 - **옛 본문 = 옛 바이트**: 새 key가 하나도 없으면 지금 목록 그대로(선택 필드 끝붙임 선례 — 배포를 건넌 같은 키 재전송 = 재생).
 - 새 key가 하나라도 있으면 아래 **확장 형식**(리뷰 MINOR-2 — 모든 자리 고정, 값이 없으면 `~`(null)):
-  0. 기존 목록의 **본체**(선택 꼬리 앞까지) → **꼬리 자리 고정**: 명령에 있는 선택 꼬리 자리를 **항상** 낸다 — update·제안 = `evidenceRef`(없으면 `~`), create = `salesManager`(없으면 `~`), complete = `evidenceRef`·`salesManager`(각각 없으면 `~`).
+  0. 기존 목록의 **본체**(선택 꼬리 앞까지) → **꼬리 자리 고정**: 명령에 있는 선택 꼬리 자리를 **항상** 낸다 — update = `evidenceRef`(없으면 `~`), create = `salesManager`(없으면 `~`), complete = `evidenceRef`·`salesManager`(각각 없으면 `~`). **제안 명령은 선택 꼬리가 없다**(`evidenceRef`는 필수라 본체 4번째 자리 — `BusinessCommandFingerprintFields.kt:44-48`) → 본체 바로 뒤에 표지. 등록 완료의 영업 담당자 분기는 `:38-43`(rev 0.3a MINOR-2).
+  - **S2부터 확장 자리 전부를 낸다**(rev 0.3a MINOR-2): S2 시점에 업종·대표자 새 key가 아직 없어도 업종 4자리(`A`,`~`,`~`,`~`)와 대표자 행마다 9자리(`A` + `~` 8개)를 항상 낸다 — S3·S4 배포 때 같은 본문의 지문 바이트가 바뀌지 않는다(배포를 건넌 재전송 = 재생). 확장 구역의 대표자 수·담당자 수는 본체의 대표자 수·담당자 수와 **같다**(시험 단언).
   1. 표지 `"fp2"`
   2. 업종 **4자리 고정**: `industryKey`(key 없음 `A` / 있음 `P`)·`code`·`listVersion`·`otherText`(A면 세 자리 모두 `~`)
   3. 대표자: `count` → 행마다 **9자리 고정**: `detailsKey`(`A`/`P`)·`representativeKey`·`englishName`·`mobilePhone`·`shareRatio`·`birthDate.op`·`birthDate.value`·`gender.op`·`gender.value`(op 이름 `KEEP`·`SET`·`CLEAR`, 없으면 `~`)
   4. 담당자: `count` → 행마다 `rolesKey`(`A`/`P`)·`roleCount`(A면 `~`) + 역할 `roleCount`개(enum 선언 순서로 정렬 — 집합이라 입력 순서 무관)
 - **정규화(지문·digest 공통)**: 지분율은 `BigDecimal`로 읽어 **소수 둘째 자리로 고정한 문자열**(`"30"`·`"30.0"`·`"30.00"` → `"30.00"`). 날짜는 `yyyy-MM-dd`, enum은 이름, 실소유자 동일 행의 성명·생년월일은 op·값 모두 `~`(null 표현 하나).
-- **충돌 없음 논증**: `canonicalOf`는 필드마다 `바이트길이:값|`, null은 `~|`로 쓰는 길이 접두 직렬화라 **필드 목록이 다르면 바이트가 다르다**(`M/application/AdminCommandExecutor.kt:468-473`). 옛 형식 목록의 길이는 본체 + 0~2(선택 꼬리)이고, 확장 형식은 본체 + 꼬리 고정 자리(1~2) + 표지 + 최소 4(업종) + 1(대표자 수) + 1(담당자 수) ≥ 본체 + 8이라 **길이만으로 겹치지 않는다**. 같은 길이 안에서는 모든 자리가 고정이고 목록 수가 앞에 있어 경계가 모호하지 않다. 옛 꼬리 값이 우연히 `"fp2"`인 경우(근거 참조 형식이 허용)도 길이가 달라 겹치지 않는다.
+- **충돌 없음 논증**(rev 0.3a MINOR-2 정정): `canonicalOf`는 필드마다 `바이트길이:값|`, null은 `~|`로 쓰는 길이 접두 직렬화라 **필드 목록이 다르면 바이트가 다르다**(`M/application/AdminCommandExecutor.kt:468-473`). 본체는 목록마다 개수가 앞에 있어 **스스로 끝이 정해진다**(본체만 읽어도 어디서 끝나는지 안다). 본체 뒤 남은 자리 수는 옛 형식 0~2(선택 꼬리 — 제안 0, update 0~1, create 0~1, complete 0~2)이고, 확장 형식은 꼬리 고정 0~2 + 표지 1 + 업종 4 + 대표자 수 1 + 담당자 수 1 + 담당자 자리(`fp2`는 `roles`가 하나라도 있을 때만 내므로 담당자 ≥ 1명 × 최소 2자리) ≥ **9**라 **남은 자리 수만으로 겹치지 않는다**(0~2 vs ≥ 9). 같은 형식 안에서는 모든 자리가 고정이고 목록 수가 앞에 있어 경계가 모호하지 않다. 옛 꼬리 값이 우연히 `"fp2"`인 경우(근거 참조 형식이 허용)도 남은 자리 수가 달라 겹치지 않는다.
 - 실소유자 제안 지문(새 명령 — 확장 표지 없음, 처음부터 고정 자리): `businessId`·`baseOwnershipSeq`·`reason`·`evidenceRef` → `ownerCount` + 행마다 9자리 `ownerKey`·`sameAsRepresentativeKey`·`name.op`·`name.value`·`birthDate.op`·`birthDate.value`·`nationality`·`basis`·`shareRatio` → `updateCount` + 행마다 5자리 `representativeKey`·`share.op`·`share.value`·`birth.op`·`birth.value`. 실소유자 제안 digest 입력도 같은 정규화 값의 정규 JSON(§8.3).
 - 원문(생년월일·성명 등)이 지문 입력에 들어가지만 저장 지문은 MASTER 비밀 키 HMAC(`h1:` — D-GOV-001 ②)이라 DB 행만으로 대입 확인 불가(기존 L-13 해소 근거 그대로).
-- 시험 T2-04: 옛 본문 고정 벡터 지문 불변 / `roles` 순서만 다른 두 본문 같은 지문 / `KEEP` vs `CLEAR` 다른 지문 / `"30"`·`"30.00"` 같은 지문 / 모호성 반례(대표자 1행 + 담당자 2행 vs 대표자 2행 + 담당자 1행, `detailsKey A` vs `P` + 모든 값 `~`, 업종 key 없음 vs 업종 있음·`otherText` null, 옛 본문 근거 `"fp2"` vs 새 본문 근거 없음) 서로 다른 지문.
+- 시험 T2-04: 옛 본문 고정 벡터 지문 불변 / `roles` 순서만 다른 두 본문 같은 지문 / `KEEP` vs `CLEAR` 다른 지문 / `"30"`·`"30.00"` 같은 지문 / 모호성 반례(대표자 1행 + 담당자 2행 vs 대표자 2행 + 담당자 1행, `detailsKey A` vs `P` + 모든 값 `~`, 업종 key 없음 vs 업종 있음·`otherText` null, 옛 본문 근거 `"fp2"` vs 새 본문 근거 없음) 서로 다른 지문. **S3/S4 경계 벡터**(rev 0.3a MINOR-2): S2의 `roles` 있는 본문 고정 벡터의 canonical 목록에 업종 4자리 `A ~ ~ ~`와 대표자 행마다 `A` + `~` 8개가 이미 들어 있음(S3·S4가 key 없는 본문에 대해 같은 자리를 내면 바이트 불변), 확장 구역 대표자 수·담당자 수 = 본체 수.
 
 ---
 
@@ -851,15 +858,15 @@ Fixture: Domain Factory → Named Fixture(`aRegisteredBusinessWithPrimaryContact
 | T1-01 | 화면 | S1: 카드 이름 '사업자 정보', 업태·종목 한 행, 사업체 전화·이메일이 업무 담당자 영역 '사업체 연락처(선택)' 줄에 있고 본문 바이트 불변(같은 입력 → 같은 요청 본문) |
 | T2-01 | Domain | REGISTERED 주 담당자 0 → `PRIMARY_CONTACT_REQUIRED`, 1·2명 통과, 사업체 전화 없음 통과 |
 | T2-02 | Domain | 역할 0 `ROLE_REQUIRED`, 중복 DUPLICATE, 6명 TOO_MANY, DRAFT 0명·주 담당자 없음 통과 |
-| T2-03 | Domain | 역할만 바뀜 = 행 종료 + 추가, 일반(SINGLE), 이력 `roles`(`{PRIMARY}`면 생략) |
-| T2-04 | 지문(M) | §6.9 벡터 전부 |
+| T2-03 | Domain | 역할만 바뀜 = 행 종료 + 추가, 일반(SINGLE), 이력 `roles`(`{PRIMARY}`면 생략, 아니면 enum 순서 문자열 `"PRIMARY,SETTLEMENT"`). 제안 `changes` 왕복: `roles` 문자열이 든 변경 행 → `changesJson` → Mapper `changes()` 복원 = 같은 항목(rev 0.3a MINOR-1) |
+| T2-04 | 지문(M) | §6.9 벡터 전부(S3/S4 경계 벡터·확장 구역 수 = 본체 수 포함) |
 | T2-05 | Migration | V32~V34: PRIMARY 백필 수 = 현재 기본 행 수, 종료 행 역할 0, inspect 0건, precheck 비기본 >0 실패, 색인 삭제 뒤 현재 2명 INSERT 성공, revert 정확성 |
 | T2-06 | API(M) | 담당자 2명·역할 복수 저장 → 골든 v5, 등록 완료 주 담당자 없음 400 |
 | T2-07 | 권한 | runtime `business_contact_role` UPDATE·DELETE → 1142 |
 | T2-08 | ADMIN·화면 | 규칙 복제 공통 벡터 = MASTER, 역할 체크·† 주 담당자, '업무 담당자' 문구 |
-| T2-09 | digest | 옛 제안 content 고정 벡터 → 재계산 digest 바이트 동일 + 실행 성공 |
-| T2-10 | digest | `roles = {PRIMARY, SETTLEMENT}` 제안은 `roles` 포함 JSON, 기본값과 다른 digest |
-| T2-11 | 호환 | `roles` 없는 본문: 같은 현재 행 → 역할 유지(SETTLEMENT 보존), 새 행 → primary에서, primary false + 새 행 → `ROLE_REQUIRED` |
+| T2-09 | digest | 옛 제안 content 고정 벡터(S2 전 코드가 쓴 행 — content·`content_digest`) → Mapper 복원 → `digestInput()` HMAC = 저장 `content_digest`(JSON 바이트 비교 아님 — rev 0.3a MINOR-3 (b)) + 실행 성공 |
+| T2-10 | digest | `roles = {PRIMARY, SETTLEMENT}` 제안은 `roles` 포함 JSON, 기본값과 다른 digest. 제안 저장 → Mapper 복원 왕복: content 역할·`changes`의 `roles` 문자열 보존, 복원 digest = 저장 digest(rev 0.3a MINOR-1) |
+| T2-11 | 호환 | `roles` 없는 본문: 같은 현재 행 → 역할 유지(SETTLEMENT 보존), 새 행 → primary에서, primary false + 새 행 → `ROLE_REQUIRED`, **같은 현재 행의 PRIMARY 포함 여부 ≠ 본문 `primary` → 같은 행 없음으로 보고 `primary`에서**(현재 `{PRIMARY, SETTLEMENT}` + 본문 primary false → `ROLE_REQUIRED`, 현재 `{SETTLEMENT}` + 본문 primary true → `{PRIMARY}` — rev 0.3a MINOR-5) |
 | T3-01 | Domain | 업종 null 통과, OTHER 설명 없음/다른 코드 설명, 설명 카드번호 공통 벡터 |
 | T3-02 | Domain | 옛 버전 유지 저장 통과, 바꾸며 옛 버전 → `INDUSTRY_CODE_NOT_CURRENT`, REGISTERED 업종 첫 선택 사유 없음 → `BUSINESS_CHANGE_REASON_REQUIRED`, DRAFT 사유 없음 통과 |
 | T3-03 | Migration | V36 seed 19행 = 조사 표 대조, CURRENT 하나, FK·CHECK 위반 거부 |
@@ -883,7 +890,7 @@ Fixture: Domain Factory → Named Fixture(`aRegisteredBusinessWithPrimaryContact
 | T5-06 | Migration·권한 | V42·V43 CHECK(동일 행 값 NULL·국적 필수·근거·op↔값·범위·1900 하한·바뀌는 것 없는 갱신 행 거부), 다섯 표 UPDATE·DELETE 1142, `business_change_proposal.base_ownership_seq` 옛 행 NULL = 0, ADMIN V21·V22 |
 | T5-09 | 본문 크기 | 부록 A 생성기(같은 가정)를 시험 코드로 옮겨 네 본문 크기 단언: 새 프로필 최대 ≤ 16,384, 실소유자 제안 20명 최대 ≤ 16,384, 합친 본문은 `BODY_TOO_LARGE`(MASTER 필터). 칸 상한이 바뀌면 시험이 먼저 실패 |
 | T5-10 | ADMIN 승인 | 새 종류 CHECK(V21) 수용·다른 대상 종류 거부, 미해결 키 공유(프로필 제안 대기 중 실소유자 제안 → 미해결 거절·화면 문구, 반대도), A 단계 재검증(세 순번 중 하나 변경 → INVALIDATED), 명령 표 원문 열 없음, 실행 본문 key 집합 = 기존 사업자 실행 본문 |
-| T2-12 | Migration | V33 첫 문장 precheck: 현재 비기본 행을 심은 DB → migration 실패(3819)·역할 0행·데이터 불변, 없는 DB → 0행 갱신 통과 |
+| T2-12 | Migration | V32 첫 문장 precheck: ① 현재 비기본 행을 심은 DB → migration 실패(3819 `ck_bcon_primary`)·V32 DDL 미적용(색인 그대로)·데이터 불변 ② `primary:false` 살아 있는 제안 → 실패(3819 `ck_bcp_base_version`), 실행된(base < version) 같은 content 제안만 있으면 통과 ③ 위반 없는 DB → 0행 갱신 통과. 복구 절차(데이터 수정 → `flyway repair` → migrate) 재현 |
 | T6-01 | ADMIN | UNMASK 두 대상: 권한 없음 DENIED·MASTER 미호출, 재인증 실패, 사유 카드번호 패턴 거부, 성공 감사 커밋 뒤 MASTER, 실패 고정 오류, `no-store`, Demo 간편 로그인 생략은 DEMO 프로필만 |
 | T6-02 | MASTER | 원문 한 스냅샷, 캐시 구성 부재, 골든 두 개 |
 | T6-03 | 화면 | '원문 보기' UNMASK 권한만, 메모리만, 폼 원문 채움 0 |
@@ -1024,6 +1031,55 @@ Fixture: Domain Factory → Named Fixture(`aRegisteredBusinessWithPrimaryContact
 | NIT LIVE Gate | Demo 목록 v1 → 운영 목록 v2로 교체 절차 | §5.4 |
 | NIT 1인/2인 라우팅 | 프로필 = 상세 판정 안내(`BusinessChangeAdvisory`), 실소유자 = 항상 제안 | §6.7 |
 | NIT 빈 ADMIN V22 선례 | ADMIN V16 빈 번호 선례 인용(이번엔 새 표가 있어 V22 필요) | §5.2 |
+
+## 21. 3차 리뷰 S2 항목 대응표(rev 0.3a — Coordinator 결정)
+
+| 지적 | 대응 | 절 |
+|---|---|---|
+| MINOR-1 제안 변경 행의 역할 | (b) 변경 행(`changes`·이력)의 `roles`는 enum 순서로 이은 문자열 `"PRIMARY,SETTLEMENT"` — `BusinessChangeProposalMapper.rows()`는 스칼라 그대로. T2-03·T2-10에 제안 changes 왕복 벡터 | §6.8, §13 |
+| MINOR-2 `fp2` | 제안 명령은 선택 꼬리 없음(근거 본체 4번째), 등록 완료 분기 `:38-43`, S2부터 확장 자리 전부(업종 4·대표자 9 — `A`/`~`), 확장 구역 수 = 본체 수 단언, 비충돌 논증 정정(본체 자기 경계 + 남은 자리 0~2 vs ≥ 9). T2-04 S3/S4 경계 벡터 | §6.9, §13 |
+| MINOR-3 digest 조건 | (a) 살아 있는 제안만(`base_version = b.version` JOIN), 일부러 어기는 CHECK = `ck_bcp_base_version`(base_version = -1) (b) 판정 = Mapper 복원 → `digestInput()` HMAC = 저장 `content_digest`(JSON 바이트 아님) | §5.3, §5.7, §13 |
+| MINOR-4 precheck 위치 | V32 첫 문장(DDL 앞), V33 첫 문장에 담당자 precheck 반복, 설명 주석, 복구 절차 '데이터 수정 → `flyway repair` → migrate' | §5.1, §5.3, §13 T2-12 |
+| MINOR-5 `roles` 없음 + 주 담당자 불일치 | 같은 현재 행의 PRIMARY 포함 여부 ≠ 본문 `primary` → 같은 행 없음(역할은 `primary`에서). T2-11 벡터 추가 | §6.1, §13 |
+
+## 22. S2 구현 기록(2026-11-30 — 구현자 보고, 자기 완료 판정 아님 · 미커밋)
+
+- 기준: `main` `861ee9b`에서 시작(검증 시점 HEAD `732762d` — §22.4), 작업 트리 변경, 커밋 없음. 범위 = §14 S2 행(업무 담당자 여러 명·역할, 등록 완료 필수 변경). S3~S6 항목(업종·대표자 key·KYC·실소유자)은 건드리지 않았다.
+- **migration 번호 확인**: MASTER 마지막 V31(schema)·V30(권한) → V32·V33·V34 그대로 사용(§5.2 예약과 같음). ADMIN migration 없음.
+
+### 22.1 변경
+| 층 | 파일(요지) |
+|---|---|
+| DB | `MSQL/V32__business_contact_roles.sql`(첫 두 문장 precheck UPDATE — `ck_bcon_primary`·`ck_bcp_base_version` 일부러 위반, 그다음 `business_contact_role` 표·`uk_bcon_current_business`·`uk_bcon_current_primary` 삭제), `MSQL/V33__business_contact_roles_backfill.sql`(precheck 반복 + 현재 기본 행 PRIMARY INSERT), `MPRIV/V34__business_contact_role_privileges.sql`(`SELECT, INSERT`), `db/recovery/master/business-contact-roles-v32-v34-{precheck,inspect,revert}.sql` |
+| Domain | `ContactRole`(새 enum, 선언 순서 = 정규 순서, `DEFAULT = {PRIMARY}`), `BusinessContact(…, roles)`(`primary` 파생, `keepStoredRoles` — §6.1 + MINOR-5), `BusinessProfileRules`(`MAX_CONTACTS = 5`, `ROLE_REQUIRED`·같은 사람 `DUPLICATE`·REGISTERED `PRIMARY_CONTACT_REQUIRED`, 사업체 전화 필수 제거), `BusinessFieldErrorCode`(+2, 옛 2개 유지), `BusinessProfileChange`(행 map `roles` 문자열 — 기본값 생략), `BusinessChangeProposal.contentMap`(`roles` 배열 — 기본값 생략) |
+| Application | 네 명령에 `contactRolesGiven`(본문 행마다 `roles` key 유무, 기본 빈 목록 = 옛 본문), `BusinessProfileService`·`BusinessCriticalChangeService.propose`가 잠근 현재 행으로 역할 유지 해석, `BusinessCommandFingerprintFields`(fp2 — §6.9 rev 0.3a) |
+| adapter | `JpaBusinessContactRoleEntity`(`@Immutable`, `@EmbeddedId`)·`BusinessContactRoleJpaRepository`(`IN` 한 번), `JpaBusinessRepository`(담당자 persist 뒤 역할 persist, 현재 행 역할 읽기), `BusinessPersistenceMapper.toContact`(역할 ≥ 1·`is_primary` 일치 check), `BusinessChangeProposalMapper`(content `roles` 대칭 복원, `changesOf` 왕복), `JooqBusinessDetailReader`(LEFT JOIN 한 문장 — 문장 수 불변), `BusinessProfileJson`(상세 `roles`), `BusinessProfileRequestParser`(선택 key `roles`), `PersistenceFailures`(+`business_contact_role.PRIMARY`), Demo seed `roles = {PRIMARY}` |
+| ADMIN | `BusinessContactInput.roles`, `BusinessProfileBodyParser`(구조 규칙 같음, 상한 5), `BusinessProfileInputRules`(복제), `BusinessCommandBodies`(`roles` 있을 때만), `BusinessFieldError`(path `roles`·code 2개), `MasterResponseShape`(상세 contacts ≤ 5 + `roles`, 이력 행·제안 원문 `roles` 선택 변형) |
+| 화면 | `BusinessProfileFormScreen`(섹션 '업무 담당자', 담당자마다 역할 체크 5개, '담당자 추가'(최대 5)·'업무 담당자 n 삭제', 사업체 전화 † 제거·'사업체 전화(선택)', 등록 완료 안내 문구), `lib/businessProfile`(규칙 복제·역할 라벨·이력 행 역할 표시), `BusinessesScreen` 상세 InfoCard '업무 담당자'(역할), `BusinessCriticalChangeApproval`(라벨·원문 역할), `merchantChangeTypes`·`BusinessSalesManagerSection` 문구, `fieldErrors.ts`·`adminApi.ts` 형 |
+| 골든 | `business-profile-response-shapes-v5.golden.json`(MASTER·ADMIN 바이트 동일 — v4 + 상세 담당자 2명·`roles`), v4는 보존 |
+| 대장 | `docs/rules/BIZ.md` BR-BIZ-010 개정·403/414 대체됨, §20 새 행 470~474·490~492·502·503, 다음 ID 510 |
+
+### 22.2 판단(가역 구현 세부 — 리뷰 대상)
+- `roles` 구조 규칙: 배열 아님·`null`·문자열 아닌 원소·같은 이름 두 번·(이름이 모두 알려졌을 때) `primary` 모순 = 400 `REQUEST_MALFORMED`. 모르는 이름·빈 문자열 = `contacts[i].roles` FORMAT, 빈 배열 = `ROLE_REQUIRED`. 중복 담당자 path = `contacts[i].name`(업태·종목 관례).
+- 수정·등록 완료·제안의 `roles` 없는 비기본 행은 해석 단계에서 `ROLE_REQUIRED`를 미루고 TX 안 Domain 재검사(400 — `BusinessProfileRuleViolation`, 저장 없음)가 판정. 생성은 현재 행이 없어 해석 단계에서 판정.
+- 화면은 새 본문에서 `roles`를 늘 보낸다(첫 행 기본 주 담당자, 추가 행은 역할 없음 — 직접 고름). 사업체 전화 칸 이름 '사업체 전화(선택)'(다른 선택 칸 관례).
+- 골든 v5에는 이력 항목을 더하지 않았다(옛 이력 순서 단언 보존) — 이력 행 `roles` 문자열 모양은 ADMIN 모양 변형 시험·Domain T2-03·Mapper 왕복으로 고정.
+- `BusinessContactConsolidationExecutionSpec`(V28 재실행 시험)은 공유 DB에 다른 시험의 복수 담당자가 생길 수 있어 이력 집합 단언을 그 시험 사업자로 좁히고, V28 뒤 V33 백필 문장을 이어 실행(현재 행 역할 ≥ 1 불변식 유지). `BusinessContactMigrationSpec` T4-04는 V29·V30 완료 상태를 target 31로 본다.
+- §6.6 본문 크기: 4바이트 문자 가정 최대 S2 본문(담당자 5 × 역할 5) = 약 14.6 KB(`BusinessProfileRequestParserSpec` 최대 본문 시험이 16 KiB 이하 단언).
+
+### 22.3 §7.1 밖 기대값 변경(같은 결정 D-GOV-040의 기계적 반영 — 리뷰 확인 요청)
+- MASTER: `MasterApiMainMigrationsBootSpec`·`MasterApiContextSmokeSpec`(migration·Entity 목록 증가), `MasterDatabaseAccountSpec`·`MasterSchemaSpec`(표·권한 목록 증가), `BusinessContactMigrationSpec`·`BusinessContactConsolidationExecutionSpec`(위 판단).
+- ADMIN: `BusinessHttpSpec`(필수 목록에서 사업체 전화 제외), `BusinessSalesManagerHttpSpec`·`BusinessInternalManagersSpec`·`BusinessChangeApprovalHttpSpec`·`BusinessHttpSpec`·`MasterBusinessGatewaySpec`의 MASTER 응답 골든 v4 → v5.
+- 화면: '사업자 담당자' → '업무 담당자', '사업체 전화' → '사업체 전화(선택)'·† 제거 라벨 교체(`BusinessProfileFormScreen.{test,uiFb,workspace,sameLayout,kycContact}`, `BusinessesScreen.{test,iaB5,salesManager}`, `MerchantRegistrationScreen.test`), 본문 `roles` 추가. 각 수정에 결정 ID 주석.
+
+### 22.4 검증
+- 명령: `./gradlew --continue :apps:master-api:test --rerun :apps:internal-admin:test --rerun :apps:internal-admin:frontendTypecheck --rerun :apps:internal-admin:frontendTest --rerun`(요청 명령 + 각 task `--rerun`, Mac — OrbStack·JDK 25 prefix). 2026-11-30T06:23:48Z~06:27:42Z, exit 0, `BUILD SUCCESSFUL in 3m 48s`.
+- 기준: HEAD `732762d`(작업 중 다른 세션이 `main`에 커밋한 화면 수정 — 이 작업 아님) + 작업 트리 S2 변경(문서 제외 상태 지문 `git status --porcelain --untracked-files=all`(.md 제외) sha256 `901e0fc7…d836`, 실행 전후 같음).
+- 결과(JUnit XML): MASTER 1390건(167 묶음)·ADMIN 1518건(182)·화면 Vitest 1085건(116 파일) — 실패·오류·건너뜀 0. typecheck(tsc 7.0.2) 통과.
+- 새 시험: `BusinessContactRoleMigrationSpec`(T2-05·T2-12·T2-07 DB), `BusinessContactRolesServiceSpec`(T2-03·T2-06·T2-07·T2-09·T2-10·T2-11), `BusinessContactRolesFingerprintSpec`(T2-04), `BusinessContactRolesProposalMapperSpec`(T2-03·T2-10), `BusinessProfileRulesSpec`/`BusinessProfileChangeSpec`/`BusinessProfileRequestParserSpec` 추가 벡터, ADMIN `BusinessProfileServiceSpec`·`BusinessShapeGoldenSpec`·`MasterBusinessGatewaySpec`, 화면 `BusinessProfileFormScreen.workContacts.test.tsx`(T2-08).
+
+### 22.5 남은 것
+- 리뷰·SCOPED 관문·커밋·Demo 반영(Coordinator). PII-MASKING-POLICY §3 '업무 담당자(복수)' 반영(§9.4 — 다른 작업이 그 파일 수정 중이라 이번에 안 함). `PersistenceFailures`의 옛 두 키 분류 행 삭제 여부(§5.3 — S2 리뷰 결정).
 
 ## 부록 A. 본문 최악 크기 계산(리뷰 MINOR-8 — §6.6·T5-09의 근거)
 

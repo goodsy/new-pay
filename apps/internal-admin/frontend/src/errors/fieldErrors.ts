@@ -11,6 +11,8 @@ export interface FieldError {
 export const FIELD_ERROR_CODES = [
   'REQUIRED', 'FORMAT', 'TOO_LONG', 'TOO_MANY', 'DUPLICATE', 'NOT_ALLOWED', 'SOLE_WITH_OTHERS', 'PRIMARY_REQUIRED', 'PRIMARY_MULTIPLE',
   'ACTUAL_SAME_AS_REGISTERED', 'BUSINESS_TYPE_ITEM_REQUIRED',
+  // BIZ-KYC-CONTACT-001 S2(§6.5): 등록 완료 주 담당자 없음·담당자 역할 없음.
+  'PRIMARY_CONTACT_REQUIRED', 'ROLE_REQUIRED',
   // SEC-BIZ-001 M-1(BR-BIZ-305): '사유 및 비고' 카드번호 패턴.
   'CARD_NUMBER_PATTERN',
 ] as const
@@ -23,7 +25,7 @@ const PATH = new RegExp(
     '|representatives\[[0-9]{1,2}\]\.(name|type)' +
     '|categories\[[0-9]{1,2}\]\.(type|name)' +
     '|addresses\[[0-9]{1,2}\]\.(type|postalCode|baseAddress|detailAddress)' +
-    '|contacts\[[0-9]{1,2}\]\.(name|email|phoneNumber|primary))$',
+    '|contacts\[[0-9]{1,2}\]\.(name|email|phoneNumber|primary|roles))$',
 )
 
 /**

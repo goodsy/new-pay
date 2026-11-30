@@ -84,7 +84,11 @@ object BusinessInputFixture {
                 },
             ).append(']')
             append(",\"contacts\":[").append(
-                content.contacts.joinToString(",") { "{\"name\":${q(it.name)},\"email\":${q(it.email)},\"phoneNumber\":${q(it.phoneNumber)},\"primary\":${it.primary}}" },
+                content.contacts.joinToString(",") { c ->
+                    // BIZ-KYC-CONTACT-001 S2: roles가 있을 때만 key를 쓴다(없으면 옛 본문).
+                    val roles = c.roles?.joinToString(",", ",\"roles\":[", "]") { r -> q(r) } ?: ""
+                    "{\"name\":${q(c.name)},\"email\":${q(c.email)},\"phoneNumber\":${q(c.phoneNumber)},\"primary\":${c.primary}$roles}"
+                },
             ).append(']')
             append(extra)
             append('}')

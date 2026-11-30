@@ -20,6 +20,7 @@ import com.paycore.master.merchant.domain.ApprovedBusinessChange
 import com.paycore.master.merchant.domain.BusinessChangeDigest
 import com.paycore.master.merchant.domain.BusinessChangeProposal
 import com.paycore.master.merchant.domain.BusinessChangeProposalId
+import com.paycore.master.merchant.domain.BusinessContact
 import com.paycore.master.merchant.domain.MasterRejection
 import com.paycore.master.merchant.domain.MasterRuleViolation
 import org.slf4j.LoggerFactory
@@ -66,8 +67,10 @@ class BusinessCriticalChangeService(
             val stored = businesses.lockWithProfile(command.businessId) ?: throw MasterRuleViolation(MasterRejection.BUSINESS_NOT_FOUND)
             work.lockedNow()
             val history = histories.of(command.businessId)
+            // BIZ-KYC-CONTACT-001 S2(§6.1): `roles` 없이 온 담당자 행은 잠근 현재 행의 역할 유지 — 제안 content도 해석된 역할로 쓴다.
+            val requested = command.profile.copy(contacts = BusinessContact.keepStoredRoles(command.profile.contacts, command.contactRolesGiven, stored.profile.contacts))
             val proposal = stored.business.proposeCriticalChange(
-                stored.profile, command.businessType, command.displayName, command.profile, command.reason, command.evidenceRef, command.version, history,
+                stored.profile, command.businessType, command.displayName, requested, command.reason, command.evidenceRef, command.version, history,
                 BusinessChangeProposalId(work.newId(BusinessChangeProposalId.PREFIX)), work.now, command.request.actor,
             )
             work.beginWrites()

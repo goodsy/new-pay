@@ -78,10 +78,10 @@ async function fillRegisteredIndividual() {
   await paste('사업장 우편번호', '04524')
   await paste('사업장 기본주소', '서울특별시 중구 세종대로 110')
   await paste('대표자 1 이름', '홍길동')
-  await paste('사업체 전화', '0212345678')
-  await paste('사업자 담당자 이름', '김담당')
-  await paste('사업자 담당자 이메일', 'contact.demo@example.test')
-  await paste('사업자 담당자 전화', '01012345678')
+  await paste('사업체 전화(선택)', '0212345678')
+  await paste('업무 담당자 이름', '김담당')
+  await paste('업무 담당자 이메일', 'contact.demo@example.test')
+  await paste('업무 담당자 전화', '01012345678')
   // ADMIN-BIZ-UI-FB-001 B4(D-GOV-029 ②): 새 등록 완료는 영업 담당자 필수 — 시험 대역 목록의 Demo 후보를 고른다(불투명 참조만 보낸다).
   await user.selectOptions(await screen.findByRole('combobox', { name: '영업 담당자' }), DEMO_SALES_MANAGER_REF)
 }
@@ -95,7 +95,8 @@ const REGISTERED_BODY = {
   representatives: [{ name: '홍길동', representativeType: 'SOLE' }],
   categories: [{ categoryType: 'BUSINESS_TYPE', name: '도소매' }, { categoryType: 'BUSINESS_ITEM', name: '전자상거래' }],
   addresses: [{ addressType: 'REGISTERED', postalCode: '04524', baseAddress: '서울특별시 중구 세종대로 110', detailAddress: null }],
-  contacts: [{ name: '김담당', email: 'contact.demo@example.test', phoneNumber: '01012345678', primary: true }],
+  // 기대값 변경(BIZ-KYC-CONTACT-001 S2 — D-GOV-040 ⑥, §6.2): 새 화면은 담당자 역할을 늘 보낸다(첫 행 기본 = 주 담당자).
+  contacts: [{ name: '김담당', email: 'contact.demo@example.test', phoneNumber: '01012345678', primary: true, roles: ['PRIMARY'] }],
   // 기대값 변경(ADMIN-BIZ-UI-FB-001 B4 §4.6 — 추가형): 새 등록 완료 본문에 영업 담당자 불투명 참조(계정 키 아님).
   salesManagerRef: DEMO_SALES_MANAGER_REF,
 }
@@ -108,10 +109,10 @@ describe('BusinessProfileFormScreen — 등록(생성) 모드 (BIZ-4-2, §8.3)',
     expect(field('사업자등록번호')).toHaveAccessibleDescription('사업자등록번호는 저장 후 변경할 수 없습니다. 저장 전에 번호를 확인하세요.')
     expect(screen.queryAllByRole('region')).toEqual([])
     await confirmNumber()
-    // 기대값 변경(ADMIN-BIZ-UI-FB-001 B4 — D-GOV-028 ②·D-GOV-029 ②, 완화 아님): 6번 섹션 이름 '사업자 담당자'(옛 '등록 담당자'), 새 등록 완료의 '영업 담당자' 섹션(등록 완료 시 필수).
-    // 기대값 변경(사용자 요청 2026-11-30 "등록 UI = 수정·상세 UI", 완화 아님 — 칸·검사·본문 그대로): 섹션 6개+영업 담당자 → 상세 편집 폼과 같은 회사(2열)·대표자·사업자 담당자·영업 담당자.
+    // 기대값 변경(ADMIN-BIZ-UI-FB-001 B4 — D-GOV-028 ②·D-GOV-029 ②, 완화 아님): 6번 섹션 이름 '업무 담당자'(옛 '등록 담당자'), 새 등록 완료의 '영업 담당자' 섹션(등록 완료 시 필수).
+    // 기대값 변경(사용자 요청 2026-11-30 "등록 UI = 수정·상세 UI", 완화 아님 — 칸·검사·본문 그대로): 섹션 6개+영업 담당자 → 상세 편집 폼과 같은 회사(2열)·대표자·업무 담당자·영업 담당자.
     // 칸 순서·열·폭의 같음은 BusinessProfileFormScreen.sameLayout.test.tsx가 본다.
-    expect(screen.getAllByRole('region').map((r) => r.getAttribute('aria-label'))).toEqual(['사업자 정보', '대표자', '사업자 담당자', '영업 담당자']) // 기대값 변경(D-GOV-038): 카드 이름 '회사' → '사업자 정보'
+    expect(screen.getAllByRole('region').map((r) => r.getAttribute('aria-label'))).toEqual(['사업자 정보', '대표자', '업무 담당자', '영업 담당자']) // 기대값 변경(D-GOV-038): 카드 이름 '회사' → '사업자 정보'
     expect(screen.queryByText(/증빙/)).toBeNull()
     expect(within(screen.getByRole('group', { name: '저장' })).getAllByRole('button').map((b) => b.textContent)).toEqual(['임시저장', '등록 완료', '취소'])
     // 기대값 변경(같은 요청 — 상세 편집 폼처럼 국가 줄 없음, Q-IA-2 늘 KR): 본문 countryCode "KR"은 아래 임시저장·등록 완료 시험이 그대로 본다.
@@ -143,8 +144,8 @@ describe('BusinessProfileFormScreen — 등록(생성) 모드 (BIZ-4-2, §8.3)',
     // 기대값 변경(BIZ-GUIDE-ALIGN-001 §5.2 — D-GOV-030 ⑬, BR-BIZ-435·제안 453): 법인 → 개인 전환은 법인등록번호를 지운다 — 다시 법인으로 바꿔도 옛 값이 되살아나지 않는다.
     expect(field('법인등록번호')).toHaveValue('')
     await paste('법인등록번호', '1101111234567')
-    await paste('사업체 전화', '0212345678')
-    expect(field('사업체 전화')).toHaveValue('02-1234-5678')
+    await paste('사업체 전화(선택)', '0212345678')
+    expect(field('사업체 전화(선택)')).toHaveValue('02-1234-5678')
     await paste('상호', '데모 법인')
     await press('임시저장')
     expect(api.createBusiness).toHaveBeenCalledTimes(1)
@@ -184,7 +185,8 @@ describe('BusinessProfileFormScreen — 등록(생성) 모드 (BIZ-4-2, §8.3)',
     await press('등록 완료')
     expect(api.createBusiness).not.toHaveBeenCalled()
     expect(field('개업일')).toHaveAccessibleDescription('필수 입력입니다.')
-    expect(field('사업체 전화')).toHaveAccessibleDescription('필수 입력입니다.')
+    // 기대값 변경(BIZ-KYC-CONTACT-001 S2 — D-GOV-040 ①): 사업체 전화는 선택 — 비어 있어도 필수 오류 없음.
+    expect(field('사업체 전화(선택)')).not.toHaveAccessibleDescription('필수 입력입니다.')
     expect(screen.getByRole('alert')).toHaveTextContent('입력을 확인하세요')
 
     await user.clear(field('상호'))
@@ -309,7 +311,7 @@ describe('BusinessProfileFormScreen — 등록(생성) 모드 (BIZ-4-2, §8.3)',
     await fillRegisteredIndividual()
     await press('등록 완료')
     expect(await screen.findByRole('alert')).toHaveTextContent('입력을 확인하세요')
-    expect(field('사업자 담당자 이메일')).toHaveAccessibleDescription('이메일 형식(예: name@example.com)이 아닙니다.')
+    expect(field('업무 담당자 이메일')).toHaveAccessibleDescription('이메일 형식(예: name@example.com)이 아닙니다.')
     expect(field('종목')).toHaveAccessibleDescription('같은 이름이 이미 있습니다.')
     // 기대값 변경(사용자 요청 2026-11-30 — 설명은 '?' 말풍선): 대표자 1 유형은 말풍선 설명도 참조한다(오류 문구가 먼저).
     expect(field('대표자 1 유형')).toHaveAccessibleDescription('필수 입력입니다. 단독 대표는 1명일 때만, 2명 이상이면 공동·각자를 고르세요.')
@@ -381,7 +383,7 @@ describe('BusinessProfileFormScreen — 수정·등록 완료 모드 (BIZ-4-2, �
     expect(screen.queryByRole('button', { name: '중복 확인' })).toBeNull()
     expect(within(screen.getByRole('group', { name: '저장' })).getAllByRole('button').map((b) => b.textContent)).toEqual(['저장', '취소'])
     expect(field('대표자 1 이름')).toHaveValue('홍길동')
-    expect(field('사업체 전화')).toHaveValue('02-1234-5678')
+    expect(field('사업체 전화(선택)')).toHaveValue('02-1234-5678')
     await replace('사업체 이메일(선택)', 'biz.demo@example.test')
     expect(screen.queryByLabelText('사유 및 비고')).toBeNull()
     await press('저장')
@@ -487,10 +489,10 @@ describe('BusinessProfileFormScreen — 수정·등록 완료 모드 (BIZ-4-2, �
     await paste('사업장 우편번호', '04524')
     await paste('사업장 기본주소', '서울특별시 중구 세종대로 110')
     await paste('대표자 1 이름', '홍길동')
-    await paste('사업체 전화', '0212345678')
-    await paste('사업자 담당자 이름', '김담당')
-    await paste('사업자 담당자 이메일', 'contact.demo@example.test')
-    await paste('사업자 담당자 전화', '01012345678')
+    await paste('사업체 전화(선택)', '0212345678')
+    await paste('업무 담당자 이름', '김담당')
+    await paste('업무 담당자 이메일', 'contact.demo@example.test')
+    await paste('업무 담당자 전화', '01012345678')
     // ADMIN-BIZ-UI-FB-001 B4(D-GOV-029 ②): 배정 없는 임시저장의 등록 완료는 영업 담당자를 먼저 고른다(없으면 칸 오류·미전송).
     await press('등록 완료')
     expect(api.completeBusinessRegistration).not.toHaveBeenCalled()
@@ -524,8 +526,8 @@ describe('BusinessProfileFormScreen — 수정·등록 완료 모드 (BIZ-4-2, �
     renderEdit(individualRegisteredDetail(), { updateBusiness: send })
     await press('저장')
     expect(await screen.findByRole('alert')).toHaveTextContent('화면 칸에 표시할 수 없는 오류')
-    // 기대값 변경(ADMIN-BIZ-UI-FB-001 B4 — D-GOV-028 ②): 섹션·문구는 '사업자 담당자'(1명).
-    expect(screen.getByRole('region', { name: '사업자 담당자' })).toHaveTextContent('사업자 담당자는 1명만 둘 수 있습니다')
+    // 기대값 변경(BIZ-KYC-CONTACT-001 S2 — D-GOV-040 ⑤⑧): 섹션 '업무 담당자', 옛 B4 code(PRIMARY_MULTIPLE)는 서버가 더 내지 않아 '다시 불러오기' 안내 문구.
+    expect(screen.getByRole('region', { name: '업무 담당자' })).toHaveTextContent('업무 담당자 정보가 저장 규칙과 맞지 않습니다')
     await press('저장')
     expect(await screen.findByLabelText('사유 및 비고')).toHaveAccessibleDescription('200자 이하로 입력하세요.')
   })

@@ -9,7 +9,7 @@ import com.paycore.master.merchant.application.provided.ContractIntakeSectionVie
 import com.paycore.master.merchant.domain.BusinessFieldError
 
 /**
- * 사업자 MASTER 내부 응답 모양(BUSINESS-PROFILE-001 §6.2~§6.7 — 골든 `business-profile-response-shapes-v4`; ADMIN-BIZ-UI-FB-001 B3: 목록 `representativeName` 원문 — D-GOV-028 ①; BIZ-GUIDE-ALIGN-001 S2·S3: 목록 `next` 값 커서·요약 `merchantCount`, ADMIN과 같은 배포 단위). 필드 이름·순서 고정, 값 없는 필드는 `null`.
+ * 사업자 MASTER 내부 응답 모양(BUSINESS-PROFILE-001 §6.2~§6.7 — 골든 `business-profile-response-shapes-v5`(BIZ-KYC-CONTACT-001 S2 — 상세 담당자 `roles`); ADMIN-BIZ-UI-FB-001 B3: 목록 `representativeName` 원문 — D-GOV-028 ①; BIZ-GUIDE-ALIGN-001 S2·S3: 목록 `next` 값 커서·요약 `merchantCount`, ADMIN과 같은 배포 단위). 필드 이름·순서 고정, 값 없는 필드는 `null`.
  * view에 없는 값(원문 사업자등록번호·이력 detail의 다른 키)은 여기서도 만들 수 없다. 시각은 `…T…Z` ms 3자리, 날짜는 `yyyy-MM-dd`.
  */
 object BusinessProfileJson {
@@ -73,7 +73,10 @@ object BusinessProfileJson {
         "addresses" to v.addresses.map {
             linkedMapOf("addressType" to it.addressType, "postalCode" to it.postalCode, "baseAddress" to it.baseAddress, "detailAddress" to it.detailAddress)
         },
-        "contacts" to v.contacts.map { linkedMapOf("name" to it.name, "email" to it.email, "phoneNumber" to it.phoneNumber, "primary" to it.primary) },
+        // BIZ-KYC-CONTACT-001 S2(골든 v5): 업무 담당자 역할(정규 순서) — 기존 키·값 불변, `roles` 추가.
+        "contacts" to v.contacts.map {
+            linkedMapOf("name" to it.name, "email" to it.email, "phoneNumber" to it.phoneNumber, "primary" to it.primary, "roles" to it.roles)
+        },
         // ADMIN-BIZ-UI-FB-001 B4(§4.7 — 골든 v3 갱신): 영업 담당자(원 참조 — ADMIN이 표시명으로 투영)·최신 배정 순번·필수 표시.
         "salesManager" to v.salesManager?.let {
             linkedMapOf("managerRef" to it.managerRef, "assignmentSeq" to it.assignmentSeq, "since" to AdminChannelResponses.time(it.since))

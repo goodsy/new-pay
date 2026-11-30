@@ -35,6 +35,11 @@ data class ProposeBusinessCriticalChangeCommand(
     val businessType: BusinessType,
     val displayName: DisplayName,
     val profile: BusinessProfile,
+    /**
+     * BIZ-KYC-CONTACT-001 S2(§6.1·§6.9): 담당자 행마다 본문에 `roles` key가 있었는가(요청 순서, 없는 자리 = false). false 행의 역할은 해석기가 `primary`에서 임시로 정한 값이며
+     * TX 안에서 같은 현재 행의 역할을 유지한다([com.paycore.master.merchant.domain.BusinessContact.keepStoredRoles]). 하나라도 true면 지문은 확장 형식(`fp2`). 빈 목록 = 옛 본문.
+     */
+    val contactRolesGiven: List<Boolean> = emptyList(),
 ) {
     init {
         require(version >= 0) { "version must not be negative" }

@@ -19,6 +19,7 @@ import com.paycore.master.merchant.application.provided.BusinessListCursor
 import com.paycore.master.merchant.application.provided.BusinessListSort
 import com.paycore.master.merchant.application.provided.BusinessListSortDirection
 import com.paycore.master.merchant.domain.BusinessType
+import com.paycore.master.merchant.domain.ContactRole
 import com.paycore.master.merchant.domain.RepresentativeType
 import io.kotest.assertions.withClue
 import io.kotest.core.spec.style.BehaviorSpec
@@ -88,8 +89,16 @@ class BusinessProfileRequestParserSpec : BehaviorSpec({
                 "6 representatives (cap 5)" to create(with(createBase, "representatives", List(6) { representative("대표$it", "JOINT") })),
                 "21 categories (cap 20)" to create(with(createBase, "categories", List(21) { category(if (it < 11) "BUSINESS_TYPE" else "BUSINESS_ITEM", "업$it") })),
                 "3 addresses (cap 2)" to create(with(createBase, "addresses", listOf(address(), address("ACTUAL"), address("ACTUAL")))),
-                // 기대값 변경(ADMIN-BIZ-UI-FB-001 B4 — D-GOV-028 ②): 구조 상한 5 → 1(정책 반영 — 2명 = REQUEST_MALFORMED).
-                "2 contacts (cap 1)" to create(with(createBase, "contacts", List(2) { contact("담당$it", primary = it == 0) })),
+                // 기대값 변경(BIZ-KYC-CONTACT-001 S2 — D-GOV-040 ⑤): 구조 상한 1 → 5(옛 B4 '2명 = REQUEST_MALFORMED' 대체 — 6명 = REQUEST_MALFORMED).
+                "6 contacts (cap 5)" to create(with(createBase, "contacts", List(6) { contact("담당$it", email = "c$it@example.test") })),
+                // BIZ-KYC-CONTACT-001 S2(§6.2): `roles` 구조 — 배열 아님·null·문자열 아닌 원소·같은 이름 두 번·primary와 모순·6개 초과.
+                "roles not an array" to create(with(createBase, "contacts", listOf(contact(roles = "PRIMARY")))),
+                "roles null" to create(with(createBase, "contacts", listOf(contact(roles = null)))),
+                "roles element number" to create(with(createBase, "contacts", listOf(contact(roles = listOf(1))))),
+                "roles duplicate" to create(with(createBase, "contacts", listOf(contact(roles = listOf("PRIMARY", "PRIMARY"))))),
+                "roles contradict primary true" to create(with(createBase, "contacts", listOf(contact(roles = listOf("SETTLEMENT"))))),
+                "roles contradict primary false" to create(with(createBase, "contacts", listOf(contact(primary = false, roles = listOf("PRIMARY"))))),
+                "update roles contradict primary" to update(with(updateBase, "contacts", listOf(contact(primary = false, roles = listOf("PRIMARY", "SETTLEMENT"))))),
                 "status INACTIVE" to create(with(createBase, "registrationStatus", "INACTIVE")),
                 "actor outside admin namespace" to create(with(createBase, "actor", "system:demo-seed")),
                 "bad idempotency key" to create(with(createBase, "idempotencyKey", "has space")),
@@ -136,7 +145,8 @@ class BusinessProfileRequestParserSpec : BehaviorSpec({
             val expected = listOf(
                 noCorporate to listOf(BusinessFieldError("registration.corporateRegistrationNumber", BusinessFieldErrorCode.REQUIRED)),
                 noRepresentative to listOf(BusinessFieldError("representatives", BusinessFieldErrorCode.REQUIRED)),
-                noContact to listOf(BusinessFieldError("contacts", BusinessFieldErrorCode.REQUIRED)),
+                // 기대값 변경(BIZ-KYC-CONTACT-001 S2 — D-GOV-040 ⑧): 담당자 없음 = PRIMARY_CONTACT_REQUIRED(옛 REQUIRED).
+                noContact to listOf(BusinessFieldError("contacts", BusinessFieldErrorCode.PRIMARY_CONTACT_REQUIRED)),
             )
             expected.forEach { (body, errs) ->
                 errors(create(BusinessBodies.createMap(number = number, content = body))) shouldBe errs
@@ -194,6 +204,29 @@ class BusinessProfileRequestParserSpec : BehaviorSpec({
             create(BusinessBodies.createMap(number = number, content = content(categories = categories + category("BUSINESS_ITEM", "종목9")))) shouldBe
                 BusinessCommandParse.Malformed
         }
+        Then("BIZ-KYC-CONTACT-001 S2 roles values: unknown name FORMAT, empty ROLE_REQUIRED; roles-absent primary false is ROLE_REQUIRED on create but deferred to the TX on update/complete (§6.1)") {
+            errors(create(with(createBase, "contacts", listOf(contact(roles = listOf("PRIMARY", "OWNER")))))) shouldBe
+                listOf(BusinessFieldError("contacts[0].roles", BusinessFieldErrorCode.FORMAT))
+            errors(create(with(createBase, "contacts", listOf(contact(roles = listOf("")))))) shouldBe listOf(BusinessFieldError("contacts[0].roles", BusinessFieldErrorCode.FORMAT))
+            fun draft(vararg contacts: Map<String, Any?>) = create(BusinessBodies.createMap(status = "DRAFT", number = number, content = content(contacts = contacts.toList())))
+            errors(draft(contact(primary = false, roles = emptyList<String>()))) shouldBe listOf(BusinessFieldError("contacts[0].roles", BusinessFieldErrorCode.ROLE_REQUIRED))
+            errors(draft(contact(primary = false))) shouldBe listOf(BusinessFieldError("contacts[0].roles", BusinessFieldErrorCode.ROLE_REQUIRED))
+            draft(contact(primary = false, roles = listOf("CONTRACT"))).shouldBeInstanceOf<BusinessCommandParse.Parsed<CreateBusinessCommand>>().command.contactRolesGiven shouldBe listOf(true)
+            val deferred = update(with(updateBase, "contacts", listOf(contact(), contact("이정산", email = "s@example.test", primary = false))))
+                .shouldBeInstanceOf<BusinessCommandParse.Parsed<UpdateBusinessCommand>>().command
+            deferred.contactRolesGiven shouldBe listOf(false, false)
+            deferred.profile.contacts.map { it.roles } shouldBe listOf(setOf(ContactRole.PRIMARY), emptySet())
+            errors(update(with(updateBase, "contacts", listOf(contact(), contact("이정산", email = "s@example.test", primary = false, roles = emptyList<String>()))))) shouldBe
+                listOf(BusinessFieldError("contacts[1].roles", BusinessFieldErrorCode.ROLE_REQUIRED))
+            val given = update(with(updateBase, "contacts", listOf(contact(roles = listOf("SETTLEMENT", "PRIMARY")), contact("이정산", email = "s@example.test", primary = false, roles = listOf("TECHNICAL")))))
+                .shouldBeInstanceOf<BusinessCommandParse.Parsed<UpdateBusinessCommand>>().command
+            given.contactRolesGiven shouldBe listOf(true, true)
+            given.profile.contacts.map { it.orderedRoles } shouldBe listOf(listOf(ContactRole.PRIMARY, ContactRole.SETTLEMENT), listOf(ContactRole.TECHNICAL))
+            // complete(REGISTERED 목표): 주 담당자 없음은 해석 단계에서 PRIMARY_CONTACT_REQUIRED(주 담당자 여부는 본문 primary가 정한다 — MINOR-5), 역할 없음 판정은 TX로 미룬다.
+            errors(complete(with(updateBase, "contacts", listOf(contact(primary = false))))) shouldBe listOf(BusinessFieldError("contacts", BusinessFieldErrorCode.PRIMARY_CONTACT_REQUIRED))
+            // 같은 사람 두 행 = DUPLICATE.
+            errors(update(with(updateBase, "contacts", listOf(contact(), contact(primary = false, roles = listOf("TECHNICAL")))))) shouldBe listOf(BusinessFieldError("contacts[1].name", BusinessFieldErrorCode.DUPLICATE))
+        }
         Then("update parses with the DRAFT common rules only — REGISTERED-only requirements are judged inside the TX on the locked state (BIZ-2-11)") {
             update(with(updateBase, "representatives", emptyList<Any>())).shouldBeInstanceOf<BusinessCommandParse.Parsed<UpdateBusinessCommand>>()
             errors(update(with(updateBase, "reason", ""))) shouldBe listOf(BusinessFieldError("reason", BusinessFieldErrorCode.REQUIRED))
@@ -223,7 +256,8 @@ class BusinessProfileRequestParserSpec : BehaviorSpec({
                     representatives = List(5) { representative(text(50, it), "JOINT") },
                     categories = List(20) { category(if (it < 10) "BUSINESS_TYPE" else "BUSINESS_ITEM", text(50, it)) },
                     addresses = listOf(address("REGISTERED", "12345", text(200, 1), text(200, 2)), address("ACTUAL", "54321", text(200, 3), text(200, 4))),
-                    contacts = List(1) { contact(text(50, it), email, "012345678901", primary = it == 0) }, // B4: 사업자 담당자 상한 1
+                    // BIZ-KYC-CONTACT-001 S2(§6.6): 업무 담당자 상한 5 × 역할 5개(옛 B4 상한 1 대체) — 4바이트 문자 가정에서도 16 KiB 안(약 14.6 KB).
+                    contacts = List(5) { contact(text(50, it), email, "012345678901", roles = listOf("SECURITY", "TECHNICAL", "SETTLEMENT", "CONTRACT", "PRIMARY")) },
                 ),
             )
             val bytes = BusinessBodies.json(body).toByteArray(Charsets.UTF_8)

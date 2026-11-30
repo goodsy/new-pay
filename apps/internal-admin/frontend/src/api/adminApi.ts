@@ -672,8 +672,11 @@ export interface BusinessDetail {
   representatives: { name: string; representativeType: string }[]
   categories: { categoryType: string; name: string }[]
   addresses: { addressType: string; postalCode: string; baseAddress: string; detailAddress: string | null }[]
-  /** 사업자 담당자(ADMIN-BIZ-UI-FB-001 B4 — D-GOV-028 ②: 사업자 측 연락 담당자 1명, 옛 용어 '등록 담당자'). 서버 모양 최대 1. */
-  contacts: { name: string; email: string; phoneNumber: string; primary: boolean }[]
+  /**
+   * 업무 담당자(BIZ-KYC-CONTACT-001 S2 — D-GOV-040 ⑤⑥: 사업자 측 연락 담당자 여러 명·역할, 옛 B4 '사업자 담당자 1명' 대체). 서버 모양 최대 5, [roles] = 정규 순서 역할(1개 이상).
+   * 옛 시험 Fixture는 roles가 없을 수 있어 선택 필드다(없으면 primary에서 — 화면 표시만).
+   */
+  contacts: { name: string; email: string; phoneNumber: string; primary: boolean; roles?: string[] }[]
   /**
    * ADMIN-BIZ-UI-FB-001 B4(§4.3·§4.7): 내부 담당자 — ADMIN이 계정 참조를 지우고 표시명으로 바꾼 값(계정 키 없음). [registrant] = 등록 담당자(사업자를 처음 저장한 행위자, 자동 — 바뀌지 않음),
    * [salesManager] = 영업 담당자(없으면 null), [latestAssignmentSeq] = 종료 포함 최신 배정 순번(배정 명령의 expectedCurrent), [salesManagerRequired] = 새 등록 완료부터 필수(해제 불가).
@@ -939,7 +942,8 @@ export interface BusinessProfileContent {
   representatives: { name: string; representativeType: string }[]
   categories: { categoryType: string; name: string }[]
   addresses: { addressType: string; postalCode: string; baseAddress: string; detailAddress: string | null }[]
-  contacts: { name: string; email: string; phoneNumber: string; primary: boolean }[]
+  /** BIZ-KYC-CONTACT-001 S2(§6.2): [roles]는 선택 key(새 화면은 늘 보낸다 — 없으면 서버가 같은 현재 행 역할 유지). */
+  contacts: { name: string; email: string; phoneNumber: string; primary: boolean; roles?: string[] }[]
 }
 
 export interface BusinessCreateInput extends BusinessProfileContent {
@@ -982,7 +986,8 @@ export interface BusinessProposalOriginal {
     representatives: { name: string; type: string }[]
     categories: { type: string; name: string }[]
     addresses: { type: string; postalCode: string; baseAddress: string; detailAddress: string | null }[]
-    contacts: { name: string; email: string; phoneNumber: string; primary: boolean }[]
+    /** BIZ-KYC-CONTACT-001 S2(§5.7): 기본값({PRIMARY})이 아닐 때만 roles가 있다. */
+    contacts: { name: string; email: string; phoneNumber: string; primary: boolean; roles?: string[] }[]
   }
 }
 

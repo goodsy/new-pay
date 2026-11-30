@@ -52,7 +52,8 @@ class BusinessSalesManagerHttpSpec(
 
     StubMasterOpsServer.start()
     val json = JsonMapper.builder().build()
-    val golden: JsonNode = json.readTree(requireNotNull(BusinessSalesManagerHttpSpec::class.java.getResourceAsStream("/contracts/business-profile-response-shapes-v4.golden.json")).readAllBytes())
+    // 기대값 변경(BIZ-KYC-CONTACT-001 S2 — D-GOV-040 ⑤⑥): MASTER 현재 응답 = 골든 v5(상세 업무 담당자 roles).
+    val golden: JsonNode = json.readTree(requireNotNull(BusinessSalesManagerHttpSpec::class.java.getResourceAsStream("/contracts/business-profile-response-shapes-v5.golden.json")).readAllBytes())
     var subSeq = System.nanoTime() % 1_000_000L
     fun sub() = "%032x".format(++subSeq)
     var idSeq = System.nanoTime() % 1_000_000L

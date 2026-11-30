@@ -355,7 +355,8 @@ class BusinessContactMigrationSpec : FunSpec({
     }
 
     test("T4-04·T4-20 V29·V30 complete: one current contact per business, sales manager CHECKs, revert refused on the completed DB") {
-        real().migrate()
+        // BIZ-KYC-CONTACT-001 S2: V32가 V29의 현재 1명 UNIQUE를 지우므로(D-GOV-040 ⑤) V29·V30 완료 상태는 V31까지로 본다(V32 이후는 BusinessContactRoleMigrationSpec).
+        real(target = "31").migrate()
         inspect().values.toList() shouldBe listOf("7", "12", "3", "0", "1", "1", "1", "1", "1")
         precheck()["flyway_state_mismatch"] shouldBe "1"
         causeCode(shouldThrow<SQLException> { revert() }) shouldBe 1146

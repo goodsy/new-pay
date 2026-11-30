@@ -19,9 +19,9 @@ import { DetailRow, InfoCard } from '../components/DetailCard'
 const BRN = '7781234566'
 const user = userEvent.setup({ delay: null })
 const shape = (el: Element) => Array.from(el.children).map((c) => [c.tagName.toLowerCase(), ...Array.from(c.classList)].join('.'))
-// 기대값 변경(ADMIN-BIZ-UI-FB-001 B4 — D-GOV-028 ② 용어 변경, 완화 아님): 6번 섹션 '사업자 담당자'(옛 '등록 담당자'). 새 등록 완료 폼(생성·임시저장)에는 번호 없는 '영업 담당자' 섹션이 뒤에 붙는다.
-// 기대값 변경(사용자 요청 2026-11-30 "등록하기 UI를 수정 및 상세보기와 동일하게"): 등록·수정 폼도 상세 편집 폼과 같은 섹션 회사(2열)·대표자·사업자 담당자(번호 없는 이름).
-const SECTIONS = ['사업자 정보', '대표자', '사업자 담당자'] // 기대값 변경(D-GOV-038): 카드 이름 '회사' → '사업자 정보'
+// 기대값 변경(ADMIN-BIZ-UI-FB-001 B4 — D-GOV-028 ② 용어 변경, 완화 아님): 6번 섹션 '업무 담당자'(옛 '등록 담당자'). 새 등록 완료 폼(생성·임시저장)에는 번호 없는 '영업 담당자' 섹션이 뒤에 붙는다.
+// 기대값 변경(사용자 요청 2026-11-30 "등록하기 UI를 수정 및 상세보기와 동일하게"): 등록·수정 폼도 상세 편집 폼과 같은 섹션 회사(2열)·대표자·업무 담당자(번호 없는 이름).
+const SECTIONS = ['사업자 정보', '대표자', '업무 담당자'] // 기대값 변경(D-GOV-038): 카드 이름 '회사' → '사업자 정보'
 const CREATE_SECTIONS = [...SECTIONS, '영업 담당자']
 const paste = async (label: string, value: string) => {
   await user.click(screen.getByLabelText(label))
@@ -101,7 +101,7 @@ describe('ADMIN-UI-WORKSPACE-001: 사업자·가맹점 › 사업자 등록 in t
     const fieldset = form.querySelector(':scope > fieldset')!
     // 기대값 변경(사용자 지시 2026-11-19 — 사업자 조회 상세와 같은 문서 모양): 섹션 카드는 .cardbody 안 lg 2열 grid(DetailInfo 'grid gap-4 lg:grid-cols-2'),
     // 각 섹션은 InfoCard와 같은 카드(같은 class)·h3 `n. 이름`(text-sm font-semibold) + 폼 줄 묶음. 시안 .cardtop/.cardbody 카드 제목 줄 단언을 대체(구조 단언 강도 같음).
-    // 기대값 변경(사용자 요청 2026-11-30 "등록하기 UI를 수정 및 상세보기와 동일하게"): .cardbody 안 섹션 카드는 상세 편집 폼과 같은 회사(2열)·대표자·사업자 담당자·영업 담당자(이름만, 번호 없음).
+    // 기대값 변경(사용자 요청 2026-11-30 "등록하기 UI를 수정 및 상세보기와 동일하게"): .cardbody 안 섹션 카드는 상세 편집 폼과 같은 회사(2열)·대표자·업무 담당자·영업 담당자(이름만, 번호 없음).
     // 카드 class·h3 모양 단언 강도 같음 — 칸 순서·열·폭의 같음은 BusinessProfileFormScreen.sameLayout.test.tsx.
     expect(shape(fieldset)).toEqual(['div.cardbody'])
     expect(shape(fieldset.firstElementChild!)).toEqual(['div.flex.flex-col.gap-4'])
@@ -116,9 +116,9 @@ describe('ADMIN-UI-WORKSPACE-001: 사업자·가맹점 › 사업자 등록 in t
     // 기대값 변경(MERCHANT-IA-001 B5b — 사용자 결정 D-ADMIN-UI-011 ① "사업자 등록 = 사업자등록번호 먼저 확인"): 2단계 번호 줄의 '번호 다시 입력'(1단계로)도 .btn.
     expect(screen.getByRole('button', { name: '번호 다시 입력' })).toHaveClass('btn')
     // 기대값 변경(ADMIN-BIZ-UI-FB-001 ③ — 사용자 Demo 검토 2026-11-29 "업태·종목 한 칸"): 업태·종목 추가·삭제 버튼 없음 — 남은 행 버튼의 모양 단언은 그대로.
-    // 기대값 변경(ADMIN-BIZ-UI-FB-001 B4 — D-GOV-028 ②): 사업자 담당자는 1명이라 담당자 '추가'·'삭제' 버튼이 없다(대표자 버튼 단언은 그대로).
-    expect(screen.queryByRole('button', { name: /담당자 (추가|1 삭제)/ })).toBeNull()
-    for (const name of ['대표자 추가', '대표자 1 삭제']) {
+    // 기대값 변경(BIZ-KYC-CONTACT-001 S2 — D-GOV-040 ⑤, 옛 B4 '1명 — 버튼 없음' 대체): 업무 담당자 '담당자 추가'(1명일 때 '삭제' 없음)도 같은 .btn 모양.
+    expect(screen.queryByRole('button', { name: /업무 담당자 1? ?삭제/ })).toBeNull()
+    for (const name of ['대표자 추가', '대표자 1 삭제', '담당자 추가']) {
       expect(screen.getByRole('button', { name })).toHaveClass('btn')
       expect(screen.getByRole('button', { name })).not.toHaveClass('primary')
     }
@@ -272,7 +272,7 @@ describe('ADMIN-UI-WORKSPACE-001: 사업자·가맹점 › 사업자 등록 in t
     // 기대값 변경(사용자 요청 2026-11-30 "등록 UI = 수정·상세 UI"): 국가 줄 없음(상세 편집 폼과 같음 — 본문은 그대로 KR).
     const labels = [
       '상호', '개업일', '영문 상호(선택)', '업태', '종목', '사업장 우편번호', '사업장 기본주소', '사업장 상세주소(선택)',
-      '대표자 1 이름', '대표자 1 유형', '사업체 전화', '사업체 이메일(선택)', '사업자 담당자 이름', '사업자 담당자 이메일', '사업자 담당자 전화',
+      '대표자 1 이름', '대표자 1 유형', '사업체 전화(선택)', '사업체 이메일(선택)', '업무 담당자 이름', '업무 담당자 이메일', '업무 담당자 전화',
     ]
     for (const label of labels) {
       const input = screen.getByLabelText(label)
@@ -289,9 +289,9 @@ describe('ADMIN-UI-WORKSPACE-001: 사업자·가맹점 › 사업자 등록 in t
       expectDescribedByNotesOrTips(input)
     }
     expect(screen.queryByLabelText('국가')).toBeNull()
-    // 기대값 변경(ADMIN-BIZ-UI-FB-001 리뷰 N-7): '등록 완료 시 필수' 도움말 글자 대신 이름의 † 표기(data-required=registration).
-    expect(screen.getByLabelText('사업체 전화')).not.toHaveAccessibleDescription('등록 완료 시 필수')
-    expect(document.querySelector(`label[for="${screen.getByLabelText('사업체 전화').id}"]`)).toHaveAttribute('data-required', 'registration')
+    // 기대값 변경(ADMIN-BIZ-UI-FB-001 리뷰 N-7): '등록 완료 시 필수' 도움말 글자 없음. 기대값 변경(BIZ-KYC-CONTACT-001 S2 — D-GOV-040 ①): 사업체 전화는 선택 — † 표기 없음.
+    expect(screen.getByLabelText('사업체 전화(선택)')).not.toHaveAccessibleDescription('등록 완료 시 필수')
+    expect(document.querySelector(`label[for="${screen.getByLabelText('사업체 전화(선택)').id}"]`)).not.toHaveAttribute('data-required')
     // 사업체 구분: 같은 줄 모양의 radiogroup(이름 왼쪽 — aria-label 그대로), 법인일 때 법인등록번호 줄.
     const type = screen.getByRole('radiogroup', { name: '사업체 구분' })
     expect(type).toHaveClass('fieldrow')
@@ -323,11 +323,11 @@ describe('ADMIN-UI-WORKSPACE-001: 사업자·가맹점 › 사업자 등록 in t
     expect(screen.queryByLabelText('국가')).toBeNull()
     expect(Object.fromEntries([
       '법인등록번호', '상호', '개업일', '영문 상호(선택)', '업태', '종목', '사업장 우편번호', '사업장 기본주소', '사업장 상세주소(선택)',
-      '대표자 1 이름', '대표자 1 유형', '사업체 전화', '사업체 이메일(선택)', '사업자 담당자 이름', '사업자 담당자 이메일', '사업자 담당자 전화',
+      '대표자 1 이름', '대표자 1 유형', '사업체 전화(선택)', '사업체 이메일(선택)', '업무 담당자 이름', '업무 담당자 이메일', '업무 담당자 전화',
     ].map((label) => [label, width(label)]))).toEqual({
       법인등록번호: 'fw-sm', 상호: 'fw-lg', 개업일: 'fw-sm', '영문 상호(선택)': 'fw-lg', '업태': 'fw-md', '종목': 'fw-md',
       '사업장 우편번호': 'fw-xs', '사업장 기본주소': 'full', '사업장 상세주소(선택)': 'full', '대표자 1 이름': 'fw-md', '대표자 1 유형': 'fw-sm',
-      '사업체 전화': 'fw-sm', '사업체 이메일(선택)': 'full', '사업자 담당자 이름': 'fw-md', '사업자 담당자 이메일': 'full', '사업자 담당자 전화': 'fw-sm',
+      '사업체 전화(선택)': 'fw-sm', '사업체 이메일(선택)': 'full', '업무 담당자 이름': 'fw-md', '업무 담당자 이메일': 'full', '업무 담당자 전화': 'fw-sm',
     })
   })
 
@@ -370,7 +370,7 @@ describe('ADMIN-UI-WORKSPACE-001: 사업자·가맹점 › 사업자 등록 in t
     expect(container.querySelector('.mapnote')).toBeNull()
     expect(container.querySelector('.cardtop')).toBeNull()
     expect(container.querySelectorAll('[data-slot="card"]')).toHaveLength(0)
-    // 기대값 변경(사용자 요청 2026-11-30 "등록 UI = 수정·상세 UI"): 섹션 묶음은 등록·수정·상세가 한 배치(회사 2열 / 대표자 / 사업자 담당자) — 카드 class 단언은 그대로.
+    // 기대값 변경(사용자 요청 2026-11-30 "등록 UI = 수정·상세 UI"): 섹션 묶음은 등록·수정·상세가 한 배치(회사 2열 / 대표자 / 업무 담당자) — 카드 class 단언은 그대로.
     expect(screen.getAllByRole('region').map((r) => r.getAttribute('aria-label'))).toEqual(SECTIONS)
     for (const region of screen.getAllByRole('region')) expect(region).toHaveClass('rounded-xl', 'border', 'bg-card', 'px-4', 'py-3')
   })
@@ -384,7 +384,7 @@ describe('ADMIN-UI-WORKSPACE-001: 사업자·가맹점 › 사업자 등록 in t
 const EDIT_WIDTHS: Record<string, string> = {
   상호: 'fw-lg', 개업일: 'fw-sm', '영문 상호(선택)': 'fw-lg', '업태': 'fw-md', '종목': 'fw-md',
   '사업장 우편번호': 'fw-xs', '사업장 기본주소': 'full', '사업장 상세주소(선택)': 'full', '대표자 1 이름': 'fw-md', '대표자 1 유형': 'fw-sm',
-  '사업체 전화': 'fw-sm', '사업체 이메일(선택)': 'full', '사업자 담당자 이름': 'fw-md', '사업자 담당자 이메일': 'full', '사업자 담당자 전화': 'fw-sm',
+  '사업체 전화(선택)': 'fw-sm', '사업체 이메일(선택)': 'full', '업무 담당자 이름': 'fw-md', '업무 담당자 이메일': 'full', '업무 담당자 전화': 'fw-sm',
 }
 /** 입력 하나의 폼 줄: label[for] = 입력 id(이름 글자 그대로) · .fieldcontrol이 줄의 자식 · 폭 class(full = fw-* 없음). */
 const expectFormRow = (label: string, width: string) => {
@@ -460,9 +460,9 @@ describe('LAYOUT-ROLLOUT B5: 사업자 상세 안 수정 폼 = 폼 줄(이름 �
     for (const [label, width] of Object.entries(EDIT_WIDTHS)) expectFormRow(label, width)
     // 기대값 변경(사용자 요청 2026-11-30 "등록 UI = 수정·상세 UI"): 국가 줄 없음(상세 편집 폼과 같음 — 본문은 그대로 KR).
     expect(screen.queryByLabelText('국가')).toBeNull()
-    // 기대값 변경(ADMIN-BIZ-UI-FB-001 리뷰 N-7): '등록 완료 시 필수' 도움말 글자 대신 이름의 † 표기(data-required=registration).
-    expect(screen.getByLabelText('사업체 전화')).not.toHaveAccessibleDescription('등록 완료 시 필수')
-    expect(document.querySelector(`label[for="${screen.getByLabelText('사업체 전화').id}"]`)).toHaveAttribute('data-required', 'registration')
+    // 기대값 변경(ADMIN-BIZ-UI-FB-001 리뷰 N-7): '등록 완료 시 필수' 도움말 글자 없음. 기대값 변경(BIZ-KYC-CONTACT-001 S2 — D-GOV-040 ①): 사업체 전화는 선택 — † 표기 없음.
+    expect(screen.getByLabelText('사업체 전화(선택)')).not.toHaveAccessibleDescription('등록 완료 시 필수')
+    expect(document.querySelector(`label[for="${screen.getByLabelText('사업체 전화(선택)').id}"]`)).not.toHaveAttribute('data-required')
     const group = expectReadOnlyNumberRow()
     expect(group.closest('section')).toBe(screen.getByRole('region', { name: '사업자 정보' })) // 기대값 변경(D-GOV-038): 카드 이름 '회사' → '사업자 정보'
     const type = screen.getByRole('radiogroup', { name: '사업체 구분' })
@@ -486,9 +486,9 @@ describe('LAYOUT-ROLLOUT B5: 사업자 상세 안 수정 폼 = 폼 줄(이름 �
       expect(button.parentElement).toBe(screen.getByLabelText(label).closest('.fieldcontrol'))
       expect(button).not.toHaveClass('btn')
     }
-    // 기대값 변경(ADMIN-BIZ-UI-FB-001 B4 — D-GOV-028 ②): 사업자 담당자 1명 — 담당자 '삭제'·'추가' 없음.
-    expect(screen.queryByRole('button', { name: /담당자 (추가|1 삭제)/ })).toBeNull()
-    for (const name of ['대표자 추가']) {
+    // 기대값 변경(BIZ-KYC-CONTACT-001 S2 — D-GOV-040 ⑤): 업무 담당자 '담당자 추가'(입력 열 .fieldoffset), 1명일 때 '삭제' 없음.
+    expect(screen.queryByRole('button', { name: /업무 담당자 1? ?삭제/ })).toBeNull()
+    for (const name of ['대표자 추가', '담당자 추가']) {
       const add = screen.getByRole('button', { name })
       expect(add.parentElement).toHaveClass('fieldoffset')
       expect(add).not.toHaveClass('btn')

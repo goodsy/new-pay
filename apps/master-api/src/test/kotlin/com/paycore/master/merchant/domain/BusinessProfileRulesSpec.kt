@@ -5,8 +5,8 @@ import com.paycore.master.merchant.domain.BusinessFieldErrorCode.BUSINESS_TYPE_I
 import com.paycore.master.merchant.domain.BusinessFieldErrorCode.DUPLICATE
 import com.paycore.master.merchant.domain.BusinessFieldErrorCode.FORMAT
 import com.paycore.master.merchant.domain.BusinessFieldErrorCode.NOT_ALLOWED
-import com.paycore.master.merchant.domain.BusinessFieldErrorCode.PRIMARY_MULTIPLE
-import com.paycore.master.merchant.domain.BusinessFieldErrorCode.PRIMARY_REQUIRED
+import com.paycore.master.merchant.domain.BusinessFieldErrorCode.PRIMARY_CONTACT_REQUIRED
+import com.paycore.master.merchant.domain.BusinessFieldErrorCode.ROLE_REQUIRED
 import com.paycore.master.merchant.domain.BusinessFieldErrorCode.REQUIRED
 import com.paycore.master.merchant.domain.BusinessFieldErrorCode.SOLE_WITH_OTHERS
 import com.paycore.master.merchant.domain.BusinessFieldErrorCode.TOO_LONG
@@ -14,6 +14,7 @@ import com.paycore.master.merchant.domain.BusinessFieldErrorCode.TOO_MANY
 import com.paycore.master.merchant.domain.BusinessFixtures.actualAddress
 import com.paycore.master.merchant.domain.BusinessFixtures.businessItem
 import com.paycore.master.merchant.domain.BusinessFixtures.businessType
+import com.paycore.master.merchant.domain.BusinessFixtures.aContactWithRoles
 import com.paycore.master.merchant.domain.BusinessFixtures.contact
 import com.paycore.master.merchant.domain.BusinessFixtures.individualProfile
 import com.paycore.master.merchant.domain.BusinessFixtures.joint
@@ -139,10 +140,11 @@ class BusinessProfileRulesSpec : BehaviorSpec({
             errors(CORPORATION, BusinessFixtures.corporationProfile(), REGISTERED).shouldBeEmpty()
         }
 
+        // 기대값 변경(BIZ-KYC-CONTACT-001 S2 — D-GOV-040 ①⑧, 정책 반영): 사업체 전화는 선택(REQUIRED 없음), 담당자 없음 = PRIMARY_CONTACT_REQUIRED(옛 REQUIRED 대체).
         Then("TC-05 an empty profile as REGISTERED reports every required field (path order, no values)") {
             errors(INDIVIDUAL, BusinessProfile.EMPTY, REGISTERED) shouldBe listOf(
-                "addresses" to REQUIRED, "categories" to BUSINESS_TYPE_ITEM_REQUIRED, "contacts" to REQUIRED,
-                "registration.openingDate" to REQUIRED, "registration.phoneNumber" to REQUIRED, "representatives" to REQUIRED,
+                "addresses" to REQUIRED, "categories" to BUSINESS_TYPE_ITEM_REQUIRED, "contacts" to PRIMARY_CONTACT_REQUIRED,
+                "registration.openingDate" to REQUIRED, "representatives" to REQUIRED,
             )
         }
 
@@ -156,23 +158,56 @@ class BusinessProfileRulesSpec : BehaviorSpec({
 
         Then("TC-09 / TC-11 REGISTERED without representatives or contacts fails; DRAFT may leave lists empty") {
             errors(INDIVIDUAL, individualProfile().copy(representatives = emptyList()), REGISTERED) shouldBe listOf("representatives" to REQUIRED)
-            errors(INDIVIDUAL, individualProfile().copy(contacts = emptyList()), REGISTERED) shouldBe listOf("contacts" to REQUIRED)
+            // 기대값 변경(BIZ-KYC-CONTACT-001 S2 — D-GOV-040 ⑧): 담당자 없음 = PRIMARY_CONTACT_REQUIRED.
+            errors(INDIVIDUAL, individualProfile().copy(contacts = emptyList()), REGISTERED) shouldBe listOf("contacts" to PRIMARY_CONTACT_REQUIRED)
             errors(INDIVIDUAL, individualProfile().copy(representatives = emptyList(), contacts = emptyList()), DRAFT).shouldBeEmpty()
         }
 
-        // 기대값 변경(ADMIN-BIZ-UI-FB-001 B4 T4-01 — D-GOV-028 ② '사업자 담당자 1명' 정책 반영, 완화 아님: 옛 규칙은 DRAFT 비기본 1명·2명 이상을 받았다).
-        Then("T4-01 one business contact (D-GOV-028 ②): two → TOO_MANY, one non-primary → PRIMARY_REQUIRED in every state, REGISTERED none → REQUIRED, DRAFT none allowed") {
-            errors(INDIVIDUAL, individualProfile().copy(contacts = listOf(contact(primary = false))), REGISTERED) shouldBe listOf("contacts" to PRIMARY_REQUIRED)
-            errors(INDIVIDUAL, individualProfile().copy(contacts = listOf(contact(primary = false))), DRAFT) shouldBe listOf("contacts" to PRIMARY_REQUIRED)
-            val twoOnePrimary = listOf(contact(primary = true), contact("이담당", primary = false, email = "b@example.test"))
-            errors(INDIVIDUAL, individualProfile().copy(contacts = twoOnePrimary), DRAFT) shouldBe listOf("contacts" to TOO_MANY)
-            errors(INDIVIDUAL, individualProfile().copy(contacts = twoOnePrimary), REGISTERED) shouldBe listOf("contacts" to TOO_MANY)
+        // 기대값 변경(BIZ-KYC-CONTACT-001 S2 — D-GOV-040 ①⑤⑧, 정책 반영 — 옛 B4 T4-01 '담당자 1명'(BR-BIZ-403·414) 대체): 2명 TOO_MANY → 통과(6명 TOO_MANY),
+        // 1명 비기본(역할 없음) → ROLE_REQUIRED(모든 상태) + REGISTERED PRIMARY_CONTACT_REQUIRED, 사업체 전화 누락 → 통과.
+        Then("T2-01 REGISTERED needs at least one PRIMARY contact (0 → PRIMARY_CONTACT_REQUIRED, 1·2 primaries pass); the business phone is optional") {
+            val settlement = aContactWithRoles(ContactRole.SETTLEMENT, name = "이정산", email = "s@example.test")
+            errors(INDIVIDUAL, individualProfile().copy(contacts = listOf(settlement)), REGISTERED) shouldBe listOf("contacts" to PRIMARY_CONTACT_REQUIRED)
+            errors(INDIVIDUAL, individualProfile().copy(contacts = listOf(settlement)), DRAFT).shouldBeEmpty()
+            errors(INDIVIDUAL, individualProfile().copy(contacts = emptyList()), REGISTERED) shouldBe listOf("contacts" to PRIMARY_CONTACT_REQUIRED)
+            errors(INDIVIDUAL, individualProfile().copy(contacts = listOf(aContactWithRoles(ContactRole.PRIMARY, ContactRole.SETTLEMENT), settlement)), REGISTERED).shouldBeEmpty()
             val twoPrimary = listOf(contact(primary = true), contact("이담당", primary = true, email = "b@example.test"))
-            errors(INDIVIDUAL, individualProfile().copy(contacts = twoPrimary), DRAFT) shouldBe listOf("contacts" to PRIMARY_MULTIPLE, "contacts" to TOO_MANY)
-            errors(INDIVIDUAL, individualProfile().copy(contacts = emptyList()), REGISTERED) shouldBe listOf("contacts" to REQUIRED)
-            errors(INDIVIDUAL, individualProfile().copy(contacts = emptyList()), DRAFT).shouldBeEmpty()
+            errors(INDIVIDUAL, individualProfile().copy(contacts = twoPrimary), REGISTERED).shouldBeEmpty()
+            errors(INDIVIDUAL, individualProfile().copy(contacts = twoPrimary), DRAFT).shouldBeEmpty()
+            val noBusinessPhone = individualProfile().copy(registration = registration(phone = null, email = null))
+            errors(INDIVIDUAL, noBusinessPhone, REGISTERED).shouldBeEmpty()
             errors(INDIVIDUAL, individualProfile(), REGISTERED).shouldBeEmpty()
-            BusinessProfileRules.MAX_CONTACTS shouldBe 1
+        }
+
+        Then("T2-02 roles: none → ROLE_REQUIRED (every state), the same person twice → DUPLICATE, 6 contacts → TOO_MANY, DRAFT with none or without a primary passes") {
+            val noRole = contact(primary = false) // Invalid Fixture: 역할 없음
+            errors(INDIVIDUAL, individualProfile().copy(contacts = listOf(noRole)), DRAFT) shouldBe listOf("contacts[0].roles" to ROLE_REQUIRED)
+            errors(INDIVIDUAL, individualProfile().copy(contacts = listOf(noRole)), REGISTERED) shouldBe
+                listOf("contacts" to PRIMARY_CONTACT_REQUIRED, "contacts[0].roles" to ROLE_REQUIRED)
+            errors(INDIVIDUAL, individualProfile().copy(contacts = listOf(contact(), aContactWithRoles(ContactRole.TECHNICAL))), DRAFT) shouldBe
+                listOf("contacts[1].name" to DUPLICATE) // 같은 사람(이름·이메일·전화) — 역할이 달라도
+            errors(INDIVIDUAL, individualProfile().copy(contacts = listOf(contact(), contact(email = "other@example.test"))), DRAFT).shouldBeEmpty()
+            val six = (1..6).map { contact("담당$it", email = "c$it@example.test") }
+            errors(INDIVIDUAL, individualProfile().copy(contacts = six.take(5)), REGISTERED).shouldBeEmpty()
+            errors(INDIVIDUAL, individualProfile().copy(contacts = six), REGISTERED) shouldBe listOf("contacts" to TOO_MANY)
+            errors(INDIVIDUAL, individualProfile().copy(contacts = emptyList()), DRAFT).shouldBeEmpty()
+            errors(INDIVIDUAL, individualProfile().copy(contacts = listOf(aContactWithRoles(ContactRole.CONTRACT))), DRAFT).shouldBeEmpty()
+            BusinessProfileRules.MAX_CONTACTS shouldBe 5
+        }
+
+        Then("T2-11 domain part (§6.1 rev 0.3a MINOR-5): roles-absent rows keep the same current row's roles only when person, order and primary flag all match") {
+            val current = listOf(aContactWithRoles(ContactRole.PRIMARY, ContactRole.SETTLEMENT), aContactWithRoles(ContactRole.SETTLEMENT, name = "이정산", email = "s@example.test"))
+            fun keep(requested: List<BusinessContact>, given: List<Boolean> = emptyList()) = BusinessContact.keepStoredRoles(requested, given, current).map { it.roles }
+            // 같은 현재 행(같은 사람·순서·주 담당자 여부) → 역할 유지(SETTLEMENT 보존).
+            keep(listOf(contact(), contact("이정산", primary = false, email = "s@example.test"))) shouldBe
+                listOf(setOf(ContactRole.PRIMARY, ContactRole.SETTLEMENT), setOf(ContactRole.SETTLEMENT))
+            // 새 행(다른 사람·다른 순서) → primary에서({PRIMARY} / 역할 없음 → 규칙 ROLE_REQUIRED).
+            keep(listOf(contact("새담당", email = "n@example.test"))) shouldBe listOf(ContactRole.DEFAULT)
+            keep(listOf(contact("이정산", primary = false, email = "s@example.test"))) shouldBe listOf(emptySet())
+            // 주 담당자 여부 불일치 → 같은 행 없음: 현재 {PRIMARY, SETTLEMENT} + 본문 primary false → 역할 없음, 현재 {SETTLEMENT} + 본문 primary true → {PRIMARY}.
+            keep(listOf(contact(primary = false), contact("이정산", primary = true, email = "s@example.test"))) shouldBe listOf(emptySet(), ContactRole.DEFAULT)
+            // roles가 온 행은 그대로.
+            keep(listOf(aContactWithRoles(ContactRole.TECHNICAL, ContactRole.PRIMARY)), listOf(true)) shouldBe listOf(setOf(ContactRole.PRIMARY, ContactRole.TECHNICAL))
         }
 
         Then("REGISTERED needs at least one business type and one business item, and the REGISTERED address") {
@@ -203,17 +238,17 @@ class BusinessProfileRulesSpec : BehaviorSpec({
             errors(INDIVIDUAL, individualProfile().copy(addresses = listOf(registeredAddress(), same.copy(detailAddress = AddressLine("별관")))), DRAFT).shouldBeEmpty()
         }
 
-        // 기대값 변경(ADMIN-BIZ-UI-FB-001 B4 — D-GOV-028 ②): 담당자 상한 5 → 1(업무 규칙, 정책 반영).
-        Then("list limits (C-19): representatives 5, business types 10, business items 10, addresses 2; contacts 1 (B4)") {
+        // 기대값 변경(BIZ-KYC-CONTACT-001 S2 — D-GOV-040 ⑤): 업무 담당자 기술 상한 5(옛 B4 업무 규칙 1 대체).
+        Then("list limits (C-19): representatives 5, business types 10, business items 10, addresses 2; contacts 5 (S2)") {
             val six = (1..6).map { joint("공동$it") }
             errors(INDIVIDUAL, individualProfile().copy(representatives = six.take(5)), DRAFT).shouldBeEmpty()
             errors(INDIVIDUAL, individualProfile().copy(representatives = six), DRAFT) shouldBe listOf("representatives" to TOO_MANY)
             val types = (1..11).map { businessType("업태$it") }
             errors(INDIVIDUAL, individualProfile().copy(categories = types.take(10) + businessItem()), REGISTERED).shouldBeEmpty()
             errors(INDIVIDUAL, individualProfile().copy(categories = types + businessItem()), REGISTERED) shouldBe listOf("categories" to TOO_MANY)
-            val contacts = (1..6).map { contact("담당$it", primary = it == 1, email = "c$it@example.test") }
+            val contacts = (1..6).map { contact("담당$it", roles = if (it == 1) ContactRole.DEFAULT else setOf(ContactRole.TECHNICAL), email = "c$it@example.test") }
             errors(INDIVIDUAL, individualProfile().copy(contacts = contacts.take(1)), REGISTERED).shouldBeEmpty()
-            errors(INDIVIDUAL, individualProfile().copy(contacts = contacts.take(2)), REGISTERED) shouldBe listOf("contacts" to TOO_MANY)
+            errors(INDIVIDUAL, individualProfile().copy(contacts = contacts.take(5)), REGISTERED).shouldBeEmpty()
             errors(INDIVIDUAL, individualProfile().copy(contacts = contacts), REGISTERED) shouldBe listOf("contacts" to TOO_MANY)
             errors(INDIVIDUAL, individualProfile().copy(addresses = listOf(registeredAddress(), actualAddress(), actualAddress("3층"))), DRAFT) shouldBe
                 listOf("addresses" to TOO_MANY, "addresses[2].type" to TOO_MANY)

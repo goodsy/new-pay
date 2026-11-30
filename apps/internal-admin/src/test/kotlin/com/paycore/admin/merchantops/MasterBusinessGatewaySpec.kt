@@ -41,7 +41,8 @@ class MasterBusinessGatewaySpec : BehaviorSpec({
 
     StubMasterOpsServer.start()
     val json = JsonMapper.builder().build()
-    val golden: JsonNode = json.readTree(requireNotNull(javaClass.getResourceAsStream("/contracts/business-profile-response-shapes-v4.golden.json")).readAllBytes())
+    // 기대값 변경(BIZ-KYC-CONTACT-001 S2 — D-GOV-040 ⑤⑥): MASTER 현재 응답 = 골든 v5(상세 업무 담당자 roles).
+    val golden: JsonNode = json.readTree(requireNotNull(javaClass.getResourceAsStream("/contracts/business-profile-response-shapes-v5.golden.json")).readAllBytes())
     fun g(name: String): String = json.writeValueAsString(golden.get(name))
 
     fun settings(read: Duration = Duration.ofSeconds(2)) = MasterOpsSettings(
@@ -236,6 +237,10 @@ class MasterBusinessGatewaySpec : BehaviorSpec({
             // SEC-BIZ-001 M-1(BR-BIZ-305): MASTER 사유 카드번호 거절 code는 §4.6 집합 안(효과 없음 확정 — 결과 불명이 아님).
             reply(create, 400, """{"error":"BUSINESS_VALIDATION_FAILED","fieldErrors":[{"path":"reason","code":"CARD_NUMBER_PATTERN"}]}""")
             gateway().command(command(BusinessProfileOperation.CREATE)) shouldBe MasterBusinessCommandResult.Invalid(listOf(BusinessFieldError("reason", "CARD_NUMBER_PATTERN")))
+            // 기대값 변경(BIZ-KYC-CONTACT-001 S2 — D-GOV-040 ⑤⑧, §6.5): 새 code PRIMARY_CONTACT_REQUIRED·ROLE_REQUIRED와 담당자 5번째 행(contacts[4].roles) path도 §4.6 집합 안(효과 없음 확정).
+            reply(create, 400, """{"error":"BUSINESS_VALIDATION_FAILED","fieldErrors":[{"path":"contacts","code":"PRIMARY_CONTACT_REQUIRED"},{"path":"contacts[4].roles","code":"ROLE_REQUIRED"}]}""")
+            gateway().command(command(BusinessProfileOperation.CREATE)) shouldBe
+                MasterBusinessCommandResult.Invalid(listOf(BusinessFieldError("contacts", "PRIMARY_CONTACT_REQUIRED"), BusinessFieldError("contacts[4].roles", "ROLE_REQUIRED")))
             reply(create, 400, """{"error":"BUSINESS_VALIDATION_FAILED","fieldErrors":[{"path":"representatives[0].representativeType","code":"FORMAT"}]}""")
             gateway().command(command(BusinessProfileOperation.CREATE)) shouldBe MasterBusinessCommandResult.Unknown("RESPONSE_UNREADABLE")
             reply(create, 400, """{"error":"BUSINESS_VALIDATION_FAILED","fieldErrors":[{"path":"displayName","code":"FORMAT","value":"x"}]}""")

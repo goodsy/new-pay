@@ -21,6 +21,8 @@ class BusinessPersistenceFailuresSpec : BehaviorSpec({
                 "business_registration.uk_breg_business", "business_representative.uk_brep_current_order", "business_category.uk_bcat_current_order",
                 "business_category.uk_bcat_current_name", "business_address.uk_badr_current_type", "business_contact.uk_bcon_current_order",
                 "business_contact.uk_bcon_current_primary",
+                // 기대값 변경(BIZ-KYC-CONTACT-001 S2 V32 — D-GOV-040 ⑥, 목록 증가): 역할 PK. 옛 두 키(uk_bcon_current_primary·uk_bcon_current_business) 분류 행은 색인이 없어도 남긴다(§5.3).
+                "business_contact_role.PRIMARY",
             )
             keys.associateWith { key ->
                 val failure = PersistenceFailures.classify("business", RuntimeException("flush", duplicate(key))).shouldBeInstanceOf<PersistenceFailure.UniqueConflict>()

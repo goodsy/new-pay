@@ -241,8 +241,9 @@ class BusinessProfileServiceSpec : BehaviorSpec({
             f.reply = { MasterBusinessCommandResult.Decided(true, biz, null, false, null) }
             f.service.execute(operatorId, BusinessInputFixture.update(sub(), biz, content = noContacts), ctx).shouldBeInstanceOf<BusinessProfileResult.Decided>()
             val before = f.audits.size
+            // 기대값 변경(BIZ-KYC-CONTACT-001 S2 — D-GOV-040 ⑧): 등록 완료 담당자 없음 = PRIMARY_CONTACT_REQUIRED(옛 REQUIRED).
             f.service.execute(operatorId, BusinessInputFixture.complete(sub(), biz, content = noContacts), ctx) shouldBe
-                BusinessProfileResult.InvalidInput(listOf(BusinessFieldError("contacts", "REQUIRED")))
+                BusinessProfileResult.InvalidInput(listOf(BusinessFieldError("contacts", "PRIMARY_CONTACT_REQUIRED")))
             f.service.execute(operatorId, BusinessInputFixture.update(sub(), biz, reason = "줄\n바꿈"), ctx) shouldBe
                 BusinessProfileResult.InvalidInput(listOf(BusinessFieldError("reason", "FORMAT")))
             f.service.execute(operatorId, BusinessInputFixture.update(sub(), "biz_bad"), ctx) shouldBe BusinessProfileResult.InvalidInput()
@@ -294,37 +295,64 @@ class BusinessProfileServiceSpec : BehaviorSpec({
             errors(variant(cats = base.categories + BusinessCategoryInput("BUSINESS_TYPE", "도소매"))) shouldBe
                 BusinessProfileResult.InvalidInput(listOf(BusinessFieldError("categories[2].name", "DUPLICATE")))
             errors(variant(corporate = "1101110000000")) shouldBe BusinessProfileResult.InvalidInput(listOf(BusinessFieldError("registration.corporateRegistrationNumber", "NOT_ALLOWED")))
+            // 기대값 변경(BIZ-KYC-CONTACT-001 S2 — D-GOV-040 ⑧, MASTER 복제): 생성 본문 roles 없음 + primary false = 역할 없음(ROLE_REQUIRED) + 등록 완료 주 담당자 없음.
             errors(variant(contacts = base.contacts.map { BusinessContactInput(it.name, it.email, it.phoneNumber, false) })) shouldBe
-                BusinessProfileResult.InvalidInput(listOf(BusinessFieldError("contacts", "PRIMARY_REQUIRED")))
-            // D-BIZ-002 DRAFT 최소: 구분·번호·상호만으로 DRAFT 통과, 같은 내용 REGISTERED는 필수 7항목.
+                BusinessProfileResult.InvalidInput(listOf(BusinessFieldError("contacts", "PRIMARY_CONTACT_REQUIRED"), BusinessFieldError("contacts[0].roles", "ROLE_REQUIRED")))
+            // D-BIZ-002 DRAFT 최소: 구분·번호·상호만으로 DRAFT 통과. 기대값 변경(BIZ-KYC-CONTACT-001 S2 — D-GOV-040 ①): 같은 내용 REGISTERED 필수에서 사업체 전화 제외.
             (errors(BusinessInputFixture.draftMinimal(), "DRAFT") is BusinessProfileResult.Decided) shouldBe true
             (errors(BusinessInputFixture.draftMinimal()) as BusinessProfileResult.InvalidInput).fieldErrors.map { it.path } shouldBe listOf(
-                "addresses", "categories", "contacts", "registration.openingDate", "registration.phoneNumber", "representatives",
+                "addresses", "categories", "contacts", "registration.openingDate", "representatives",
             )
         }
     }
 
-    Given("ADMIN-BIZ-UI-FB-001 B4 사업자 담당자 1명(§4.2 — D-GOV-028 ② 정책 반영, MASTER 복제 규칙)") {
-        Then("2 contacts → contacts TOO_MANY (DRAFT·REGISTERED), 1 non-primary → PRIMARY_REQUIRED regardless of status, DRAFT with 0 contacts passes; the body parser refuses 2 contacts structurally") {
+    // 기대값 변경(BIZ-KYC-CONTACT-001 S2 — D-GOV-040 ⑤⑥⑧, 정책 반영 — 옛 B4 '사업자 담당자 1명'(BR-BIZ-403·414) 대체): 업무 담당자 여러 명·역할 집합(MASTER 복제 규칙 T2-08).
+    Given("BIZ-KYC-CONTACT-001 S2 업무 담당자 여러 명·역할(§4.2 — MASTER `BusinessProfileRules` 복제)") {
+        Then("T2-08 2~5 contacts pass, 6 are refused by the body parser; roles: none → ROLE_REQUIRED (create), unknown → FORMAT, same person → DUPLICATE; REGISTERED needs a PRIMARY") {
             fun run(content: BusinessProfileContent, status: String) = Fixture().service.execute(operatorId, BusinessInputFixture.create(sub(), status, content = content), ctx)
             val base = BusinessInputFixture.individualRegistered()
             fun withContacts(contacts: List<BusinessContactInput>, from: BusinessProfileContent = base) =
                 BusinessProfileContent(from.businessType, from.displayName, from.registration, from.representatives, from.categories, from.addresses, contacts)
             val one = base.contacts.single()
-            val second = BusinessContactInput("둘째 담당", "two@paycore.test", "01022223333", false)
+            val settlement = BusinessContactInput("둘째 담당", "two@paycore.test", "01022223333", false, listOf("SETTLEMENT", "CONTRACT"))
             listOf("DRAFT", "REGISTERED").forEach { status ->
                 withClue(status) {
-                    run(withContacts(listOf(one, second)), status) shouldBe BusinessProfileResult.InvalidInput(listOf(BusinessFieldError("contacts", "TOO_MANY")))
-                    run(withContacts(listOf(BusinessContactInput(one.name, one.email, one.phoneNumber, false))), status) shouldBe
-                        BusinessProfileResult.InvalidInput(listOf(BusinessFieldError("contacts", "PRIMARY_REQUIRED")))
+                    (run(withContacts(listOf(one, settlement)), status) is BusinessProfileResult.Decided) shouldBe true
+                    run(withContacts(listOf(one, BusinessContactInput(settlement.name, settlement.email, settlement.phoneNumber, false, emptyList()))), status) shouldBe
+                        BusinessProfileResult.InvalidInput(listOf(BusinessFieldError("contacts[1].roles", "ROLE_REQUIRED")))
+                    run(withContacts(listOf(one, BusinessContactInput(settlement.name, settlement.email, settlement.phoneNumber, false, listOf("OWNER")))), status) shouldBe
+                        BusinessProfileResult.InvalidInput(listOf(BusinessFieldError("contacts[1].roles", "FORMAT")))
+                    run(withContacts(listOf(one, BusinessContactInput(one.name, one.email, one.phoneNumber, false, listOf("TECHNICAL")))), status) shouldBe
+                        BusinessProfileResult.InvalidInput(listOf(BusinessFieldError("contacts[1].name", "DUPLICATE")))
                 }
             }
+            run(withContacts(listOf(settlement)), "DRAFT").shouldBeInstanceOf<BusinessProfileResult.Decided>()
+            run(withContacts(listOf(settlement)), "REGISTERED") shouldBe BusinessProfileResult.InvalidInput(listOf(BusinessFieldError("contacts", "PRIMARY_CONTACT_REQUIRED")))
             (run(withContacts(emptyList(), BusinessInputFixture.draftMinimal()), "DRAFT") is BusinessProfileResult.Decided) shouldBe true
-            val twoContacts = BusinessInputFixture.createJson(sub(), BusinessInputFixture.randomNumber(), content = withContacts(listOf(one, second)))
-            com.paycore.admin.merchantops.adapter.web.BusinessProfileBodyParser.parse(BusinessProfileOperation.CREATE, null, twoContacts.toByteArray()) shouldBe null
-            com.paycore.admin.merchantops.adapter.web.BusinessProfileBodyParser.parse(
-                BusinessProfileOperation.CREATE, null, BusinessInputFixture.createJson(sub(), BusinessInputFixture.randomNumber()).toByteArray(),
-            ).shouldBeInstanceOf<com.paycore.admin.merchantops.application.provided.BusinessProfileRequest.Create>()
+            // 사업체 전화 없음도 등록 완료 통과(D-GOV-040 ①).
+            val noPhone = BusinessProfileContent(base.businessType, base.displayName, base.registration.let {
+                com.paycore.admin.merchantops.application.provided.BusinessRegistrationInput(it.corporateRegistrationNumber, it.openingDate, it.countryCode, it.englishName, null, null)
+            }, base.representatives, base.categories, base.addresses, base.contacts)
+            (run(noPhone, "REGISTERED") is BusinessProfileResult.Decided) shouldBe true
+            // 구조 상한 5 — 6명은 본문 해석이 거절(null), 5명은 해석된다. roles 모순·중복은 구조 위반.
+            val five = (1..5).map { BusinessContactInput("담당$it", "c$it@paycore.test", "0102222000$it", it == 1, if (it == 1) null else listOf("TECHNICAL")) }
+            fun parse(contacts: List<BusinessContactInput>) = com.paycore.admin.merchantops.adapter.web.BusinessProfileBodyParser.parse(
+                BusinessProfileOperation.CREATE, null, BusinessInputFixture.createJson(sub(), BusinessInputFixture.randomNumber(), content = withContacts(contacts)).toByteArray(),
+            )
+            parse(five).shouldBeInstanceOf<com.paycore.admin.merchantops.application.provided.BusinessProfileRequest.Create>().content.contacts.map { it.roles } shouldBe
+                listOf(null, listOf("TECHNICAL"), listOf("TECHNICAL"), listOf("TECHNICAL"), listOf("TECHNICAL"))
+            parse(five + BusinessContactInput("담당6", "c6@paycore.test", "01022220006", false, listOf("TECHNICAL"))) shouldBe null
+            parse(listOf(BusinessContactInput(one.name, one.email, one.phoneNumber, true, listOf("SETTLEMENT")))) shouldBe null
+            parse(listOf(BusinessContactInput(one.name, one.email, one.phoneNumber, false, listOf("PRIMARY")))) shouldBe null
+            parse(listOf(BusinessContactInput(one.name, one.email, one.phoneNumber, true, listOf("PRIMARY", "PRIMARY")))) shouldBe null
+        }
+        Then("T2-11 ADMIN part: on update / complete a roles-absent non-primary row is left to MASTER (no ROLE_REQUIRED here — the locked current row may keep its roles)") {
+            val f = Fixture()
+            f.reply = { MasterBusinessCommandResult.Decided(true, biz, null, false, null) }
+            val base = BusinessInputFixture.individualRegistered()
+            val content = BusinessProfileContent(base.businessType, base.displayName, base.registration, base.representatives, base.categories, base.addresses,
+                base.contacts + BusinessContactInput("정산 담당", "s@paycore.test", "01033334444", false))
+            f.service.execute(operatorId, BusinessInputFixture.update(sub(), biz, content = content), ctx).shouldBeInstanceOf<BusinessProfileResult.Decided>()
         }
     }
 

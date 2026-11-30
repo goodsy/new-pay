@@ -20,7 +20,9 @@ import com.paycore.master.merchant.application.required.OutboxStore
 import com.paycore.master.merchant.application.required.RequestFingerprintDigester
 import com.paycore.master.merchant.domain.Business
 import com.paycore.master.merchant.domain.BusinessChangeReason
+import com.paycore.master.merchant.domain.BusinessContact
 import com.paycore.master.merchant.domain.BusinessId
+import com.paycore.master.merchant.domain.BusinessProfile
 import com.paycore.master.merchant.domain.BusinessProfileEdit
 import com.paycore.master.merchant.domain.BusinessRegistrationStatus
 import com.paycore.master.merchant.domain.EvidenceRef
@@ -94,7 +96,7 @@ class BusinessProfileService(
             work.lockedNow()
             val history = histories.of(command.businessId)
             val edit = stored.business.updateProfile(
-                stored.profile, command.businessType, command.displayName, command.profile, command.reason, command.version, history, work.now, command.request.actor,
+                stored.profile, command.businessType, command.displayName, keptRoles(command.profile, command.contactRolesGiven, stored.profile), command.reason, command.version, history, work.now, command.request.actor,
             )
             work.beginWrites()
             businesses.update(edit.business, stored.profile, edit.profile)
@@ -111,7 +113,7 @@ class BusinessProfileService(
             val history = histories.of(command.businessId)
             val salesManagerState = salesManagers.state(command.businessId)
             val edit = stored.business.completeRegistration(
-                stored.profile, command.businessType, command.displayName, command.profile, command.reason, command.version, history, command.salesManager, salesManagerState,
+                stored.profile, command.businessType, command.displayName, keptRoles(command.profile, command.contactRolesGiven, stored.profile), command.reason, command.version, history, command.salesManager, salesManagerState,
                 work.now, command.request.actor,
             )
             work.beginWrites()
@@ -121,6 +123,13 @@ class BusinessProfileService(
             recordSalesManager(work, edit)
             command.businessId.value
         }
+
+    /**
+     * BIZ-KYC-CONTACT-001 S2(§6.1 key 없음 규칙 — BR-BIZ-502): `roles` 없이 온 담당자 행은 잠근 현재 행(같은 사람·같은 순서·같은 주 담당자 여부)의 역할을 유지한다. 해석 결과는
+     * Domain 전이의 규칙 재검사가 판정한다(역할 없음 = `ROLE_REQUIRED` 400 — TX rollback, 저장 없음).
+     */
+    private fun keptRoles(requested: BusinessProfile, rolesGiven: List<Boolean>, current: BusinessProfile): BusinessProfile =
+        requested.copy(contacts = BusinessContact.keepStoredRoles(requested.contacts, rolesGiven, current.contacts))
 
     /** B4 §4.6·§4.8: REGISTERED 전이와 같은 TX의 새 영업 담당자 배정(없으면 아무것도 쓰지 않는다 — 기존 배정 유지 포함) + 별도 이력 행(이력 전용 — Outbox 없음). */
     private fun recordSalesManager(work: AdminCommandExecutor.Work, edit: BusinessProfileEdit) {

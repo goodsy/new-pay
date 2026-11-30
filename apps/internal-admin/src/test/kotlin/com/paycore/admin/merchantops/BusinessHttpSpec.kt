@@ -61,7 +61,8 @@ class BusinessHttpSpec(
 
     StubMasterOpsServer.start()
     val json = JsonMapper.builder().build()
-    val golden: JsonNode = json.readTree(requireNotNull(BusinessHttpSpec::class.java.getResourceAsStream("/contracts/business-profile-response-shapes-v4.golden.json")).readAllBytes())
+    // 기대값 변경(BIZ-KYC-CONTACT-001 S2 — D-GOV-040 ⑤⑥): MASTER 현재 응답 = 골든 v5(상세 업무 담당자 roles).
+    val golden: JsonNode = json.readTree(requireNotNull(BusinessHttpSpec::class.java.getResourceAsStream("/contracts/business-profile-response-shapes-v5.golden.json")).readAllBytes())
     fun g(name: String): String = json.writeValueAsString(golden.get(name))
     var subSeq = System.nanoTime() % 1_000_000L
     fun sub() = "%032x".format(++subSeq)
@@ -325,8 +326,9 @@ class BusinessHttpSpec(
             send(client, post("/api/businesses"), BusinessInputFixture.createJson(sub(), BusinessInputFixture.randomNumber(), content = BusinessInputFixture.draftMinimal())).let {
                 it.status shouldBe 400
                 val errors = json.readTree(it.contentAsString).get("fieldErrors")
+                // 기대값 변경(BIZ-KYC-CONTACT-001 S2 — D-GOV-040 ①): 등록 완료 필수에서 사업체 전화 제외.
                 (0 until errors.size()).map { i -> errors.get(i).get("path").asString() } shouldBe listOf(
-                    "addresses", "categories", "contacts", "registration.openingDate", "registration.phoneNumber", "representatives",
+                    "addresses", "categories", "contacts", "registration.openingDate", "representatives",
                 )
             }
             val id = businessId()

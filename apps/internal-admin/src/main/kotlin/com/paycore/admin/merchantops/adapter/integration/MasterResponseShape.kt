@@ -261,7 +261,7 @@ internal sealed interface MasterResponseShape {
             "items" to Arr(obj("merchantId" to MERCHANT_ID, "merchantName" to DISPLAY_NAME, "merchantCode" to MERCHANT_CODE), max = 50),
         )
 
-        // ---------------------------------------------------------------- BUSINESS-PROFILE-001 BIZ-3(§6.2~§6.8 — 골든 business-profile-response-shapes-v4(BIZ-GUIDE-ALIGN-001 S2·S3), ADMIN 바이트 동일 사본)
+        // ---------------------------------------------------------------- BUSINESS-PROFILE-001 BIZ-3(§6.2~§6.8 — 골든 business-profile-response-shapes-v5(BIZ-KYC-CONTACT-001 S2 — v4 + 상세 담당자 roles), ADMIN 바이트 동일 사본)
 
         /** 사업자 문자열(MASTER `BusinessTextRule`과 같은 문자 규칙 — 제어문자·짝 없는 서로게이트·앞뒤 공백 금지) + code point 상한. */
         private fun plain(maxCodePoints: Int) = Text(Regex("^(?! )[^\\u0000-\\u001F\\u007F-\\u009F\\uD800-\\uDFFF]+(?<! )$"), maxCodePoints)
@@ -377,9 +377,14 @@ internal sealed interface MasterResponseShape {
          */
         private val SALES_MANAGER_REF = Text(Regex("^(admin:adm_$ULID|system:demo-seed)$"))
 
+        /** BIZ-KYC-CONTACT-001 S2(§4.2 — MASTER `ContactRole` 선언 순서): 업무 담당자 역할 이름. */
+        private const val CONTACT_ROLE = "(PRIMARY|CONTRACT|SETTLEMENT|TECHNICAL|SECURITY)"
+        private val CONTACT_ROLES = Arr(Text(Regex("^$CONTACT_ROLE$")), max = 5, min = 1, distinct = true)
+        private val CONTACT_ROLES_TEXT = Text(Regex("^$CONTACT_ROLE(,$CONTACT_ROLE){0,4}$"))
+
         /**
          * 상세(§6.4 — 개인정보 원문(D-BIZ-006 ②), 사업자등록번호도 원문(D-BIZ-007)). 목록 상한 = MASTER 구조 상한(대표자 5·업태+종목 20·주소 2). ADMIN-BIZ-UI-FB-001 B4(골든 v3 갱신 —
-         * MASTER와 같은 배포 단위): 사업자 담당자 `contacts` **최대 1**(D-GOV-028 ② — 2개면 해석 불가 503), `business.registeredBy`(등록 담당자 원 참조 = `created_by` — 행위자 문법),
+         * MASTER와 같은 배포 단위): 업무 담당자 `contacts` 최대 5·`roles`(BIZ-KYC-CONTACT-001 S2 — 골든 v5, 옛 B4 '최대 1' 대체), `business.registeredBy`(등록 담당자 원 참조 = `created_by` — 행위자 문법),
          * `salesManager`(현재 영업 담당자 `{managerRef, assignmentSeq ≥ 1, since}` 또는 null)·`latestAssignmentSeq`(종료 포함 최신 순번 ≥ 0)·`salesManagerRequired`(불리언).
          * 원 참조는 ADMIN 투영([com.paycore.admin.merchantops.application.BusinessInternalManagers])이 지운다.
          */
@@ -399,7 +404,8 @@ internal sealed interface MasterResponseShape {
                 obj("addressType" to oneOf("REGISTERED", "ACTUAL"), "postalCode" to Text(Regex("^[0-9]{5}$")), "baseAddress" to ADDRESS_LINE, "detailAddress" to opt(ADDRESS_LINE)),
                 max = 2,
             ),
-            "contacts" to Arr(obj("name" to PERSON_NAME, "email" to EMAIL, "phoneNumber" to PHONE, "primary" to Flag), max = 1),
+            // BIZ-KYC-CONTACT-001 S2(골든 v5 — MASTER와 같은 배포 단위, MASTER 먼저): 업무 담당자 최대 5명·역할 집합(정규 순서, 1개 이상, 중복 없음). 옛 v4 모양(roles 없음)은 해석 불가.
+            "contacts" to Arr(obj("name" to PERSON_NAME, "email" to EMAIL, "phoneNumber" to PHONE, "primary" to Flag, "roles" to CONTACT_ROLES), max = 5),
             "salesManager" to opt(obj("managerRef" to SALES_MANAGER_REF, "assignmentSeq" to Whole(1), "since" to TIME)),
             "latestAssignmentSeq" to COUNT,
             "salesManagerRequired" to Flag,
@@ -412,7 +418,13 @@ internal sealed interface MasterResponseShape {
             "addresses" to obj(
                 "type" to oneOf("REGISTERED", "ACTUAL"), "postalCode" to Text(Regex("^[0-9]{5}$")), "baseAddress" to HISTORY_VALUE, "detailAddress" to opt(HISTORY_VALUE),
             ),
-            "contacts" to obj("name" to HISTORY_VALUE, "email" to HISTORY_VALUE, "phoneNumber" to HISTORY_VALUE, "primary" to Flag, "order" to Whole(1)),
+            // BIZ-KYC-CONTACT-001 S2(§6.8 — rev 0.3a MINOR-1 (b)): 역할이 기본값({PRIMARY})이 아닌 행만 `roles` 문자열(enum 순서 `,` 연결). 둘 중 하나와 정확히 같아야 한다.
+            "contacts" to AnyOf(
+                listOf(
+                    obj("name" to HISTORY_VALUE, "email" to HISTORY_VALUE, "phoneNumber" to HISTORY_VALUE, "primary" to Flag, "order" to Whole(1)),
+                    obj("name" to HISTORY_VALUE, "email" to HISTORY_VALUE, "phoneNumber" to HISTORY_VALUE, "primary" to Flag, "roles" to CONTACT_ROLES_TEXT, "order" to Whole(1)),
+                ),
+            ),
         )
         private val HISTORY_VALUE_FIELDS = oneOf(
             "registrationStatus", "displayName", "businessType", "registration\\.corporateRegistrationNumber", "registration\\.openingDate", "registration\\.englishName",
@@ -643,7 +655,16 @@ internal sealed interface MasterResponseShape {
                     obj("type" to oneOf("REGISTERED", "ACTUAL"), "postalCode" to Text(Regex("^[0-9]{5}$")), "baseAddress" to ADDRESS_LINE, "detailAddress" to opt(ADDRESS_LINE)),
                     max = 2,
                 ),
-                "contacts" to Arr(obj("name" to PERSON_NAME, "email" to EMAIL, "phoneNumber" to PHONE, "primary" to Flag), max = 5),
+                // BIZ-KYC-CONTACT-001 S2(§5.7): 제안 원문 담당자 `roles`는 기본값({PRIMARY})이 아닐 때만 있다(옛 content = 키 없음).
+                "contacts" to Arr(
+                    AnyOf(
+                        listOf(
+                            obj("name" to PERSON_NAME, "email" to EMAIL, "phoneNumber" to PHONE, "primary" to Flag),
+                            obj("name" to PERSON_NAME, "email" to EMAIL, "phoneNumber" to PHONE, "primary" to Flag, "roles" to CONTACT_ROLES),
+                        ),
+                    ),
+                    max = 5,
+                ),
             ),
         )
 

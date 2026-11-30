@@ -74,7 +74,16 @@ class BusinessChangeProposal private constructor(
             "addresses" to p.addresses.map {
                 mapOf("type" to it.type.name, "postalCode" to it.postalCode.value, "baseAddress" to it.baseAddress.value, "detailAddress" to it.detailAddress?.value)
             },
-            "contacts" to p.contacts.map { mapOf("name" to it.name.value, "email" to it.email.value, "phoneNumber" to it.phoneNumber.value, "primary" to it.primary) },
+            // BIZ-KYC-CONTACT-001 S2(§5.7 — BR-BIZ-503): `roles`는 기본값({PRIMARY})이 아닐 때만 낸다(enum 순서 배열) — 옛 content(모든 담당자 primary true)는 키가 없어 같은 정규 JSON·같은 digest.
+            "contacts" to p.contacts.map {
+                buildMap {
+                    put("name", it.name.value)
+                    put("email", it.email.value)
+                    put("phoneNumber", it.phoneNumber.value)
+                    put("primary", it.primary)
+                    if (it.roles != ContactRole.DEFAULT) put("roles", it.orderedRoles.map(ContactRole::name))
+                }
+            },
         )
     }
 

@@ -39,8 +39,11 @@ internal object BusinessProfileInputRules {
     const val MAX_REPRESENTATIVES = 5
     const val MAX_CATEGORIES_PER_TYPE = 10
     const val MAX_ADDRESSES = 2
-    /** ADMIN-BIZ-UI-FB-001 B4(§4.2 — D-GOV-028 ②, BR-BIZ-403·414): 사업자 담당자 1명(MASTER `BusinessProfileRules.MAX_CONTACTS`와 같다 — 옛 기술 상한 5 대체). */
-    const val MAX_CONTACTS = 1
+    /** BIZ-KYC-CONTACT-001 S2(§4.2 — D-GOV-040 ⑤, BR-BIZ-470·490): 업무 담당자 기술 상한 5명(MASTER `BusinessProfileRules.MAX_CONTACTS`와 같다 — 옛 B4 1명 대체). */
+    const val MAX_CONTACTS = 5
+
+    /** 업무 담당자 역할(MASTER `ContactRole` 선언 순서). */
+    val CONTACT_ROLES = listOf("PRIMARY", "CONTRACT", "SETTLEMENT", "TECHNICAL", "SECURITY")
 
     /** 목록 전체 상한(구조 — adapter가 넘으면 구조 위반으로 거절, MASTER `BusinessProfileRequestParser.MAX_CATEGORIES`와 같다). */
     const val MAX_CATEGORIES = 2 * MAX_CATEGORIES_PER_TYPE
@@ -74,7 +77,8 @@ internal object BusinessProfileInputRules {
             is BusinessProfileRequest.Create -> request.registrationStatus
             is BusinessProfileRequest.Change -> if (request.operation == BusinessProfileOperation.COMPLETE_REGISTRATION) REGISTERED else DRAFT
         }
-        aggregateErrors(request.content, target, ::add)
+        // BIZ-KYC-CONTACT-001 S2(§6.1): 수정·등록 완료·제안은 `roles` 없는 담당자 행의 역할을 MASTER가 잠근 현재 행에서 유지할 수 있다 — 그 행의 ROLE_REQUIRED는 MASTER가 판정한다.
+        aggregateErrors(request.content, target, storedRolesMayApply = request is BusinessProfileRequest.Change, ::add)
         // ADMIN-BIZ-UI-FB-001 B4(§4.6 — BR-BIZ-407·422): '새 등록 완료부터 영업 담당자 필수'는 MASTER 전이 TX가 판정한다(저장 거절 BUSINESS_SALES_MANAGER_REQUIRED — 등록 완료는
         // 이미 배정된 담당자가 있을 수 있다). ADMIN은 복제하지 않는다 [구현 관례]: 화면이 필수 표기·선택 없음 차단으로 먼저 안내한다.
         return sorted(errors)
@@ -137,12 +141,14 @@ internal object BusinessProfileInputRules {
             add("contacts[$i].name", text(ct.name, MAX_PERSON_NAME))
             add("contacts[$i].email", email(ct.email))
             add("contacts[$i].phoneNumber", phone(ct.phoneNumber))
+            // BIZ-KYC-CONTACT-001 S2: 모르는 역할 이름 = FORMAT(MASTER 해석기와 같은 path — 값 없음).
+            if (ct.roles?.any { it !in CONTACT_ROLES } == true) add("contacts[$i].roles", "FORMAT")
         }
     }
 
     /** ② Aggregate 규칙(MASTER `BusinessProfileRules.validate` 복제 — 구분·번호·상호는 ①을 통과했으므로 있음). */
     @Suppress("CyclomaticComplexMethod")
-    private fun aggregateErrors(c: BusinessProfileContent, target: String, add: (String, String?) -> Unit) {
+    private fun aggregateErrors(c: BusinessProfileContent, target: String, storedRolesMayApply: Boolean, add: (String, String?) -> Unit) {
         val r = c.registration
         if (r.countryCode != KOREA) add("registration.countryCode", "NOT_ALLOWED")
         if (c.businessType == "INDIVIDUAL" && r.corporateRegistrationNumber != null) add("registration.corporateRegistrationNumber", "NOT_ALLOWED")
@@ -169,21 +175,25 @@ internal object BusinessProfileInputRules {
             add("addresses", "ACTUAL_SAME_AS_REGISTERED")
         }
 
+        // BIZ-KYC-CONTACT-001 S2(§4.2 — MASTER `BusinessProfileRules` 복제, BR-BIZ-490): 역할 1개 이상(`roles` 없는 행은 `primary`에서 — true = {PRIMARY}), 같은 사람 두 행 DUPLICATE.
         val contacts = c.contacts
         if (contacts.size > MAX_CONTACTS) add("contacts", "TOO_MANY")
-        val primaries = contacts.count { it.primary }
-        if (primaries > 1) add("contacts", "PRIMARY_MULTIPLE")
-        // B4 §4.2(BR-BIZ-414 — MASTER 복제): 담당자 1명이면 그 사람이 기본 담당자다(상태 무관).
-        if (contacts.size == 1 && primaries == 0) add("contacts", "PRIMARY_REQUIRED")
+        contacts.forEachIndexed { i, ct ->
+            val roles = ct.roles ?: if (ct.primary) listOf("PRIMARY") else emptyList()
+            if (roles.isEmpty() && !(ct.roles == null && storedRolesMayApply)) add("contacts[$i].roles", "ROLE_REQUIRED")
+        }
+        contacts.forEachIndexed { i, ct ->
+            if (contacts.subList(0, i).any { it.name == ct.name && it.email == ct.email && it.phoneNumber == ct.phoneNumber }) add("contacts[$i].name", "DUPLICATE")
+        }
 
         if (target == REGISTERED) {
             if (r.openingDate == null) add("registration.openingDate", "REQUIRED")
-            if (r.phoneNumber == null) add("registration.phoneNumber", "REQUIRED")
             if (c.businessType == "CORPORATION" && r.corporateRegistrationNumber == null) add("registration.corporateRegistrationNumber", "REQUIRED")
             if (registered == null) add("addresses", "REQUIRED")
             if (reps.isEmpty()) add("representatives", "REQUIRED")
             if (cats.none { it.categoryType == "BUSINESS_TYPE" } || cats.none { it.categoryType == "BUSINESS_ITEM" }) add("categories", "BUSINESS_TYPE_ITEM_REQUIRED")
-            if (contacts.isEmpty()) add("contacts", "REQUIRED") else if (primaries == 0) add("contacts", "PRIMARY_REQUIRED")
+            // BR-BIZ-472(D-GOV-040 ⑧): 주 담당자 1명 이상(사업체 전화는 선택 — D-GOV-040 ①, 옛 REQUIRED 삭제).
+            if (contacts.none { it.primary }) add("contacts", "PRIMARY_CONTACT_REQUIRED")
         }
     }
 

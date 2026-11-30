@@ -22,8 +22,8 @@ import { SESSION_ENDING, type ConsoleErrorCode } from '../errors/errorCodes'
 import { codeOf, ERROR_MESSAGES } from '../errors/messages'
 import {
   BRN_RATE_LIMITED, changeModeOf, COMMAND_RATE_LIMITED, compactForm, contentOf, contentOfDetail, EMPTY_FORM, errorsAfterEdit, evidenceError, fieldErrorMap, fieldErrorMessage, formatCorporateNumber,
-  formatPhone, formOf, importantChange, internalManagerText, MAX_CONTACTS, REGISTRATION_STATUS_LABELS, REPRESENTATIVE_TYPE_LABELS, reasonError, subjectCorrectionChange, validateForm, withInputRows, type AddressForm,
-  type BusinessForm,
+  CONTACT_ROLE_LABELS, CONTACT_ROLES, formatPhone, formOf, importantChange, internalManagerText, MAX_CONTACTS, NEW_CONTACT_ROW, REGISTRATION_STATUS_LABELS, REPRESENTATIVE_TYPE_LABELS, reasonError, subjectCorrectionChange, validateForm, withInputRows, type AddressForm,
+  type BusinessForm, type ContactForm,
 } from '../lib/businessProfile'
 import { defaultSubmissionId, type BusinessRef, type HandoffState } from '../lib/registration'
 import { displayRegistrationNumber, isNewRegistrationNumber, newRegistrationNumberMessage } from '../lib/registrationNumber'
@@ -32,7 +32,7 @@ import { sendUnknownLocked } from '../lib/useUnknownLockedSubmission'
 
 /**
  * 사업자 등록·수정 폼(BUSINESS-PROFILE-001 §8.3 — BIZ-4, 기존 BusinessRegistrationScreen 교체 C-27). 섹션 1 사업자 기본 · 2 사업 내용 · 3 주소 · 4 대표자 · 5 사업체 연락 ·
- * 6 사업자 담당자(ADMIN-BIZ-UI-FB-001 B4 — 옛 '등록 담당자', 1명) · 영업 담당자(새 등록 완료만 — 등록 완료 시 필수) · 8 버튼(7 증빙은 P1 — 표시하지 않음). 판정·감사·속도 제한은 서버(ADMIN → MASTER), 화면 검사는 같은 규칙의 복제(`lib/businessProfile.ts`).
+ * 6 업무 담당자(BIZ-KYC-CONTACT-001 S2 — 여러 명·역할, 옛 '사업자 담당자 1명') · 영업 담당자(새 등록 완료만 — 등록 완료 시 필수) · 8 버튼(7 증빙은 P1 — 표시하지 않음). 판정·감사·속도 제한은 서버(ADMIN → MASTER), 화면 검사는 같은 규칙의 복제(`lib/businessProfile.ts`).
  * - 생성: 임시저장(DRAFT — 구분·번호·상호, D-BIZ-002) / 등록 완료(REGISTERED). 수정: DRAFT = 임시저장(update)·등록 완료(complete-registration), REGISTERED = 저장(update).
  * - 본문 = 모든 key·선택 값 null·countryCode "KR"(BIZ-3 리뷰 2). 수정·등록 완료에는 번호·상태가 없고 version은 상세 `business.version`(낙관적 잠금).
  * - D-BIZ-005: 생성 모드 번호 칸 아래·저장 버튼 근처에 "저장 후 변경할 수 없습니다"(확인 대화상자 없음). 수정 모드 번호는 읽기 전용(원문 하이픈 표시 — TBD-04, D-BIZ-007).
@@ -96,7 +96,7 @@ interface Props {
   /**
    * 칸 배치(ADMIN-DS-001 §6.3 열거형 variant — §5 "사업자 폼 배치"):
    * - 'sections'(기본): 등록 탭·[workspace] 껍데기(제목 줄·필수 안내·저장 줄 임시저장/등록 완료/취소). 사용자 요청(2026-11-30 "등록 UI = 수정·상세 UI")부터 섹션·칸 배치는
-   *   'detail'과 같은 [fieldSections](사업자 정보 2열 — BIZ-KYC-CONTACT-001 S1 옛 '회사' / 대표자 / 사업자 담당자(+ 사업체 연락처) / 영업 담당자, 국가 줄 없음 — 본문은 그대로 KR). 옛 6섹션(사업자 기본·사업 내용·주소·대표자·사업체 연락·사업자 담당자)은 없다.
+   *   'detail'과 같은 [fieldSections](사업자 정보 2열 — BIZ-KYC-CONTACT-001 S1 옛 '회사' / 대표자 / 업무 담당자(+ 사업체 연락처) / 영업 담당자, 국가 줄 없음 — 본문은 그대로 KR). 옛 6섹션(사업자 기본·사업 내용·주소·대표자·사업체 연락·사업자 담당자)은 없다.
    * - 'detail': MERCHANT-IA-001 B5(D-ADMIN-UI-011 ② pg-lab식 — 사업자 상세 = 항상 편집 폼): 섹션 사업자 정보 / 대표자 / 담당자, 사업자 정보는 2열, 국가 줄 없음(늘 KR — Q-IA-2, 본문은 그대로 KR),
    *   제목 줄 없음(상세 머리가 있다), 하단 '저장'(DRAFT는 '임시저장'·'등록 완료') + '목록으로'. 바뀐 칸이 없으면 '저장'·'임시저장'은 누를 수 없다('등록 완료'는 그대로).
    * 칸·이름·검사·저장 규칙(사유·version·결과 불명 잠금)은 두 배치가 같다.
@@ -167,7 +167,8 @@ const STORED_CORPORATE_NUMBER_NOTICE = '저장하면 기존 법인등록번호�
 /** 사용자 요청(2026-11-30 — 설명이 필요한 칸만 '?' 말풍선): 옛 입력 열 아래 안내 글자를 말풍선으로 옮긴 문구(글자 그대로). */
 const NUMBER_FIXED_HELP = '사업자등록번호 변경은 정책 미정으로 지원하지 않습니다.'
 const REPRESENTATIVE_TYPE_HELP = '단독 대표는 1명일 때만, 2명 이상이면 공동·각자를 고르세요.'
-const CONTACT_HELP = '사업자 측에서 PayCore와 연락하는 담당자 1명입니다(PayCore 내부 등록·영업 담당자와 다릅니다).'
+// BIZ-KYC-CONTACT-001 S2(§10.4 — 문구 원문).
+const CONTACT_HELP = '사업자 측에서 PayCore와 실제로 연락하는 담당자입니다. 등록 완료에는 주 담당자 1명 이상이 필요합니다(PayCore 내부 등록·영업 담당자와 다릅니다).'
 const SALES_MANAGER_HELP = '활성 운영자 중에서 고릅니다(임시저장에는 보내지 않습니다).'
 
 const DRAFT_HINT = '사업자등록번호는 저장 후 변경할 수 없습니다. 저장 전에 번호를 확인하세요.'
@@ -612,7 +613,7 @@ export function BusinessProfileFormScreen({
   const description = detail ? `${detail.business.businessName} · ${displayRegistrationNumber(detail.business.registrationNumber)} (${REGISTRATION_STATUS_LABELS[detail.business.registrationStatus] ?? detail.business.registrationStatus})` : '사업자 기본정보를 입력합니다. 임시저장 뒤 이어서 입력할 수 있습니다.'
   const requirements = (
     <p className={workspace ? 'subtle' : 'text-xs text-muted-foreground'}>
-      임시저장은 사업체 구분·사업자등록번호·상호만 있으면 됩니다. 등록 완료에는 개업일·사업장 주소·사업체 전화·대표자·업태·종목·사업자 담당자(1명)·영업 담당자가 필요하고, 법인은 법인등록번호도 필요합니다.
+      임시저장은 사업체 구분·사업자등록번호·상호만 있으면 됩니다. 등록 완료에는 개업일·사업장 주소·대표자·업태·종목·업무 담당자(주 담당자 1명 이상)·영업 담당자가 필요하고, 법인은 법인등록번호도 필요합니다.
       등록 완료는 내부 기본정보 등록 완료를 뜻하며 진위확인·AML/KYB·계약 승인이 아닙니다.
     </p>
   )
@@ -767,9 +768,9 @@ export function BusinessProfileFormScreen({
             </div>
 </>
   const phoneRow = <>
-            {/* 리뷰 N-7: '등록 완료 시 필수' 도움말 글자는 † 표기와 겹쳐 뺐다. BIZ-KYC-CONTACT-001 S1: 넓은 화면은 이메일과 한 행(마지막 행 — 선 없음), 좁으면 쌓여 선이 둘을 나눈다.
-                S1 시점 등록 완료 규칙 그대로라 † 유지(S2에서 제거 — §10.1). */}
-            <FormRow width="sm" label="사업체 전화" required="registration" error={err('registration.phoneNumber')} className="lg:border-b-0">
+            {/* BIZ-KYC-CONTACT-001 S1: 넓은 화면은 이메일과 한 행(마지막 행 — 선 없음), 좁으면 쌓여 선이 둘을 나눈다.
+                S2(§10.1 — D-GOV-040 ①): 사업체 전화는 선택 — † 제거·'(선택)'. */}
+            <FormRow width="sm" label="사업체 전화(선택)" error={err('registration.phoneNumber')} className="lg:border-b-0">
               {(describedBy, id) => (
                 <DigitsInput id={id} value={form.phoneNumber} onValueChange={(v) => update({ phoneNumber: v })} format={formatPhone} maxDigits={12} aria-describedby={describedBy} aria-invalid={!!err('registration.phoneNumber') || undefined} />
               )}
@@ -782,17 +783,22 @@ export function BusinessProfileFormScreen({
 </>
   const contactsBlock = <>
             {/*
-              ADMIN-BIZ-UI-FB-001 B4(D-GOV-028 ② — 옛 '등록 담당자 n'·'기본 등록 담당자'): 사업자 측 연락 담당자 1명 = '사업자 담당자' 이름(md)·이메일(full)·전화(sm) 줄.
-              1명이라 기본 담당자 선택·'추가'가 없다(본문 primary는 늘 true). 옛 데이터로 여러 명이 남아 있으면 번호를 붙여 보이고 줄 끝 '삭제'로 1명만 남긴다(서버 TOO_MANY).
+              BIZ-KYC-CONTACT-001 S2(§10.4 — D-GOV-040 ⑤⑥⑦, 옛 B4 '사업자 담당자 1명' 대체): 업무 담당자 여러 명(최대 5) — 담당자마다 이름(md)·이메일(full)·전화(sm)·역할 체크
+              (주 담당자·계약·정산·기술·보안, 서버 선언 순서). '담당자 추가'·줄 끝 '삭제'(2명 이상일 때). 본문 primary는 역할에서 파생(roles ∋ PRIMARY).
+              † = 등록 완료 시 필요한 칸(첫 담당자 이름·이메일·전화와 역할 — 등록 완료에는 주 담당자 1명 이상).
             */}
             <div className="flex flex-col">
               {form.contacts.map((c, i) => {
-                const setContact = (patch: Partial<typeof c>) => update({ contacts: form.contacts.map((x, j) => (j === i ? { ...x, ...patch, primary: true } : x)) })
-                const name = form.contacts.length > MAX_CONTACTS ? `사업자 담당자 ${i + 1}` : '사업자 담당자'
+                const setContact = (patch: Partial<ContactForm>) => update({ contacts: form.contacts.map((x, j) => (j === i ? { ...x, ...patch } : x)) })
+                const toggleRole = (role: string, on: boolean) => {
+                  const roles = CONTACT_ROLES.filter((r) => (r === role ? on : c.roles.includes(r)))
+                  setContact({ roles, primary: roles.includes('PRIMARY') })
+                }
+                const name = form.contacts.length > 1 ? `업무 담당자 ${i + 1}` : '업무 담당자'
                 return (
                   <div key={i} className="flex flex-col">
                     <FormRow label={`${name} 이름`} width="md" required={i === 0 ? 'registration' : undefined} error={err(`contacts[${i}].name`)} help={i === 0 ? CONTACT_HELP : undefined}
-                      trailing={form.contacts.length > MAX_CONTACTS ? removeButton(`${name} 삭제`, () => update({ contacts: form.contacts.filter((_, j) => j !== i) })) : undefined}>
+                      trailing={form.contacts.length > 1 ? removeButton(`${name} 삭제`, () => update({ contacts: form.contacts.filter((_, j) => j !== i) })) : undefined}>
                       {(describedBy, id) => <Input id={id} value={c.name} autoComplete="off" onChange={(e) => setContact({ name: e.target.value })} aria-describedby={describedBy} aria-invalid={!!err(`contacts[${i}].name`) || undefined} />}
                     </FormRow>
                     <FormRow label={`${name} 이메일`} width="full" required={i === 0 ? 'registration' : undefined} error={err(`contacts[${i}].email`)}>
@@ -803,9 +809,25 @@ export function BusinessProfileFormScreen({
                         <DigitsInput id={id} value={c.phoneNumber} onValueChange={(v) => setContact({ phoneNumber: v })} format={formatPhone} maxDigits={12} aria-describedby={describedBy} aria-invalid={!!err(`contacts[${i}].phoneNumber`) || undefined} />
                       )}
                     </FormRow>
+                    <FormRow label={`${name} 역할`} width="full" required={i === 0 ? 'registration' : undefined} error={err(`contacts[${i}].roles`)}>
+                      {(describedBy, id) => (
+                        <div id={id} role="group" aria-label={`${name} 역할`} aria-describedby={describedBy} aria-invalid={!!err(`contacts[${i}].roles`) || undefined}
+                          className="flex min-h-9 flex-wrap items-center gap-x-4 gap-y-1">
+                          {CONTACT_ROLES.map((role) => (
+                            <label key={role} className="flex items-center gap-1.5 text-sm">
+                              <input type="checkbox" checked={c.roles.includes(role)} onChange={(e) => toggleRole(role, e.target.checked)} />
+                              {CONTACT_ROLE_LABELS[role]}
+                            </label>
+                          ))}
+                        </div>
+                      )}
+                    </FormRow>
                   </div>
                 )
               })}
+              <div className="fieldoffset">
+                {addButton('담당자 추가', form.contacts.length >= MAX_CONTACTS, () => update({ contacts: [...form.contacts, NEW_CONTACT_ROW()] }))}
+              </div>
             </div>
 </>
   /**
@@ -841,7 +863,7 @@ export function BusinessProfileFormScreen({
    * BIZ-KYC-CONTACT-001 S1(§10.1 — D-GOV-038 ①③④⑤): 섹션 '사업자 정보'(옛 '회사') = 2열 grid 한 판(`.bizinfo` — lg(1024px) 이상 2칸, 그 아래는 1칸으로 쌓임)의 줄 짝
    * 구분|번호 · 상호|영문 상호 · 법인등록번호(법인만)|개업일 · 업태|종목, 그 아래 2칸 전체 폭 사업장 주소. 개인은 3행이 개업일 + 빈 칸(선만 잇는 장식 — 칸 이름 없음, aria-hidden).
    * 칸은 grid의 직접 자식이라 한 행 두 칸이 같은 높이로 늘어나 줄 사이 선이 나란하다. 폭 규칙(.fw-*)은 입력 칸에만(감싸개에 폭 규칙 없음).
-   * 사업체 전화·이메일은 담당자 섹션 아래 '사업체 연락처(선택)' 한 줄. 그다음 대표자 / 사업자 담당자 / (새 등록 완료면) 영업 담당자. 국가 줄은 없다(늘 KR — Q-IA-2, 본문은 그대로 KR).
+   * 사업체 전화·이메일은 담당자 섹션 아래 '사업체 연락처(선택)' 한 줄. 그다음 대표자 / 업무 담당자 / (새 등록 완료면) 영업 담당자. 국가 줄은 없다(늘 KR — Q-IA-2, 본문은 그대로 KR).
    * 칸 이름·검사·aria·본문은 그대로(위치만 — 같은 입력 → 같은 요청 본문).
    */
   const fieldSections = (
@@ -866,7 +888,7 @@ export function BusinessProfileFormScreen({
         </div>
       </Section>
       <Section label="대표자" error={err('representatives')}>{representativesBlock}</Section>
-      <Section label="사업자 담당자" error={err('contacts')}>
+      <Section label="업무 담당자" error={err('contacts')}>
         {contactsBlock}
         {businessContactLine}
       </Section>
@@ -1123,7 +1145,7 @@ function Section({ label, error, groupMarked = true, children }: { label: string
   return (
     // BIZ-GUIDE-ALIGN-001 §5.1: 목록 묶음 오류(categories·contacts 등)는 섹션 표시 — 누락 칸 이동이 그 묶음의 첫 입력으로 간다.
     <section aria-label={label} data-invalid-group={error && groupMarked ? 'true' : undefined} className="flex flex-col gap-1 rounded-xl border bg-card px-4 py-3">
-      {/* B5·사용자 요청 2026-11-30: 섹션(사업자 정보·대표자·사업자 담당자·영업 담당자)은 번호 없이 이름만 — 등록·수정·상세 같은 배치. */}
+      {/* B5·사용자 요청 2026-11-30: 섹션(사업자 정보·대표자·업무 담당자·영업 담당자)은 번호 없이 이름만 — 등록·수정·상세 같은 배치. */}
       <h3 className="text-sm font-semibold">{label}</h3>
       <div className="flex flex-col">
         {children}

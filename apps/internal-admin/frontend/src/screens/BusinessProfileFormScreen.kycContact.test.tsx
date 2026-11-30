@@ -55,8 +55,8 @@ describe('BIZ-KYC-CONTACT-001 S1 — 사업자 정보 카드(D-GOV-038)', { time
     const card = await confirmNumber()
     expect(screen.queryByRole('region', { name: '회사' })).toBeNull()
     expect(within(card).getByRole('heading', { level: 3 })).toHaveTextContent('사업자 정보')
-    expect(Array.from(document.querySelectorAll('form section[aria-label]')).map((s) => s.getAttribute('aria-label'))).toEqual(['사업자 정보', '대표자', '사업자 담당자', '영업 담당자'])
-    expect(within(card).queryByLabelText('사업체 전화')).toBeNull()
+    expect(Array.from(document.querySelectorAll('form section[aria-label]')).map((s) => s.getAttribute('aria-label'))).toEqual(['사업자 정보', '대표자', '업무 담당자', '영업 담당자'])
+    expect(within(card).queryByLabelText('사업체 전화(선택)')).toBeNull()
     expect(within(card).queryByLabelText('사업체 이메일(선택)')).toBeNull()
   })
 
@@ -83,37 +83,42 @@ describe('BIZ-KYC-CONTACT-001 S1 — 사업자 정보 카드(D-GOV-038)', { time
   it("사업체 전화·이메일 = 담당자 영역 '사업체 연락처(선택)' 한 줄(두 칸); 사업체 전화 † 유지(S1 — 등록 완료 규칙 그대로)", async () => {
     renderCreate()
     await confirmNumber()
-    const contacts = screen.getByRole('region', { name: '사업자 담당자' })
+    const contacts = screen.getByRole('region', { name: '업무 담당자' })
     const line = within(contacts).getByRole('group', { name: '사업체 연락처(선택)' })
     expect(line).toHaveTextContent('사업체 연락처(선택)')
-    expect(Array.from(line.querySelectorAll('.fieldrow')).map(nameOf)).toEqual(['사업체 전화', '사업체 이메일(선택)'])
+    expect(Array.from(line.querySelectorAll('.fieldrow')).map(nameOf)).toEqual(['사업체 전화(선택)', '사업체 이메일(선택)'])
     expect(line.querySelector('.lg\\:grid-cols-2')).not.toBeNull()
-    const phoneName = document.querySelector(`label[for="${within(line).getByLabelText('사업체 전화').id}"]`)!
-    expect(phoneName).toHaveAttribute('data-required', 'registration')
+    // 기대값 변경(BIZ-KYC-CONTACT-001 S2 — D-GOV-040 ①, §10.1): 사업체 전화는 선택 — † 제거·이름 '(선택)'.
+    const phoneName = document.querySelector(`label[for="${within(line).getByLabelText('사업체 전화(선택)').id}"]`)!
+    expect(phoneName).not.toHaveAttribute('data-required')
     expect(document.querySelector(`label[for="${within(line).getByLabelText('사업체 이메일(선택)').id}"]`)).not.toHaveAttribute('data-required')
   })
 
-  it('등록 완료 검사: 사업체 전화 누락 오류는 옮긴 칸에 그대로 표시(aria-invalid) — 규칙 불변', async () => {
+  // 기대값 변경(BIZ-KYC-CONTACT-001 S2 — D-GOV-040 ①): 사업체 전화 누락은 더 오류가 아니다(선택) — 형식 오류는 옮긴 칸에 그대로 표시.
+  it('등록 완료 검사: 사업체 전화 누락은 오류 아님(S2 — 선택), 형식 오류는 옮긴 칸에 그대로 표시(aria-invalid)', async () => {
     renderCreate()
     await confirmNumber()
     await user.click(screen.getByRole('radio', { name: '개인' }))
     await paste('상호', '데모 사업자')
     await press('등록 완료')
     const line = screen.getByRole('group', { name: '사업체 연락처(선택)' })
-    expect(within(line).getByLabelText('사업체 전화')).toHaveAttribute('aria-invalid', 'true')
+    expect(within(line).getByLabelText('사업체 전화(선택)')).not.toHaveAttribute('aria-invalid')
     // 업태·종목 누락은 목록 오류(categories) — 한 행 묶음에 표시(이동 대상), 칸 자체는 표시 안 함(기존 규칙 그대로).
     const card = screen.getByRole('region', { name: '사업자 정보' })
     expect(card.querySelector('[data-category-row]')).toHaveAttribute('data-invalid-group', 'true')
     expect(within(card).getByLabelText('업태')).not.toHaveAttribute('aria-invalid')
+    await paste('사업체 전화(선택)', '9123')
+    await press('등록 완료')
+    expect(within(line).getByLabelText('사업체 전화(선택)')).toHaveAttribute('aria-invalid', 'true')
   })
 
   it('수정·상세 배치도 같은 카드·같은 줄(공용 fieldSections)', () => {
     renderEdit(individualRegisteredDetail(1))
     const card = screen.getByRole('region', { name: '사업자 정보' })
     expect(card.querySelector('.bizinfo')).not.toBeNull()
-    expect(within(card).queryByLabelText('사업체 전화')).toBeNull()
-    const line = within(screen.getByRole('region', { name: '사업자 담당자' })).getByRole('group', { name: '사업체 연락처(선택)' })
-    expect(within(line).getByLabelText('사업체 전화')).toHaveValue('02-1234-5678')
+    expect(within(card).queryByLabelText('사업체 전화(선택)')).toBeNull()
+    const line = within(screen.getByRole('region', { name: '업무 담당자' })).getByRole('group', { name: '사업체 연락처(선택)' })
+    expect(within(line).getByLabelText('사업체 전화(선택)')).toHaveValue('02-1234-5678')
   })
 })
 
@@ -131,10 +136,10 @@ describe('BIZ-KYC-CONTACT-001 S1 — 요청 본문 바이트 불변(T1-01)', { t
     await paste('사업장 우편번호', '04524')
     await paste('사업장 기본주소', '서울특별시 중구 세종대로 110')
     await paste('대표자 1 이름', '홍길동')
-    await paste('사업자 담당자 이름', '김담당')
-    await paste('사업자 담당자 이메일', 'contact.demo@example.test')
-    await paste('사업자 담당자 전화', '01012345678')
-    await paste('사업체 전화', '0212345678')
+    await paste('업무 담당자 이름', '김담당')
+    await paste('업무 담당자 이메일', 'contact.demo@example.test')
+    await paste('업무 담당자 전화', '01012345678')
+    await paste('사업체 전화(선택)', '0212345678')
     await paste('사업체 이메일(선택)', 'biz.demo@example.test')
     await press('임시저장')
     expect(createBusiness).toHaveBeenCalledTimes(1)
@@ -143,8 +148,8 @@ describe('BIZ-KYC-CONTACT-001 S1 — 요청 본문 바이트 불변(T1-01)', { t
 
   it('수정 저장: 사업체 전화·이메일 변경 → 변경 전과 같은 본문', async () => {
     const { updateBusiness } = renderEdit(individualRegisteredDetail(1))
-    await user.clear(field('사업체 전화'))
-    await paste('사업체 전화', '0298765432')
+    await user.clear(field('사업체 전화(선택)'))
+    await paste('사업체 전화(선택)', '0298765432')
     await paste('사업체 이메일(선택)', 'biz.demo@example.test')
     await press('저장')
     expect(updateBusiness).toHaveBeenCalledTimes(1)
@@ -154,5 +159,6 @@ describe('BIZ-KYC-CONTACT-001 S1 — 요청 본문 바이트 불변(T1-01)', { t
 })
 
 /** 골든(변경 전 HEAD f42dd86 코드가 같은 입력으로 보낸 본문 — 그대로 캡처). */
-const CREATE_GOLDEN = '{"submissionId":"00000000000000000000000000000001","registrationStatus":"DRAFT","registrationNumber":"7781234566","businessType":"CORPORATION","displayName":"데모 사업자","registration":{"corporateRegistrationNumber":"1101111234567","openingDate":"2026-01-02","countryCode":"KR","englishName":"Demo Biz","phoneNumber":"0212345678","email":"biz.demo@example.test"},"representatives":[{"name":"홍길동","representativeType":"SOLE"}],"categories":[{"categoryType":"BUSINESS_TYPE","name":"도소매"},{"categoryType":"BUSINESS_ITEM","name":"전자상거래"}],"addresses":[{"addressType":"REGISTERED","postalCode":"04524","baseAddress":"서울특별시 중구 세종대로 110","detailAddress":null}],"contacts":[{"name":"김담당","email":"contact.demo@example.test","phoneNumber":"01012345678","primary":true}]}'
-const UPDATE_GOLDEN = '{"submissionId":"00000000000000000000000000000001","version":3,"reason":null,"businessType":"INDIVIDUAL","displayName":"데모 사업자","registration":{"corporateRegistrationNumber":null,"openingDate":"2026-01-01","countryCode":"KR","englishName":null,"phoneNumber":"0298765432","email":"biz.demo@example.test"},"representatives":[{"name":"홍길동","representativeType":"SOLE"}],"categories":[{"categoryType":"BUSINESS_TYPE","name":"도소매"},{"categoryType":"BUSINESS_ITEM","name":"전자상거래"}],"addresses":[{"addressType":"REGISTERED","postalCode":"04524","baseAddress":"서울특별시 중구 세종대로 110","detailAddress":"데모동 101호"}],"contacts":[{"name":"김담당","email":"contact.demo@example.test","phoneNumber":"01012345678","primary":true}]}'
+// 기대값 변경(BIZ-KYC-CONTACT-001 S2 — D-GOV-040 ⑥, §6.2): 담당자 행에 `roles`(정규 순서) 추가 — 그 밖 바이트는 S1 골든 그대로.
+const CREATE_GOLDEN = '{"submissionId":"00000000000000000000000000000001","registrationStatus":"DRAFT","registrationNumber":"7781234566","businessType":"CORPORATION","displayName":"데모 사업자","registration":{"corporateRegistrationNumber":"1101111234567","openingDate":"2026-01-02","countryCode":"KR","englishName":"Demo Biz","phoneNumber":"0212345678","email":"biz.demo@example.test"},"representatives":[{"name":"홍길동","representativeType":"SOLE"}],"categories":[{"categoryType":"BUSINESS_TYPE","name":"도소매"},{"categoryType":"BUSINESS_ITEM","name":"전자상거래"}],"addresses":[{"addressType":"REGISTERED","postalCode":"04524","baseAddress":"서울특별시 중구 세종대로 110","detailAddress":null}],"contacts":[{"name":"김담당","email":"contact.demo@example.test","phoneNumber":"01012345678","primary":true,"roles":["PRIMARY"]}]}'
+const UPDATE_GOLDEN = '{"submissionId":"00000000000000000000000000000001","version":3,"reason":null,"businessType":"INDIVIDUAL","displayName":"데모 사업자","registration":{"corporateRegistrationNumber":null,"openingDate":"2026-01-01","countryCode":"KR","englishName":null,"phoneNumber":"0298765432","email":"biz.demo@example.test"},"representatives":[{"name":"홍길동","representativeType":"SOLE"}],"categories":[{"categoryType":"BUSINESS_TYPE","name":"도소매"},{"categoryType":"BUSINESS_ITEM","name":"전자상거래"}],"addresses":[{"addressType":"REGISTERED","postalCode":"04524","baseAddress":"서울특별시 중구 세종대로 110","detailAddress":"데모동 101호"}],"contacts":[{"name":"김담당","email":"contact.demo@example.test","phoneNumber":"01012345678","primary":true,"roles":["PRIMARY"]}]}'

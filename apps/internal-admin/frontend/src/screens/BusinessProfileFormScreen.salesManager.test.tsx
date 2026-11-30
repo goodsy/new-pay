@@ -9,11 +9,11 @@ import { apiError, DEMO_SALES_MANAGER_REF, fakeApi, storageIsEmpty } from '../te
 import { adminManager, bizId, commandRejected, commandSucceeded, draftMinimalDetail, individualRegisteredDetail, withInternalManagers } from '../test/businessFixtures'
 
 /**
- * ADMIN-BIZ-UI-FB-001 B4 사업자 폼의 영업 담당자·사업자 담당자(명세 rev 0.3a §4.2·§4.6 — T4-13, 명시 Demo fixture):
+ * ADMIN-BIZ-UI-FB-001 B4 사업자 폼의 영업 담당자·업무 담당자(명세 rev 0.3a §4.2·§4.6 — T4-13, 명시 Demo fixture):
  * - '영업 담당자' 고르기는 **새 등록 완료**(사업자 등록 · 임시저장 사업자 이어서 입력)에만, 필수 표기 † = 등록 완료 시 필수(B1 FormRow required="registration"). 등록 완료 사업자 수정에는 없다.
  * - 등록 완료(REGISTERED 생성·등록 완료) 본문에만 `salesManagerRef`(불투명 참조 — 계정 키 아님), 임시저장·수정 본문에는 키 없음(MASTER 지문 불변).
  * - 이미 지정된 임시저장 사업자는 비워 두고 등록 완료할 수 있다(현재 담당자 안내). 서버 NOT_ALLOWED는 칸 오류 + 목록 다시 받기. 저장 거절 REQUIRED·CHANGED는 한국어.
- * - 사업자 담당자 1명: 2명 입력은 화면 검사 TOO_MANY와 같은 규칙(서버 복제), 1명은 늘 기본 담당자(본문 primary true).
+ * - 업무 담당자 1명: 2명 입력은 화면 검사 TOO_MANY와 같은 규칙(서버 복제), 1명은 늘 기본 담당자(본문 primary true).
  */
 const user = userEvent.setup({ delay: null })
 const BRN = '7781234566'
@@ -46,7 +46,7 @@ async function fillRequired(withName = true) {
   }
   for (const [label, value] of [
     ['개업일', '2026-01-01'], ['업태', '도소매'], ['종목', '전자상거래'], ['사업장 우편번호', '04524'], ['사업장 기본주소', '서울특별시 중구 세종대로 110'],
-    ['대표자 1 이름', '홍길동'], ['사업체 전화', '0212345678'], ['사업자 담당자 이름', '김담당'], ['사업자 담당자 이메일', 'contact.demo@example.test'], ['사업자 담당자 전화', '01012345678'],
+    ['대표자 1 이름', '홍길동'], ['사업체 전화(선택)', '0212345678'], ['업무 담당자 이름', '김담당'], ['업무 담당자 이메일', 'contact.demo@example.test'], ['업무 담당자 전화', '01012345678'],
   ] as const) await paste(label, value)
 }
 function renderEdit(detail: BusinessDetail, overrides: Parameters<typeof fakeApi>[0] = {}) {
@@ -132,17 +132,18 @@ describe('ADMIN-BIZ-UI-FB-001 B4 — 이어서 입력(임시저장)·수정(§4.
     expect(completeBusinessRegistration.mock.calls[0]![1]).not.toHaveProperty('salesManagerRef')
   })
 
-  it('REGISTERED edit: no 영업 담당자 row (지정·변경은 상세 묶음); the update body has no salesManagerRef; one 사업자 담당자 always primary', async () => {
+  it('REGISTERED edit: no 영업 담당자 row (지정·변경은 상세 묶음); the update body has no salesManagerRef; one 업무 담당자 always primary', async () => {
     const updateBusiness = vi.fn(async (..._args: unknown[]) => commandSucceeded(bizId(1)))
     renderEdit(withInternalManagers(individualRegisteredDetail(), { salesManager: adminManager('영업 김'), required: true }), { updateBusiness })
     expect(screen.queryByRole('combobox', { name: '영업 담당자' })).toBeNull()
     expect(screen.queryByRole('region', { name: '영업 담당자' })).toBeNull()
-    await user.clear(screen.getByLabelText('사업자 담당자 이름'))
-    await paste('사업자 담당자 이름', '새담당')
+    await user.clear(screen.getByLabelText('업무 담당자 이름'))
+    await paste('업무 담당자 이름', '새담당')
     await press('저장')
     expect(updateBusiness).toHaveBeenCalledTimes(1)
     const body = updateBusiness.mock.calls[0]![1] as Record<string, unknown>
     expect(body).not.toHaveProperty('salesManagerRef')
-    expect(body.contacts).toEqual([{ name: '새담당', email: 'contact.demo@example.test', phoneNumber: '01012345678', primary: true }])
+    // 기대값 변경(BIZ-KYC-CONTACT-001 S2 — D-GOV-040 ⑥, §7.1): 본문 담당자 행에 roles(주 담당자 — 상세 역할 그대로).
+    expect(body.contacts).toEqual([{ name: '새담당', email: 'contact.demo@example.test', phoneNumber: '01012345678', primary: true, roles: ['PRIMARY'] }])
   })
 })

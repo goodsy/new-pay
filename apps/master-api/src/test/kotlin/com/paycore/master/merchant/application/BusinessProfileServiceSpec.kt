@@ -411,10 +411,11 @@ class BusinessProfileServiceSpec(
     }
 
     Given("BIZ-1-5 executor classification of a BUSINESS_PROFILE_ROW unique violation (M-4)") {
+        // 기대값 변경(BIZ-KYC-CONTACT-001 S2 — D-GOV-040 ⑧): 위반 예시 키 uk_bcon_current_primary는 V32가 지웠다 → 남아 있는 uk_bcon_current_order(분류 결과 기대 불변).
         fun profileRowConflict(): PersistenceFailure = checkNotNull(
             PersistenceFailures.classify(
                 "business",
-                RuntimeException("flush", SQLIntegrityConstraintViolationException("Duplicate entry 'biz_x#1' for key 'business_contact.uk_bcon_current_primary'", "23000", 1062)),
+                RuntimeException("flush", SQLIntegrityConstraintViolationException("Duplicate entry 'biz_x#1' for key 'business_contact.uk_bcon_current_order'", "23000", 1062)),
             ),
         )
 

@@ -89,6 +89,14 @@ class BusinessContactConsolidationExecutionSpec(
             c.createStatement().use { it.execute("SET time_zone = '+00:00'") }
             c.createStatement().use { it.execute("USE paycore_master") }
             statements.forEach { s -> c.createStatement().use { it.execute(s) } }
+            // 기대값 변경(BIZ-KYC-CONTACT-001 S2 — D-GOV-040 ⑤): V32 뒤 공유 DB에는 다른 시험이 만든 복수 담당자 사업자가 있을 수 있어(옛 V29 UNIQUE 삭제) V28이 그 사업자도 정리한다.
+            // 실제 순서(V28 → … → V33)와 같게 V33 백필(현재 기본 행 PRIMARY 역할)을 이어 실행해 '현재 행 역할 ≥ 1' 불변식을 지킨다(다른 시험 사업자의 뒤 읽기가 저장 결함이 되지 않게).
+            c.createStatement().use {
+                it.execute(
+                    "INSERT INTO business_contact_role (contact_id, role) SELECT c.contact_id, 'PRIMARY' FROM business_contact c WHERE c.effective_to IS NULL AND c.is_primary = 1 " +
+                        "AND NOT EXISTS (SELECT 1 FROM business_contact_role r WHERE r.contact_id = c.contact_id)",
+                )
+            }
             c.commit()
         }
     }
@@ -106,9 +114,12 @@ class BusinessContactConsolidationExecutionSpec(
             listOf(version(violating), version(control)) shouldBe listOf(1L, 0L)
             text("SELECT JSON_LENGTH(detail, '$.changes') FROM master_change_history WHERE request_record_id = ?", "migration:V28:$violating") shouldBe "0"
             text("SELECT COUNT(*) FROM master_change_history WHERE request_record_id = ?", "migration:V28:$control") shouldBe "0"
-            // 리뷰 NIT-4: 이 실행이 만든 V28 이력 행 집합 = 정확히 {violating}(공유 DB의 다른 시험 사업자는 대상이 아니다).
+            // 리뷰 NIT-4: 이 시험의 두 사업자 중 V28 이력 행 = 정확히 {violating}. 기대값 변경(BIZ-KYC-CONTACT-001 S2 — D-GOV-040 ⑤): V32 뒤 공유 DB의 다른 시험 사업자(복수 담당자 허용)는
+            // V28 대상일 수 있어 집합을 이 시험 사업자로 한정한다.
             runtime(container).use { c ->
-                c.prepareStatement("SELECT aggregate_id FROM master_change_history WHERE request_record_id LIKE 'migration:V28:%' ORDER BY aggregate_id").use { ps ->
+                c.prepareStatement("SELECT aggregate_id FROM master_change_history WHERE request_record_id LIKE 'migration:V28:%' AND aggregate_id IN (?, ?) ORDER BY aggregate_id").use { ps ->
+                    ps.setString(1, violating)
+                    ps.setString(2, control)
                     ps.executeQuery().use { rs -> buildList { while (rs.next()) add(rs.getString(1)) } }
                 }
             } shouldBe listOf(violating)

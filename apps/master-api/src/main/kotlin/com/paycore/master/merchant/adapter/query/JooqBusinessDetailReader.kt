@@ -4,6 +4,7 @@ import com.paycore.master.jooq.generated.Tables.BUSINESS
 import com.paycore.master.jooq.generated.Tables.BUSINESS_ADDRESS
 import com.paycore.master.jooq.generated.Tables.BUSINESS_CATEGORY
 import com.paycore.master.jooq.generated.Tables.BUSINESS_CONTACT
+import com.paycore.master.jooq.generated.Tables.BUSINESS_CONTACT_ROLE
 import com.paycore.master.jooq.generated.Tables.BUSINESS_REGISTRATION
 import com.paycore.master.jooq.generated.Tables.BUSINESS_REPRESENTATIVE
 import com.paycore.master.jooq.generated.Tables.BUSINESS_SALES_MANAGER
@@ -11,6 +12,7 @@ import com.paycore.master.merchant.application.provided.BusinessDetailView
 import com.paycore.master.merchant.application.provided.BusinessSummary
 import com.paycore.master.merchant.application.required.BusinessDetailReader
 import com.paycore.master.merchant.domain.BusinessId
+import com.paycore.master.merchant.domain.ContactRole
 import org.jooq.DSLContext
 import org.jooq.impl.DSL
 import org.springframework.stereotype.Component
@@ -78,11 +80,19 @@ class JooqBusinessDetailReader(private val dsl: DSLContext) : BusinessDetailRead
             .orderBy(DSL.field("FIELD({0}, 'REGISTERED', 'ACTUAL')", Int::class.javaObjectType, adr.ADDRESS_TYPE))
             .fetch { BusinessDetailView.Address(it.value1(), it.value2(), it.value3(), it.value4()) }
 
+        // BIZ-KYC-CONTACT-001 S2(§6.4·골든 v5): 현재 업무 담당자 + 역할(LEFT JOIN 한 문장 — 문장 수 고정 유지). 역할은 정규 순서(enum 선언 순서)로 모은다.
         val con = BUSINESS_CONTACT
-        val contacts = dsl.select(con.NAME, con.EMAIL, con.PHONE_NUMBER, con.IS_PRIMARY).from(con)
+        val role = BUSINESS_CONTACT_ROLE
+        val contactRows = dsl.select(con.CONTACT_ID, con.NAME, con.EMAIL, con.PHONE_NUMBER, con.IS_PRIMARY, role.ROLE).from(con)
+            .leftJoin(role).on(role.CONTACT_ID.eq(con.CONTACT_ID))
             .where(con.BUSINESS_ID.eq(id).and(con.EFFECTIVE_TO.isNull))
-            .orderBy(con.DISPLAY_ORDER)
-            .fetch { BusinessDetailView.Contact(it.value1(), it.value2(), it.value3(), it.value4().toInt() == 1) }
+            .orderBy(con.DISPLAY_ORDER, role.ROLE)
+            .fetch()
+        val contacts = contactRows.groupBy { it.value1() }.values.map { rows ->
+            val first = rows.first()
+            val roles = rows.mapNotNull { it.value6() }.map(ContactRole::valueOf).sortedBy { it.ordinal }.map { it.name }
+            BusinessDetailView.Contact(first.value2(), first.value3(), first.value4(), first.value5().toInt() == 1, roles)
+        }
 
         val bsm = BUSINESS_SALES_MANAGER
         val salesManager = dsl.select(bsm.MANAGER_REF, bsm.ASSIGNMENT_SEQ, MasterSqlText.instant(bsm.EFFECTIVE_FROM)).from(bsm)

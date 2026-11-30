@@ -17,8 +17,8 @@ import {
  * ADMIN-BIZ-UI-FB-001 B4 화면(명세 rev 0.3a §4.1·§4.3·§4.5~§4.8 — T4-13·T4-07 DOM·T4-12 표시, 명시 Demo fixture):
  * - 상세 '등록·영업 담당자': 등록 담당자·영업 담당자 = ADMIN 투영 표시명·'Demo seed'·'시스템(이관)'·'확인 불가', 비활성·역할 상실은 '재지정 필요'. DOM에 계정 키(`adm_`·`admin:`) 0건.
  * - OPERATOR: 지정·변경(영업 담당자 목록 — 불투명 참조, 기대 순번 = latestAssignmentSeq), 경과 규정 사업자만 해제(새 등록 완료 사업자 = 해제 버튼 없음), 결과 불명 → 같은 submissionId 재전송,
- *   저장된 거절은 한국어 안내. 조회 역할(APPROVER)은 보기만. 사업자 담당자(사업자 측)·계약 담당자와 구별되는 문구.
- * - 이력: 영업 담당자 지정 항목('영업 담당자: 없음 → 이름')·사업자 담당자 정리(이관) 라벨, 가맹점 이력 라벨(MINOR-C — 원 코드 미노출).
+ *   저장된 거절은 한국어 안내. 조회 역할(APPROVER)은 보기만. 업무 담당자(사업자 측)·계약 담당자와 구별되는 문구.
+ * - 이력: 영업 담당자 지정 항목('영업 담당자: 없음 → 이름')·업무 담당자 정리(이관) 라벨, 가맹점 이력 라벨(MINOR-C — 원 코드 미노출).
  */
 const user = userEvent.setup({ delay: null })
 
@@ -46,7 +46,7 @@ describe('ADMIN-BIZ-UI-FB-001 B4 — 상세 등록·영업 담당자 표시(§4.
     expect(within(card).getByText('영업 김')).toBeInTheDocument()
     expect(card).toHaveTextContent('지정 2026-11-29 10:00')
     expect(card).toHaveTextContent('새 등록 완료 사업자 — 해제할 수 없고 바꾸기만 할 수 있습니다')
-    expect(card).toHaveTextContent('사업자 측 연락 담당자(사업자 담당자)·계약 접수의 계약 담당자와 다릅니다')
+    expect(card).toHaveTextContent('사업자 측 연락 담당자(업무 담당자)·계약 접수의 계약 담당자와 다릅니다')
     expect(domOccurrences(view.container, 'adm_')).toEqual([])
     expect(domOccurrences(view.container, 'admin:')).toEqual([])
     expect(view.container.textContent).not.toMatch(/adm_|admin:/)
@@ -217,15 +217,15 @@ describe('ADMIN-BIZ-UI-FB-001 B4 — 이력 라벨(§4.8·MINOR-C)', () => {
     },
   ]
 
-  it('business history: 영업 담당자 지정 · 사업자 담당자 정리(이관) labels; salesManager values are display names (확인 불가 · Demo seed); no code shown', async () => {
+  it('business history: 영업 담당자 지정 · 업무 담당자 정리(이관) labels; salesManager values are display names (확인 불가 · Demo seed); no code shown', async () => {
     renderScreen(withInternalManagers(draftMinimalDetail(1, '데모 사업자')), { businessHistory: vi.fn(async () => ({ items: history, nextAfter: null })) }, false)
     await openDetail()
     await user.click(screen.getByRole('tab', { name: '변경 이력' }))
     const table = await screen.findByRole('table', { name: '변경 이력' })
     await vi.waitFor(() => expect(table).toHaveTextContent('영업 담당자 지정'))
     expect(table).toHaveTextContent('영업 담당자: 없음 → 영업 김')
-    expect(table).toHaveTextContent('사업자 담당자 정리(이관)')
-    expect(table).toHaveTextContent('사업자 담당자: 종료 D******')
+    expect(table).toHaveTextContent('업무 담당자 정리(이관)')
+    expect(table).toHaveTextContent('업무 담당자: 종료 D******')
     expect(table).toHaveTextContent('영업 담당자: 확인 불가 → Demo seed')
     expect(table.textContent).not.toMatch(/BusinessSalesManagerAssigned|BusinessContactsConsolidated|salesManager/)
     expect(CHANGE_TYPE_LABELS.BusinessSalesManagerAssigned).toBe('영업 담당자 지정')

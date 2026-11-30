@@ -69,6 +69,23 @@ class BusinessProfileChangeSpec : BehaviorSpec({
             )
         }
 
+        Then("BIZ-KYC-CONTACT-001 T2-03 a roles-only change ends the row and adds it (general — SINGLE); history roles are omitted for {PRIMARY}, else the enum-order text") {
+            val before = individualProfile()
+            val after = individualProfile().copy(contacts = listOf(BusinessFixtures.aContactWithRoles(ContactRole.SETTLEMENT, ContactRole.PRIMARY)))
+            val c = change(before, after)
+            listOf(c.important, fields(c)) shouldBe listOf(false, listOf("contacts"))
+            BusinessChangeApprovalLevel.of(REGISTERED, c, NO_HISTORY) shouldBe BusinessChangeApprovalLevel.SINGLE
+            val rows = c.entries.single() as BusinessChangeEntry.Rows
+            rows.ended shouldBe listOf(mapOf("name" to "김**", "email" to "c***@e***.test", "phoneNumber" to "****5678", "primary" to true, "order" to 1))
+            rows.added shouldBe listOf(
+                mapOf("name" to "김**", "email" to "c***@e***.test", "phoneNumber" to "****5678", "primary" to true, "roles" to "PRIMARY,SETTLEMENT", "order" to 1),
+            )
+            rows.added.single().keys.toList() shouldBe listOf("name", "email", "phoneNumber", "primary", "roles", "order")
+            BusinessProfileChange.rolesText(setOf(ContactRole.SECURITY, ContactRole.CONTRACT, ContactRole.PRIMARY)) shouldBe "PRIMARY,CONTRACT,SECURITY"
+            // 같은 역할 집합(입력 순서만 다름)은 변경 없음.
+            change(after, individualProfile().copy(contacts = listOf(BusinessFixtures.aContactWithRoles(ContactRole.PRIMARY, ContactRole.SETTLEMENT)))).isEmpty shouldBe true
+        }
+
         Then("DRAFT: representatives 0 -> 1 is general (the only exemption); keeping + adding is general; ending a row is important") {
             change(individualProfile().copy(representatives = emptyList()), individualProfile(), DRAFT).important shouldBe false
             val one = individualProfile().copy(representatives = listOf(joint("가공동")))

@@ -25,7 +25,8 @@ export const CHANGE_TYPE_LABELS: Readonly<Record<string, string>> = {
   BusinessRegistered: '등록(이전 경로)',
   // ADMIN-BIZ-UI-FB-001 B4(§4.8): 영업 담당자 배정(배정 명령·등록 완료와 함께 지정)·V28 사업자 담당자 1명 정리.
   BusinessSalesManagerAssigned: '영업 담당자 지정',
-  BusinessContactsConsolidated: '사업자 담당자 정리(이관)',
+  // BIZ-KYC-CONTACT-001 S2(D-GOV-040 — BR-BIZ-403 대체): '사업자 담당자' → '업무 담당자'.
+  BusinessContactsConsolidated: '업무 담당자 정리(이관)',
 }
 /** 이력 `changes[].field` → 항목 이름(MASTER `BusinessProfileChange` field 이름). */
 export const HISTORY_FIELD_LABELS: Readonly<Record<string, string>> = {
@@ -40,13 +41,29 @@ export const HISTORY_FIELD_LABELS: Readonly<Record<string, string>> = {
   representatives: '대표자',
   categories: '업태·종목',
   addresses: '주소',
-  // ADMIN-BIZ-UI-FB-001 B4(D-GOV-028 ② — 용어 반전): 사업자 측 연락 담당자 = '사업자 담당자'(옛 '등록 담당자'), 내부 영업 담당자 배정 = '영업 담당자'.
-  contacts: '사업자 담당자',
+  // BIZ-KYC-CONTACT-001 S2(D-GOV-040 ⑤ — BR-BIZ-470, 옛 B4 '사업자 담당자' 대체): 사업자 측 연락 담당자 = '업무 담당자'(여러 명·역할), 내부 영업 담당자 배정 = '영업 담당자'.
+  contacts: '업무 담당자',
   salesManager: '영업 담당자',
 }
 
-/** 최대 사업자 담당자 수(ADMIN-BIZ-UI-FB-001 B4 — D-GOV-028 ②: 1명, 서버 규칙 복제). */
-export const MAX_CONTACTS = 1
+/** 최대 업무 담당자 수(BIZ-KYC-CONTACT-001 S2 — D-GOV-040 ⑤: 기술 상한 5명, 서버 규칙 복제 — 옛 B4 1명 대체). */
+export const MAX_CONTACTS = 5
+
+/** 업무 담당자 역할(서버 `ContactRole` 선언 순서 — 화면·본문 모두 이 순서, D-GOV-040 ⑥⑦). */
+export const CONTACT_ROLES = ['PRIMARY', 'CONTRACT', 'SETTLEMENT', 'TECHNICAL', 'SECURITY'] as const
+export const CONTACT_ROLE_LABELS: Readonly<Record<string, string>> = {
+  PRIMARY: '주 담당자', CONTRACT: '계약', SETTLEMENT: '정산', TECHNICAL: '기술', SECURITY: '보안',
+}
+
+/** 역할 목록 → 정규 순서 표시('주 담당자·정산'). 모르는 이름은 원 코드 그대로(서버 모양 검사를 통과한 값만 온다). */
+export function contactRolesText(roles: readonly string[]): string {
+  const order = (r: string) => { const i = (CONTACT_ROLES as readonly string[]).indexOf(r); return i < 0 ? CONTACT_ROLES.length : i }
+  return [...roles].sort((a, b) => order(a) - order(b)).map((r) => CONTACT_ROLE_LABELS[r] ?? r).join('·')
+}
+
+/** 새 업무 담당자 입력 행: 첫 행은 주 담당자, 추가 행은 역할 없음(직접 고른다 — 비우면 ROLE_REQUIRED). */
+const newContact = (roles: string[]): ContactForm => ({ name: '', email: '', phoneNumber: '', primary: roles.includes('PRIMARY'), roles })
+export const NEW_CONTACT_ROW = (): ContactForm => newContact([])
 
 /**
  * 내부 담당자 표시(ADMIN 투영 — 계정 키 없음, §4.3·§4.7): 운영자 표시명 / 'Demo seed' / '시스템(이관)' / '확인 불가'. 운영자가 비활성·OPERATOR 역할 없음이면 그 상태를 덧붙인다
@@ -77,7 +94,8 @@ export const COMMAND_RATE_LIMITED =
 
 export interface AddressForm { postalCode: string; baseAddress: string; detailAddress: string }
 export interface RepresentativeForm { name: string; type: string }
-export interface ContactForm { name: string; email: string; phoneNumber: string; primary: boolean }
+/** 업무 담당자 입력(BIZ-KYC-CONTACT-001 S2): [roles] = 고른 역할(정규 순서), [primary] = 파생(roles ∋ PRIMARY — 본문 호환 key). */
+export interface ContactForm { name: string; email: string; phoneNumber: string; primary: boolean; roles: string[] }
 
 /** 화면 입력 상태(문자열 — 빈 문자열 = 미입력). 번호(사업자등록번호)는 여기 두지 않는다(평문은 화면 자체 상태 — §8.3). 전화·법인번호는 숫자만(하이픈은 표시만). */
 export interface BusinessForm {
@@ -113,7 +131,7 @@ export const EMPTY_FORM: BusinessForm = Object.freeze({
   actualDifferent: false,
   actualAddress: NO_ADDRESS,
   representatives: [{ name: '', type: 'SOLE' }],
-  contacts: [{ name: '', email: '', phoneNumber: '', primary: true }],
+  contacts: [{ name: '', email: '', phoneNumber: '', primary: true, roles: ['PRIMARY'] }],
 }) as BusinessForm
 
 /** 상세 → 수정 폼(현재 값 그대로). */
@@ -139,7 +157,9 @@ export function formOf(detail: BusinessDetail): BusinessForm {
     actualDifferent: actual !== undefined,
     actualAddress: actual ?? NO_ADDRESS,
     representatives: detail.representatives.length > 0 ? detail.representatives.map((r) => ({ name: r.name, type: r.representativeType })) : [{ name: '', type: 'SOLE' }],
-    contacts: detail.contacts.length > 0 ? detail.contacts.map((c) => ({ ...c })) : [{ name: '', email: '', phoneNumber: '', primary: true }],
+    contacts: detail.contacts.length > 0
+      ? detail.contacts.map((c) => ({ name: c.name, email: c.email, phoneNumber: c.phoneNumber, primary: c.primary, roles: [...(c.roles ?? (c.primary ? ['PRIMARY'] : []))] }))
+      : [{ name: '', email: '', phoneNumber: '', primary: true, roles: ['PRIMARY'] }],
   }
 }
 
@@ -166,7 +186,7 @@ export function withInputRows(form: BusinessForm): BusinessForm {
     businessTypes: form.businessTypes.length > 0 ? form.businessTypes : [''],
     businessItems: form.businessItems.length > 0 ? form.businessItems : [''],
     representatives: form.representatives.length > 0 ? form.representatives : [{ name: '', type: 'SOLE' }],
-    contacts: form.contacts.length > 0 ? form.contacts : [{ name: '', email: '', phoneNumber: '', primary: true }],
+    contacts: form.contacts.length > 0 ? form.contacts : [{ name: '', email: '', phoneNumber: '', primary: true, roles: ['PRIMARY'] }],
   }
 }
 
@@ -194,7 +214,11 @@ export function contentOf(form: BusinessForm): BusinessProfileContent {
       ...form.businessItems.map((name) => ({ categoryType: 'BUSINESS_ITEM', name })),
     ],
     addresses,
-    contacts: form.contacts.map((c) => ({ name: c.name, email: c.email, phoneNumber: c.phoneNumber, primary: c.primary })),
+    // BIZ-KYC-CONTACT-001 S2(§6.2): 새 화면은 역할을 늘 보낸다(정규 순서) — primary는 roles ∋ PRIMARY와 같게(서버 구조 규칙).
+    contacts: form.contacts.map((c) => {
+      const roles = CONTACT_ROLES.filter((r) => c.roles.includes(r))
+      return { name: c.name, email: c.email, phoneNumber: c.phoneNumber, primary: roles.includes('PRIMARY'), roles }
+    }),
   }
 }
 
@@ -209,7 +233,7 @@ export function contentOfDetail(detail: BusinessDetail): BusinessProfileContent 
     representatives: detail.representatives.map((r) => ({ ...r })),
     categories: detail.categories.map((c) => ({ ...c })),
     addresses: detail.addresses.map((a) => ({ ...a })),
-    contacts: detail.contacts.map((c) => ({ ...c })),
+    contacts: detail.contacts.map((c) => ({ name: c.name, email: c.email, phoneNumber: c.phoneNumber, primary: c.primary, roles: CONTACT_ROLES.filter((r) => (c.roles ?? (c.primary ? ['PRIMARY'] : [])).includes(r)) })),
   }
 }
 
@@ -320,20 +344,21 @@ export function validateForm(form: BusinessForm, registrationNumber: string | nu
   if (registered && actual && registered.postalCode === actual.postalCode && registered.baseAddress === actual.baseAddress && registered.detailAddress === actual.detailAddress) {
     add('addresses', 'ACTUAL_SAME_AS_REGISTERED')
   }
-  const primaries = form.contacts.filter((c) => c.primary).length
-  // ADMIN-BIZ-UI-FB-001 B4(§4.2 — 서버 복제): 사업자 담당자 1명, 1명이면 기본 담당자.
+  // BIZ-KYC-CONTACT-001 S2(§4.2 — 서버 복제, BR-BIZ-490): 업무 담당자 5명까지, 담당자마다 역할 1개 이상, 같은 사람(이름·이메일·전화) 두 행 중복. 주 담당자 여러 명 허용.
   if (form.contacts.length > MAX_CONTACTS) add('contacts', 'TOO_MANY')
-  if (primaries > 1) add('contacts', 'PRIMARY_MULTIPLE')
-  if (form.contacts.length === 1 && primaries === 0) add('contacts', 'PRIMARY_REQUIRED')
+  form.contacts.forEach((c, i) => {
+    if (c.roles.length === 0) add(`contacts[${i}].roles`, 'ROLE_REQUIRED')
+    if (form.contacts.slice(0, i).some((o) => o.name === c.name && o.email === c.email && o.phoneNumber === c.phoneNumber)) add(`contacts[${i}].name`, 'DUPLICATE')
+  })
   if (target === 'REGISTERED') {
+    // 사업체 전화는 선택(D-GOV-040 ① — 옛 REQUIRED 삭제).
     if (form.openingDate === '') add('registration.openingDate', 'REQUIRED')
-    if (form.phoneNumber === '') add('registration.phoneNumber', 'REQUIRED')
     if (form.businessType === 'CORPORATION' && form.corporateRegistrationNumber === '') add('registration.corporateRegistrationNumber', 'REQUIRED')
     if (!registered) add('addresses', 'REQUIRED')
     if (form.representatives.length === 0) add('representatives', 'REQUIRED')
     if (form.businessTypes.length === 0 || form.businessItems.length === 0) add('categories', 'BUSINESS_TYPE_ITEM_REQUIRED')
-    if (form.contacts.length === 0) add('contacts', 'REQUIRED')
-    else if (primaries === 0) add('contacts', 'PRIMARY_REQUIRED')
+    // BR-BIZ-472(D-GOV-040 ⑧): 주 담당자 1명 이상.
+    if (!form.contacts.some((c) => c.roles.includes('PRIMARY'))) add('contacts', 'PRIMARY_CONTACT_REQUIRED')
   }
   return sorted(errors)
 }
@@ -375,13 +400,15 @@ const FIELD_ERROR_MESSAGES: Readonly<Record<string, string>> = {
   REQUIRED: '필수 입력입니다.',
   FORMAT: '형식이 올바르지 않습니다.',
   TOO_LONG: '허용 길이를 넘었습니다.',
-  TOO_MANY: '개수 상한을 넘었습니다(대표자 5·업태 10·종목 10·주소 유형별 1·사업자 담당자 1).',
+  TOO_MANY: '개수 상한을 넘었습니다(대표자 5·업태 10·종목 10·주소 유형별 1·업무 담당자 5).',
   DUPLICATE: '같은 이름이 이미 있습니다.',
   NOT_ALLOWED: '이 사업체 구분에서는 입력할 수 없습니다.',
   SOLE_WITH_OTHERS: '단독 대표는 대표자가 1명일 때만 고를 수 있습니다(2명 이상이면 공동·각자).',
-  // 리뷰 NIT-4: 화면은 기본 담당자 선택이 없다(늘 기본) — 서버와 어긋날 때만 보이는 문구.
-  PRIMARY_REQUIRED: '사업자 담당자 정보가 저장 규칙과 맞지 않습니다. 화면을 다시 불러온 뒤 다시 저장하세요.',
-  PRIMARY_MULTIPLE: '사업자 담당자는 1명만 둘 수 있습니다.',
+  // BIZ-KYC-CONTACT-001 S2: 옛 B4 code(PRIMARY_REQUIRED·PRIMARY_MULTIPLE)는 서버가 더 내지 않는다 — 옛 응답이 오면 다시 불러오기 안내.
+  PRIMARY_REQUIRED: '업무 담당자 정보가 저장 규칙과 맞지 않습니다. 화면을 다시 불러온 뒤 다시 저장하세요.',
+  PRIMARY_MULTIPLE: '업무 담당자 정보가 저장 규칙과 맞지 않습니다. 화면을 다시 불러온 뒤 다시 저장하세요.',
+  PRIMARY_CONTACT_REQUIRED: '등록 완료에는 주 담당자 1명 이상이 필요합니다. 담당자의 역할에서 \'주 담당자\'를 고르세요.',
+  ROLE_REQUIRED: '역할을 1개 이상 고르세요.',
   ACTUAL_SAME_AS_REGISTERED: '실사업장 주소가 사업장 주소와 같습니다(다를 때만 입력하세요).',
   BUSINESS_TYPE_ITEM_REQUIRED: '업태와 종목을 각각 1개 이상 입력하세요.',
   CARD_NUMBER_PATTERN: '카드 번호처럼 보이는 13~19자리 숫자가 있어 저장할 수 없습니다. 카드 번호는 적지 말고, 다른 번호라면 숫자 묶음 사이에 구분 기호를 더 넣어 주세요.',
@@ -402,6 +429,8 @@ const FORMAT_HINTS: Readonly<Record<string, string>> = {
 }
 
 export function fieldErrorMessage(key: string, code: string): string {
+  // BIZ-KYC-CONTACT-001 S2(BR-BIZ-490): 업무 담당자 중복 = 같은 이름·이메일·전화.
+  if (code === 'DUPLICATE' && /^contacts\[[0-9]+\]\.name$/.test(key)) return '같은 담당자(이름·이메일·전화)가 이미 있습니다.'
   // ADMIN-BIZ-UI-FB-001 B4(§4.5·§4.6): 영업 담당자 칸 — 필수(새 등록 완료), 고른 사람 지정 불가(목록 만료·비활성·운영자 역할 없음).
   if (key === 'salesManager' && code === 'REQUIRED') return '영업 담당자를 고르세요(새 등록 완료 시 필수).'
   if (key === 'salesManager' && code === 'NOT_ALLOWED') return '고른 영업 담당자를 지정할 수 없습니다(목록이 만료됐거나 비활성·운영자 역할 없음). 목록을 다시 불러와 고르세요.'
@@ -491,7 +520,11 @@ function rowText(field: string, row: Record<string, unknown>): string {
   if (field === 'representatives') return `${text('name')}(${labelIn(REPRESENTATIVE_TYPE_LABELS, text('type'))})`
   if (field === 'categories') return `${labelIn(CATEGORY_TYPE_LABELS, text('type'))} ${text('name')}`
   if (field === 'addresses') return `${labelIn(ADDRESS_TYPE_LABELS, text('type'))} ${text('postalCode')} ${text('baseAddress')}${text('detailAddress') ? ` ${text('detailAddress')}` : ''}`
-  if (field === 'contacts') return `${text('name')} ${text('email')} ${text('phoneNumber')}${row.primary === true ? ' 기본' : ''}`
+  // BIZ-KYC-CONTACT-001 S2(§6.8): 역할 문자열(`PRIMARY,SETTLEMENT` — 기본값 {PRIMARY}이면 키 없음, 옛 이력은 primary만).
+  if (field === 'contacts') {
+    const roles = typeof row.roles === 'string' ? row.roles.split(',') : row.primary === true ? ['PRIMARY'] : []
+    return `${text('name')} ${text('email')} ${text('phoneNumber')}${roles.length > 0 ? ` (${contactRolesText(roles)})` : ''}`
+  }
   return Object.values(row).map(String).join(' ')
 }
 
@@ -585,7 +618,7 @@ export function errorsAfterEdit(errors: Readonly<Record<string, string>>, before
     }
   }
   rows('representatives', before.representatives, after.representatives, (f) => f)
-  rows('contacts', before.contacts, after.contacts, (f) => (f === 'primary' ? null : f))
+  rows('contacts', before.contacts, after.contacts, (f) => (f === 'primary' ? null : f)) // roles → contacts[i].roles
   if (stale.size === 0) return errors
   return Object.fromEntries(Object.entries(errors).filter(([key]) => !stale.has(key)))
 }

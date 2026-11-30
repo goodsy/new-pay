@@ -91,7 +91,11 @@ class BusinessAddressInput(val addressType: String, val postalCode: String, val 
     override fun toString(): String = "BusinessAddressInput(***)"
 }
 
-class BusinessContactInput(val name: String, val email: String, val phoneNumber: String, val primary: Boolean) {
+/**
+ * 업무 담당자 입력(BIZ-KYC-CONTACT-001 S2 — D-GOV-040 ⑤⑥). [roles] = 본문 `roles`(역할 이름 — 집합, 순서 무관) 또는 null(key 없음 — 옛 본문: MASTER가 같은 현재 행의 역할을 유지하거나
+ * `primary`에서 정한다, §6.1). MASTER 본문에는 [roles]가 있을 때만 `roles` key를 보낸다.
+ */
+class BusinessContactInput(val name: String, val email: String, val phoneNumber: String, val primary: Boolean, val roles: List<String>? = null) {
     override fun toString(): String = "BusinessContactInput(***)"
 }
 

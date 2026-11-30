@@ -39,8 +39,21 @@ object BusinessFixtures {
         BusinessAddress(BusinessAddressType.REGISTERED, PostalCode("06236"), AddressLine("서울특별시 강남구 테헤란로 1"), detail?.let(::AddressLine))
     fun actualAddress(detail: String? = "2층") =
         BusinessAddress(BusinessAddressType.ACTUAL, PostalCode("04524"), AddressLine("서울특별시 중구 세종대로 2"), detail?.let(::AddressLine))
-    fun contact(name: String = "김담당", primary: Boolean = true, email: String = "contact@example.test", phone: String = "01012345678") =
-        BusinessContact(PersonName(name), EmailAddress(email), PhoneNumber(phone), primary)
+    /**
+     * 업무 담당자(BIZ-KYC-CONTACT-001 S2): [roles]를 주면 그 역할, 아니면 옛 `primary` 의미(true → 주 담당자 {PRIMARY}, false → **역할 없음 — Invalid Fixture**: 규칙이 ROLE_REQUIRED로 거절,
+     * 옛 본문 호환 시험용).
+     */
+    fun contact(
+        name: String = "김담당",
+        primary: Boolean = true,
+        email: String = "contact@example.test",
+        phone: String = "01012345678",
+        roles: Set<ContactRole>? = null,
+    ) = BusinessContact(PersonName(name), EmailAddress(email), PhoneNumber(phone), roles ?: BusinessContact.rolesFromPrimary(primary))
+
+    /** 업무 담당자 Named Fixture(§13 `aContactWithRoles(PRIMARY, SETTLEMENT)`): 이름·연락처는 합성 값. */
+    fun aContactWithRoles(vararg roles: ContactRole, name: String = "김담당", email: String = "contact@example.test", phone: String = "01012345678") =
+        contact(name = name, email = email, phone = phone, roles = roles.toSet())
 
     /** 개인 사업자 REGISTERED 필수값을 모두 채운 내용(법인등록번호 없음). */
     fun individualProfile() = BusinessProfile(

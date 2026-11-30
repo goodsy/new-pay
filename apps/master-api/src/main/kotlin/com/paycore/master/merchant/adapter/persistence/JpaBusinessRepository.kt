@@ -12,6 +12,7 @@ import com.paycore.master.merchant.domain.BusinessId
 import com.paycore.master.merchant.domain.BusinessProfile
 import com.paycore.master.merchant.domain.BusinessRegistrationNumber
 import com.paycore.master.merchant.domain.BusinessRepresentative
+import com.paycore.master.merchant.domain.ContactRole
 import jakarta.persistence.EntityManager
 import jakarta.persistence.LockModeType
 import org.springframework.stereotype.Component
@@ -42,6 +43,7 @@ class JpaBusinessRepository(
     private val categories: BusinessCategoryJpaRepository,
     private val addresses: BusinessAddressJpaRepository,
     private val contacts: BusinessContactJpaRepository,
+    private val contactRoles: BusinessContactRoleJpaRepository,
     private val entityManager: EntityManager,
 ) : BusinessRepository {
 
@@ -92,7 +94,7 @@ class JpaBusinessRepository(
             r.end(t, b)
         }
         val newAddresses = endMissing(rows.addresses, BusinessPersistenceMapper::toAddress, target.addresses, at, by) { r, t, b -> r.end(t, b) }
-        val newContacts = endMissing(rows.contacts, { BusinessPersistenceMapper.toContact(it) to it.displayOrder },
+        val newContacts = endMissing(rows.contacts, { BusinessPersistenceMapper.toContact(it, rows.contactRoles[checkNotNull(it.contactId)].orEmpty()) to it.displayOrder },
             target.contacts.mapIndexed { i, c -> c to i + 1 }, at, by) { r, t, b -> r.end(t, b) }
 
         // ② 등록정보 제자리·Root 열(변경 감지).
@@ -132,9 +134,17 @@ class JpaBusinessRepository(
     private fun currentRows(businessId: String): CurrentRows {
         val registration = registrations.findByBusinessId(businessId) ?: error("business registration row is missing (1:1 invariant)")
         val registrationId = checkNotNull(registration.registrationId)
+        val currentContacts = contacts.findCurrent(businessId)
+        // BIZ-KYC-CONTACT-001 S2: 현재 담당자 행의 역할을 한 번에(IN — 담당자 ≤ 5).
+        val roles = if (currentContacts.isEmpty()) {
+            emptyMap()
+        } else {
+            contactRoles.findByContactIds(currentContacts.map { checkNotNull(it.contactId) })
+                .groupBy({ it.key.contactId }, { ContactRole.valueOf(it.key.role) }).mapValues { it.value.toSet() }
+        }
         return CurrentRows(
             registration, representatives.findCurrent(businessId), categories.findCurrent(registrationId), addresses.findCurrent(registrationId),
-            contacts.findCurrent(businessId),
+            currentContacts, roles,
         )
     }
 
@@ -155,12 +165,17 @@ class JpaBusinessRepository(
     private fun persistAddress(registrationId: Long, a: BusinessAddress, at: Instant, by: String) =
         entityManager.persist(JpaBusinessAddressEntity.newRow(registrationId, a.type.name, a.postalCode.value, a.baseAddress.value, a.detailAddress?.value, at, by))
 
-    private fun persistContact(businessId: String, row: Pair<BusinessContact, Int>, at: Instant, by: String) =
-        entityManager.persist(
-            JpaBusinessContactEntity.newRow(
-                businessId, row.first.name.value, row.first.email.value, row.first.phoneNumber.value, row.first.primary, row.second, at, by,
-            ),
-        )
+    /**
+     * 담당자 행(IDENTITY — persist 즉시 INSERT로 ID 확정) 뒤 역할 행(INSERT 전용, 정규 순서). `is_primary`는 PRIMARY 역할의 파생 열(호환 — BIZ-KYC-CONTACT-001 S2 §4.2).
+     * 순서 주의: 역할 행은 FK(contact_id)라 담당자 INSERT 뒤여야 한다 — IDENTITY 즉시 INSERT라 이 순서가 고정된다.
+     */
+    private fun persistContact(businessId: String, row: Pair<BusinessContact, Int>, at: Instant, by: String) {
+        val contact = row.first
+        val entity = JpaBusinessContactEntity.newRow(businessId, contact.name.value, contact.email.value, contact.phoneNumber.value, contact.primary, row.second, at, by)
+        entityManager.persist(entity)
+        val contactId = checkNotNull(entity.contactId) { "contact id is assigned on persist (IDENTITY)" }
+        contact.orderedRoles.forEach { entityManager.persist(JpaBusinessContactRoleEntity.newRow(contactId, it.name)) }
+    }
 
     private class CurrentRows(
         val registration: JpaBusinessRegistrationEntity,
@@ -168,8 +183,9 @@ class JpaBusinessRepository(
         val categories: List<JpaBusinessCategoryEntity>,
         val addresses: List<JpaBusinessAddressEntity>,
         val contacts: List<JpaBusinessContactEntity>,
+        val contactRoles: Map<Long, Set<ContactRole>>,
     ) {
-        fun profile(): BusinessProfile = BusinessPersistenceMapper.toProfile(registration, representatives, categories, addresses, contacts)
+        fun profile(): BusinessProfile = BusinessPersistenceMapper.toProfile(registration, representatives, categories, addresses, contacts, contactRoles)
     }
 
     private companion object {

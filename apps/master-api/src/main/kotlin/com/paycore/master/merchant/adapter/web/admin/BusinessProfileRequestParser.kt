@@ -28,6 +28,7 @@ import com.paycore.master.merchant.domain.BusinessRepresentative
 import com.paycore.master.merchant.domain.BusinessType
 import com.paycore.master.merchant.domain.CardNumberPattern
 import com.paycore.master.merchant.domain.CategoryName
+import com.paycore.master.merchant.domain.ContactRole
 import com.paycore.master.merchant.domain.CorporateRegistrationNumber
 import com.paycore.master.merchant.domain.DisplayName
 import com.paycore.master.merchant.domain.EmailAddress
@@ -102,6 +103,13 @@ object BusinessProfileRequestParser {
     private val ADDRESS = setOf("addressType", "postalCode", "baseAddress", "detailAddress")
     private val CONTACT = setOf("name", "email", "phoneNumber", "primary")
 
+    /**
+     * BIZ-KYC-CONTACT-001 S2(§6.2 — D-GOV-040 ⑥): 담당자 행의 **선택 key** `roles`(역할 이름 배열 — 집합). 있으면 문자열 배열이어야 하고(아니면 구조 위반), 같은 이름 두 번·`primary`와
+     * `roles ∋ PRIMARY` 불일치도 구조 위반(400 REQUEST_MALFORMED — 모순 본문). 모르는 이름·빈 문자열 = `contacts[i].roles` FORMAT, 빈 배열 = 규칙 ROLE_REQUIRED.
+     * 없으면(옛 본문) 역할은 `primary`에서 임시로 정하고(true → {PRIMARY}) 수정·등록 완료·제안은 TX 안에서 같은 현재 행의 역할을 유지한다(§6.1 — [BusinessContact.keepStoredRoles]).
+     */
+    private const val ROLES = "roles"
+
     /** 목록 전체 상한(C-19 — 기술 상한, 16 KiB 안). 업태·종목은 유형별 10이라 전체 20(유형별 초과는 규칙 `categories` TOO_MANY). */
     const val MAX_CATEGORIES = 2 * BusinessProfileRules.MAX_CATEGORIES_PER_TYPE
 
@@ -120,8 +128,9 @@ object BusinessProfileRequestParser {
         val number = v.value("registrationNumber", text(root, "registrationNumber"), BusinessRegistrationNumber::newInputErrorOf, ::BusinessRegistrationNumber)
         val manager = salesManager(root, v)
         val content = v.content(root)
-        v.finish(target, content.type, number, content.name, content.profile) { type, n, name, profile ->
-            CreateBusinessCommand(request, target, type, requireNotNull(n), name, profile, manager)
+        // 생성에는 비교할 현재 행이 없다 — `roles` 없는 primary false 행은 여기서 ROLE_REQUIRED(§6.1 '현재 값이 없을 때만 옛 본문 의미').
+        v.finish(target, content.type, number, content.name, content.profile, storedRolesMayApply = null) { type, n, name, profile ->
+            CreateBusinessCommand(request, target, type, requireNotNull(n), name, profile, manager, content.contactRolesGiven)
         }
     }
 
@@ -130,8 +139,8 @@ object BusinessProfileRequestParser {
         val reason = v.optValue("reason", optText(root, "reason"), BusinessChangeReason::errorOf, ::BusinessChangeReason)
         val evidence = root.get(EVIDENCE)?.let { v.optValue(EVIDENCE, optText(root, EVIDENCE), ::evidenceErrorOf, ::EvidenceRef) }
         val content = v.content(root)
-        v.finish(BusinessRegistrationStatus.DRAFT, content.type, null, content.name, content.profile) { type, _, name, profile ->
-            UpdateBusinessCommand(request, id, version, reason, type, name, profile, evidence)
+        v.finish(BusinessRegistrationStatus.DRAFT, content.type, null, content.name, content.profile, content.contactRolesGiven) { type, _, name, profile ->
+            UpdateBusinessCommand(request, id, version, reason, type, name, profile, evidence, content.contactRolesGiven)
         }
     }
 
@@ -142,8 +151,8 @@ object BusinessProfileRequestParser {
             val evidence = root.get(EVIDENCE)?.let { v.optValue(EVIDENCE, optText(root, EVIDENCE), ::evidenceErrorOf, ::EvidenceRef) }
             val manager = salesManager(root, v)
             val content = v.content(root)
-            v.finish(BusinessRegistrationStatus.REGISTERED, content.type, null, content.name, content.profile) { type, _, name, profile ->
-                CompleteBusinessRegistrationCommand(request, id, version, reason, type, name, profile, evidence, manager)
+            v.finish(BusinessRegistrationStatus.REGISTERED, content.type, null, content.name, content.profile, content.contactRolesGiven) { type, _, name, profile ->
+                CompleteBusinessRegistrationCommand(request, id, version, reason, type, name, profile, evidence, manager, content.contactRolesGiven)
             }
         }
 
@@ -168,8 +177,8 @@ object BusinessProfileRequestParser {
         val reason = v.optValue("reason", optText(root, "reason"), BusinessChangeReason::errorOf, ::BusinessChangeReason)
         val evidence = v.value(EVIDENCE, text(root, EVIDENCE), ::evidenceErrorOf, ::EvidenceRef)
         val content = v.content(root)
-        v.finish(BusinessRegistrationStatus.DRAFT, content.type, null, content.name, content.profile) { type, _, name, profile ->
-            ProposeBusinessCriticalChangeCommand(request, id, version, reason, requireNotNull(evidence), type, name, profile)
+        v.finish(BusinessRegistrationStatus.DRAFT, content.type, null, content.name, content.profile, content.contactRolesGiven) { type, _, name, profile ->
+            ProposeBusinessCriticalChangeCommand(request, id, version, reason, requireNotNull(evidence), type, name, profile, content.contactRolesGiven)
         }
     }
 
@@ -186,7 +195,8 @@ object BusinessProfileRequestParser {
 
     private data class Target(val request: AdminRequest, val id: BusinessId, val version: Long)
 
-    private data class Content(val type: BusinessType?, val name: DisplayName?, val profile: BusinessProfile?)
+    /** [contactRolesGiven]: 담당자 행마다 `roles` key가 있었는가(요청 순서 — 지문 `fp2`·TX 안 역할 유지 판정의 입력). */
+    private data class Content(val type: BusinessType?, val name: DisplayName?, val profile: BusinessProfile?, val contactRolesGiven: List<Boolean>)
 
     private fun target(root: JsonNode): Target {
         val request = request(root)
@@ -320,13 +330,16 @@ object BusinessProfileRequestParser {
                 val detail = optValue("addresses[$i].detailAddress", detailRaw, AddressLine::errorOf, ::AddressLine)
                 if (t != null && postal != null && base != null && (detailRaw == null || detail != null)) BusinessAddress(t, postal, base, detail) else null
             }
-            val contacts = array(root.get("contacts"), BusinessProfileRules.MAX_CONTACTS).mapIndexed { i, node ->
-                val row = obj(node, CONTACT)
+            val contactRows = array(root.get("contacts"), BusinessProfileRules.MAX_CONTACTS)
+            val contactRolesGiven = contactRows.map { it.isObject && it.has(ROLES) }
+            val contacts = contactRows.mapIndexed { i, node ->
+                val row = obj(node, if (contactRolesGiven[i]) CONTACT + ROLES else CONTACT)
                 val n = value("contacts[$i].name", text(row, "name"), PersonName::errorOf, ::PersonName)
                 val e = value("contacts[$i].email", text(row, "email"), EmailAddress::errorOf, ::EmailAddress)
                 val p = value("contacts[$i].phoneNumber", text(row, "phoneNumber"), PhoneNumber::errorOf, ::PhoneNumber)
                 val primary = row.get("primary").also { if (!it.isBoolean) throw Malformed() }.asBoolean()
-                if (n != null && e != null && p != null) BusinessContact(n, e, p, primary) else null
+                val roles = if (contactRolesGiven[i]) roles(i, row.get(ROLES), primary) else BusinessContact.rolesFromPrimary(primary)
+                if (n != null && e != null && p != null && roles != null) BusinessContact(n, e, p, roles) else null
             }
             val profile = if (errors.isEmpty()) {
                 BusinessProfile(
@@ -337,22 +350,45 @@ object BusinessProfileRequestParser {
             } else {
                 null
             }
-            return Content(type, name, profile)
+            return Content(type, name, profile, contactRolesGiven)
         }
 
-        /** 형식 위반이 없으면 Aggregate 규칙(§4.3)을 [target]으로 판정하고, 모두 통과하면 [build]. */
+        /**
+         * `roles` 값(§6.2): 문자열 배열(아니면 구조 위반), 같은 이름 두 번 = 구조 위반, 모르는 이름·빈 문자열 = `contacts[i].roles` FORMAT(값 없음). 이름이 모두 알려졌으면
+         * `primary`와 `roles ∋ PRIMARY`가 같아야 한다(다르면 구조 위반 — 모순 본문). 빈 배열은 빈 집합(규칙이 ROLE_REQUIRED).
+         */
+        private fun roles(i: Int, node: JsonNode, primary: Boolean): Set<ContactRole>? {
+            val names = array(node, ContactRole.entries.size).map { if (!it.isString) throw Malformed() else it.asString() }
+            if (names.toSet().size != names.size) throw Malformed()
+            if (names.any { name -> ContactRole.entries.none { it.name == name } }) {
+                errors += BusinessFieldError("contacts[$i].roles", BusinessFieldErrorCode.FORMAT)
+                return null
+            }
+            val roles = names.map(ContactRole::valueOf).toSet()
+            if ((ContactRole.PRIMARY in roles) != primary) throw Malformed()
+            return roles
+        }
+
+        /**
+         * 형식 위반이 없으면 Aggregate 규칙(§4.3)을 [target]으로 판정하고, 모두 통과하면 [build].
+         * [storedRolesMayApply](수정·등록 완료·제안 — 생성은 null): `roles` 없이 온 담당자 행(false)의 `ROLE_REQUIRED`는 여기서 판정하지 않는다 — 같은 현재 행의 역할을 유지할 수 있어
+         * 잠근 행을 본 TX 안 Domain 재검사가 판정한다(BIZ-2-11과 같은 경계, §6.1).
+         */
         fun <T> finish(
             target: BusinessRegistrationStatus,
             type: BusinessType?,
             number: BusinessRegistrationNumber?,
             name: DisplayName?,
             profile: BusinessProfile?,
+            storedRolesMayApply: List<Boolean>?,
             build: (BusinessType, BusinessRegistrationNumber?, DisplayName, BusinessProfile) -> T,
         ): BusinessCommandParse<T> {
             if (errors.isNotEmpty() || type == null || name == null || profile == null) return invalid()
             // update·complete에는 번호가 없다(변경 불가 — TBD-04). 규칙의 번호 필수 판정은 생성에서만 의미가 있으므로 그때만 넘긴다.
             val ruleNumber = number ?: PLACEHOLDER_NUMBER
+            val deferred = storedRolesMayApply?.let { given -> profile.contacts.indices.filterNot { given.getOrElse(it) { false } }.map { "contacts[$it].roles" }.toSet() }.orEmpty()
             errors += BusinessProfileRules.validate(type, ruleNumber, name, profile, target)
+                .filterNot { it.code == BusinessFieldErrorCode.ROLE_REQUIRED && it.path in deferred }
             if (errors.isNotEmpty()) return invalid()
             return BusinessCommandParse.Parsed(build(type, number, name, profile))
         }

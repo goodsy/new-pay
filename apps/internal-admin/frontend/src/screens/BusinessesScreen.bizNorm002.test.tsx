@@ -189,27 +189,36 @@ describe('BIZ-NORM-002 용어 화면 문구(D-GOV-008, BIZ.md §0)', () => {
     expect(screen.getByText(/먼저 등록 여부 확인으로/)).toBeInTheDocument()
   })
 
-  // 기대값 변경(ADMIN-BIZ-UI-FB-001 B4 — 사용자 결정 D-GOV-028 ②가 D-GOV-008 ④를 대체, 완화 아님): 사업자 측 연락 담당자는 '사업자 담당자' 1명(기본 담당자 선택·추가 없음),
-  // '등록 담당자'는 이제 사업자를 등록한 내부 운영자(자동)다 — 옛 문구 '등록 담당자 n'·'기본 등록 담당자'는 화면에 없다(T4-13).
-  it("④ 사업자 담당자: 폼 칸 '사업자 담당자 이름·이메일·전화'(1명 — 라디오·추가 없음), 섹션 '사업자 담당자'; 옛 문구 '등록 담당자 n'·'기본 등록 담당자' 0건", async () => {
+  // 기대값 변경(BIZ-KYC-CONTACT-001 S2 — 사용자 결정 D-GOV-040 ⑤⑥이 B4 '사업자 담당자 1명'(BR-BIZ-403)을 대체, 완화 아님): 사업자 측 연락 담당자는 '업무 담당자'(여러 명·역할 —
+  // 주 담당자·계약·정산·기술·보안), 1명일 때는 번호 없는 이름. '등록 담당자'는 사업자를 등록한 내부 운영자(자동)다 — 옛 문구 '등록 담당자 n'·'기본 등록 담당자'는 화면에 없다(T4-13).
+  it("④ 업무 담당자(T2-08): 폼 칸 '업무 담당자 이름·이메일·전화·역할', 역할 체크 5개(주 담당자 선택됨), '담당자 추가'로 2명째 — 번호 이름·삭제; 옛 문구 0건", async () => {
     renderList(REG)
     await openDetail()
     const form = await screen.findByRole('region', { name: '사업자 정보 편집' })
-    expect(within(form).getByRole('region', { name: '사업자 담당자' })).toBeInTheDocument()
-    expect(within(form).getByLabelText('사업자 담당자 이름')).toHaveValue(REG.contacts[0]!.name)
-    expect(within(form).getByLabelText('사업자 담당자 이메일')).toBeInTheDocument()
-    expect(within(form).getByLabelText('사업자 담당자 전화')).toBeInTheDocument()
+    const section = within(form).getByRole('region', { name: '업무 담당자' })
+    expect(within(form).getByLabelText('업무 담당자 이름')).toHaveValue(REG.contacts[0]!.name)
+    expect(within(form).getByLabelText('업무 담당자 이메일')).toBeInTheDocument()
+    expect(within(form).getByLabelText('업무 담당자 전화')).toBeInTheDocument()
+    const roles = within(section).getByRole('group', { name: '업무 담당자 역할' })
+    expect(within(roles).getAllByRole('checkbox').map((c) => c.closest('label')!.textContent)).toEqual(['주 담당자', '계약', '정산', '기술', '보안'])
+    expect(within(roles).getByRole('checkbox', { name: '주 담당자' })).toBeChecked()
     expect(within(form).queryAllByRole('radio', { name: /기본/ })).toHaveLength(0)
-    expect(within(form).queryByRole('button', { name: /담당자 추가/ })).toBeNull()
-    expect(document.body.textContent).not.toMatch(/등록 담당자 [0-9]|기본 등록 담당자|등록 담당자 5/)
+    expect(within(form).queryByRole('button', { name: /업무 담당자 삭제/ })).toBeNull()
+    await userEvent.setup({ delay: null }).click(within(form).getByRole('button', { name: '담당자 추가' }))
+    expect(within(form).getByLabelText('업무 담당자 2 이름')).toHaveValue('')
+    expect(within(within(section).getByRole('group', { name: '업무 담당자 2 역할' })).getAllByRole('checkbox').filter((c) => (c as HTMLInputElement).checked)).toHaveLength(0)
+    expect(within(form).getByRole('button', { name: '업무 담당자 1 삭제' })).toBeInTheDocument()
+    expect(document.body.textContent).not.toMatch(/등록 담당자 [0-9]|기본 등록 담당자|등록 담당자 5|사업자 담당자/)
   })
 
-  it('④ 읽기 표시(조회 역할) 줄 이름: 사업자 담당자 + 별도 묶음의 등록·영업 담당자', async () => {
+  it('④ 읽기 표시(조회 역할) 줄 이름: 업무 담당자 + 별도 묶음의 등록·영업 담당자', async () => {
     renderList(REG, false)
     const section = await openDetail()
     await within(section).findByText('사업자등록번호')
-    expect(within(section).getByRole('heading', { name: '사업자 담당자' })).toBeInTheDocument()
-    expect(within(section).getAllByText('사업자 담당자').length).toBeGreaterThan(0)
+    expect(within(section).getByRole('heading', { name: '업무 담당자' })).toBeInTheDocument()
+    expect(within(section).getAllByText('업무 담당자').length).toBeGreaterThan(0)
+    // BIZ-KYC-CONTACT-001 S2(§10.5): 읽기 표시에 역할(정규 순서 — roles 없는 옛 Fixture는 primary에서 '주 담당자').
+    expect(within(section).getAllByText('주 담당자').length).toBeGreaterThan(0)
     expect(within(section).getByRole('heading', { name: '등록·영업 담당자' })).toBeInTheDocument()
     expect(section.textContent).not.toMatch(/등록 담당자 [0-9]|기본 등록 담당자/)
   })

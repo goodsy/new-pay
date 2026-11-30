@@ -192,6 +192,8 @@ class BusinessSchemaSpec(private val container: MySQLContainer) : BehaviorSpec({
                     // 기대값 변경(ADMIN-BIZ-UI-FB-001 B4 V29 — D-GOV-028 ② 사업자 담당자 1명, 정책 반영): 두 번째 현재 행은 기본이 아니어도 uk_bcon_current_business 1062.
                     // 리뷰 NIT-3: V29 뒤에는 현재 행 순서 UNIQUE(uk_bcon_current_order)·현재 기본 UNIQUE(uk_bcon_current_primary)가 uk_bcon_current_business(현재 1행)에 포섭된다 —
                     // 아래 "same current order"·위 "second current primary"의 1062는 세 키 중 어느 것이 먼저 걸려도 같다(과거 종료 행 때문에 옛 키는 지우지 않는다).
+                    // 기대값 변경(BIZ-KYC-CONTACT-001 S2 V32 — D-GOV-040 ⑤⑧, 정책 반영 — 완화 아님): 업무 담당자 여러 명·주 담당자 여러 명 → V32가 uk_bcon_current_business·
+                    // uk_bcon_current_primary를 지웠다. 두 번째 현재 행(기본·비기본)은 성공, 같은 현재 순서(uk_bcon_current_order)는 1062 유지.
                     "a second current non-primary row (one business contact)" to contact(c, businessId, 4, 0),
                     "same current order" to contact(c, businessId, 1, 0),
                     "representative order 1" to representative(c, businessId, 1),
@@ -206,8 +208,8 @@ class BusinessSchemaSpec(private val container: MySQLContainer) : BehaviorSpec({
                     "item with the same name and order" to category(c, registrationId, "BUSINESS_ITEM", "도소매", 1),
                 )
             } shouldBe mapOf(
-                "first primary" to null, "second current primary" to 1062, "an ended primary does not count" to null,
-                "a second current non-primary row (one business contact)" to 1062, "same current order" to 1062,
+                "first primary" to null, "second current primary" to null, "an ended primary does not count" to null,
+                "a second current non-primary row (one business contact)" to null, "same current order" to 1062,
                 "representative order 1" to null, "representative same current order" to 1062, "ended representative keeps its order free" to null,
                 "registered address" to null, "second current registered address" to 1062, "actual address" to null,
                 "business type 1" to null, "same type same order" to 1062, "same type same name" to 1062, "item with the same name and order" to null,

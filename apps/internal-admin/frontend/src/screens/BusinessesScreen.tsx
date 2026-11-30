@@ -18,7 +18,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '.
 import { SESSION_ENDING, type ConsoleErrorCode } from '../errors/errorCodes'
 import { codeOf, ERROR_MESSAGES } from '../errors/messages'
 import {
-  ADDRESS_TYPE_LABELS, BRN_RATE_LIMITED, BUSINESS_READ_RATE_LIMITED, BUSINESS_TYPE_LABELS, changeText, CHANGE_TYPE_LABELS, formatCorporateNumber, formatPhone,
+  ADDRESS_TYPE_LABELS, BRN_RATE_LIMITED, BUSINESS_READ_RATE_LIMITED, BUSINESS_TYPE_LABELS, changeText, CHANGE_TYPE_LABELS, contactRolesText, formatCorporateNumber, formatPhone,
   labelIn, REGISTRATION_STATUS_LABELS, REPRESENTATIVE_TYPE_LABELS, representativeSummary, compactForm, contentOf, contentOfDetail, type BusinessForm,
 } from '../lib/businessProfile'
 import { defaultSubmissionId, kstDate, type BusinessRef, type HandoffState } from '../lib/registration'
@@ -1292,13 +1292,14 @@ function DetailInfo({ detail }: { detail: BusinessDetail }) {
           <Row key={i} term={`대표자 ${i + 1}`}>{`${r.name} (${labelIn(REPRESENTATIVE_TYPE_LABELS, r.representativeType)})`}</Row>
         ))}
       </InfoCard>
-      <InfoCard title="사업자 담당자">
-        {/* ADMIN-BIZ-UI-FB-001 B4(D-GOV-028 ② — D-GOV-008 ④ 대체): 사업자 측 연락 담당자 1명 = '사업자 담당자'(옛 '등록 담당자 n'·'기본 등록 담당자'). 내부 등록·영업 담당자는 아래 별도 묶음. */}
-        {detail.contacts.length === 0 ? <Row term="사업자 담당자">{none}</Row> : detail.contacts.map((c, i) => (
-          <Row key={i} term="사업자 담당자">
+      <InfoCard title="업무 담당자">
+        {/* BIZ-KYC-CONTACT-001 S2(§10.5 — D-GOV-040 ⑤⑥, 옛 B4 '사업자 담당자 1명' 대체): 업무 담당자 여러 명 — 이름·이메일·전화·역할(정규 순서). 내부 등록·영업 담당자는 아래 별도 묶음. */}
+        {detail.contacts.length === 0 ? <Row term="업무 담당자">{none}</Row> : detail.contacts.map((c, i) => (
+          <Row key={i} term={detail.contacts.length > 1 ? `업무 담당자 ${i + 1}` : '업무 담당자'}>
             <span>{c.name}</span>
             <span>{c.email}</span>
             <span className="font-mono">{formatPhone(c.phoneNumber)}</span>
+            <span>{contactRolesText(c.roles ?? (c.primary ? ['PRIMARY'] : []))}</span>
           </Row>
         ))}
       </InfoCard>

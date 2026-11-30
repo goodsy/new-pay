@@ -64,9 +64,10 @@ describe('content / validation / field keys', () => {
     expect(validateForm(compactForm(EMPTY_FORM), '', 'DRAFT').map((e) => `${e.path}:${e.code}`)).toEqual(['businessType:REQUIRED', 'displayName:REQUIRED', 'registrationNumber:REQUIRED'])
     const minimal = compactForm({ ...EMPTY_FORM, businessType: 'CORPORATION', displayName: '법인' })
     expect(validateForm(minimal, '7781234566', 'DRAFT')).toEqual([])
+    // 기대값 변경(BIZ-KYC-CONTACT-001 S2 — D-GOV-040 ①⑧): 사업체 전화는 선택(REQUIRED 없음), 담당자 없음 = PRIMARY_CONTACT_REQUIRED.
     expect(validateForm(minimal, '7781234566', 'REGISTERED').map((e) => `${e.path}:${e.code}`)).toEqual([
-      'addresses:REQUIRED', 'categories:BUSINESS_TYPE_ITEM_REQUIRED', 'contacts:REQUIRED', 'registration.corporateRegistrationNumber:REQUIRED', 'registration.openingDate:REQUIRED',
-      'registration.phoneNumber:REQUIRED', 'representatives:REQUIRED',
+      'addresses:REQUIRED', 'categories:BUSINESS_TYPE_ITEM_REQUIRED', 'contacts:PRIMARY_CONTACT_REQUIRED', 'registration.corporateRegistrationNumber:REQUIRED', 'registration.openingDate:REQUIRED',
+      'representatives:REQUIRED',
     ])
     const bad = compactForm({ ...EMPTY_FORM, businessType: 'INDIVIDUAL', displayName: ' 앞공백', phoneNumber: '9123', openingDate: '2026-02-30', representatives: [{ name: 'a', type: 'SOLE' }, { name: 'b', type: 'SOLE' }] })
     expect(validateForm(bad, '77812', 'DRAFT').map((e) => `${e.path}:${e.code}`)).toEqual([

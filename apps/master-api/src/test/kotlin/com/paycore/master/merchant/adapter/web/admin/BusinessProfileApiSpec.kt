@@ -343,8 +343,9 @@ class BusinessProfileApiSpec(
                 noCorporate to """{"error":"BUSINESS_VALIDATION_FAILED","fieldErrors":[{"path":"registration.corporateRegistrationNumber","code":"REQUIRED"}]}""",
                 BusinessBodies.with(BusinessBodies.individual(), "representatives", emptyList<Any>()) to
                     """{"error":"BUSINESS_VALIDATION_FAILED","fieldErrors":[{"path":"representatives","code":"REQUIRED"}]}""",
+                // 기대값 변경(BIZ-KYC-CONTACT-001 S2 — D-GOV-040 ⑧): 담당자 없음 = PRIMARY_CONTACT_REQUIRED(옛 REQUIRED).
                 BusinessBodies.with(BusinessBodies.individual(), "contacts", emptyList<Any>()) to
-                    """{"error":"BUSINESS_VALIDATION_FAILED","fieldErrors":[{"path":"contacts","code":"REQUIRED"}]}""",
+                    """{"error":"BUSINESS_VALIDATION_FAILED","fieldErrors":[{"path":"contacts","code":"PRIMARY_CONTACT_REQUIRED"}]}""",
             )
             val draft = created(status = "DRAFT", content = BusinessBodies.draftMinimal())
             cases.forEach { (content, expected) ->
@@ -656,7 +657,8 @@ class BusinessProfileApiSpec(
             d.get("registration").get("corporateRegistrationNumber").asString() shouldBe "1101110000001"
             d.get("registration").get("openingDate").asString() shouldBe "2026-01-01"
             d.get("representatives").let { reps -> (0 until reps.size()).map { reps.get(it).get("name").asString() } } shouldBe listOf("이공동", "박공동")
-            d.get("contacts").get(0).keys() shouldBe listOf("name", "email", "phoneNumber", "primary")
+            // 기대값 변경(BIZ-KYC-CONTACT-001 S2 — 골든 v5, 추가형): 업무 담당자 역할 `roles`.
+            d.get("contacts").get(0).keys() shouldBe listOf("name", "email", "phoneNumber", "primary", "roles")
             d.get("contacts").get(0).get("phoneNumber").asString() shouldBe "01012345678"
             // 기대값 변경(BRN-UNMASK-001 — D-BIZ-007·D-PII-001 ①): 조회 응답 번호는 저장 원문 10자리(응답 필드 `registrationNumber` — v2 계약, M-1).
             d.get("business").get("registrationNumber").asString() shouldBe n
@@ -768,7 +770,9 @@ class BusinessProfileApiSpec(
     }
 
     Given("BIZ-2-11 rule violations found on the locked state (rev 0.2.3 m-1 — C-16)") {
-        Then("REGISTERED update removing the primary contact → 400 BUSINESS_VALIDATION_FAILED [contacts PRIMARY_REQUIRED], nothing stored; the same body again → the same 400") {
+        // 기대값 변경(BIZ-KYC-CONTACT-001 S2 — D-GOV-040 ⑧, rev 0.3a MINOR-5): 옛 본문(roles 없음)으로 주 담당자를 빼면 같은 현재 행으로 보지 않아 역할도 없다 → PRIMARY_CONTACT_REQUIRED +
+        // contacts[0].roles ROLE_REQUIRED(옛 PRIMARY_REQUIRED 대체). 역할을 명시해 주 담당자만 빼면 PRIMARY_CONTACT_REQUIRED 하나.
+        Then("REGISTERED update removing the primary contact → 400 BUSINESS_VALIDATION_FAILED [contacts PRIMARY_CONTACT_REQUIRED], nothing stored; the same body again → the same 400") {
             val id = created()
             val v = versionOf(id)
             val s = Submission()
@@ -778,8 +782,12 @@ class BusinessProfileApiSpec(
             repeat(2) {
                 val r = post(BusinessBodies.UPDATE, body)
                 r.response.status shouldBe 400
-                r.body() shouldBe """{"error":"BUSINESS_VALIDATION_FAILED","fieldErrors":[{"path":"contacts","code":"PRIMARY_REQUIRED"}]}"""
+                r.body() shouldBe
+                    """{"error":"BUSINESS_VALIDATION_FAILED","fieldErrors":[{"path":"contacts","code":"PRIMARY_CONTACT_REQUIRED"},{"path":"contacts[0].roles","code":"ROLE_REQUIRED"}]}"""
             }
+            val settlementOnly = BusinessBodies.with(BusinessBodies.individual(), "contacts", listOf(BusinessBodies.contact(primary = false, roles = listOf("SETTLEMENT"))))
+            post(BusinessBodies.UPDATE, BusinessBodies.update(Submission(), id, v, content = settlementOnly)).body() shouldBe
+                """{"error":"BUSINESS_VALIDATION_FAILED","fieldErrors":[{"path":"contacts","code":"PRIMARY_CONTACT_REQUIRED"}]}"""
             adminRows(s.idempotencyKey) shouldBe 0L
             versionOf(id) shouldBe v
             count("SELECT COUNT(*) FROM master_change_history WHERE aggregate_id = ?", id) shouldBe historyBefore
@@ -821,9 +829,10 @@ class BusinessProfileApiSpec(
                 val plain = controller(IllegalArgumentException("defect with $canary")).update(request())
                 plain.statusCode.value() shouldBe 503
                 String(plain.body!!, Charsets.UTF_8) shouldBe """{"error":"TEMPORARILY_UNAVAILABLE"}"""
-                val rule = controller(BusinessProfileRuleViolation(listOf(BusinessFieldError("contacts", BusinessFieldErrorCode.PRIMARY_REQUIRED)))).update(request())
+                // 기대값 변경(BIZ-KYC-CONTACT-001 S2 — D-GOV-040 ⑧): 예시 code PRIMARY_REQUIRED → PRIMARY_CONTACT_REQUIRED(변환 동작 불변).
+                val rule = controller(BusinessProfileRuleViolation(listOf(BusinessFieldError("contacts", BusinessFieldErrorCode.PRIMARY_CONTACT_REQUIRED)))).update(request())
                 rule.statusCode.value() shouldBe 400
-                String(rule.body!!, Charsets.UTF_8) shouldBe """{"error":"BUSINESS_VALIDATION_FAILED","fieldErrors":[{"path":"contacts","code":"PRIMARY_REQUIRED"}]}"""
+                String(rule.body!!, Charsets.UTF_8) shouldBe """{"error":"BUSINESS_VALIDATION_FAILED","fieldErrors":[{"path":"contacts","code":"PRIMARY_CONTACT_REQUIRED"}]}"""
                 logs.lines()
             }
             lines.forEach { it shouldNotContain canary }

@@ -43,8 +43,9 @@ object BusinessBodies {
     fun category(type: String, name: String): Map<String, Any?> = linkedMapOf("categoryType" to type, "name" to name)
     fun address(type: String = "REGISTERED", postal: String = "06236", base: String = "서울특별시 강남구 테헤란로 1", detail: String? = "101호"): Map<String, Any?> =
         linkedMapOf("addressType" to type, "postalCode" to postal, "baseAddress" to base, "detailAddress" to detail)
-    fun contact(name: String = "김담당", email: String = "contact@example.test", phone: String = "01012345678", primary: Any? = true): Map<String, Any?> =
-        linkedMapOf("name" to name, "email" to email, "phoneNumber" to phone, "primary" to primary)
+    /** BIZ-KYC-CONTACT-001 S2: [roles]가 [REMOVE](기본)면 `roles` key 없음(옛 본문), 아니면 그 값 그대로(구조 위반 Fixture용 null·숫자 포함). */
+    fun contact(name: String = "김담당", email: String = "contact@example.test", phone: String = "01012345678", primary: Any? = true, roles: Any? = REMOVE): Map<String, Any?> =
+        linkedMapOf<String, Any?>("name" to name, "email" to email, "phoneNumber" to phone, "primary" to primary).also { if (roles !== REMOVE) it["roles"] = roles }
 
     /** 구분·상호·등록정보·네 목록(create·update·complete 공통 내용 — §6.6). */
     fun content(
